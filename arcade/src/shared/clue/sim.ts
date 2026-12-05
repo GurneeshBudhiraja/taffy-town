@@ -10,9 +10,11 @@ import { secretForDay } from './daily';
 import { LINEUP_SIZE, roleFor, sameClue } from './rules';
 import type { ClueState, StateReply } from './types';
 
+// `process` is not in this project's type libs (shared code is browser-safe), so read it carefully.
 const argv: string[] = (() => {
-  const g: { process?: { argv?: string[] } } = globalThis;
-  return g.process?.argv?.slice(2) ?? [];
+  const proc: unknown = Reflect.get(globalThis, 'process');
+  const list: unknown = typeof proc === 'object' && proc !== null ? Reflect.get(proc, 'argv') : null;
+  return Array.isArray(list) ? list.slice(2).map(String) : [];
 })();
 const PORT = argv[0] ?? '5203';
 const DAY = argv[1] ?? '2026-12-05';
@@ -139,8 +141,9 @@ const main = async () => {
   console.log('board:', res.board.map((b) => `${b.name} ${b.score}`).join(' | '));
   console.log('awards:', res.awards.map((a) => `${a.title}: ${a.clue ?? ''} (${a.who ?? 'the house'}, ${a.detail})`).join(' | '));
   console.log(`today: ${back.today.players} clues, ${back.today.judged} judged, ${back.today.caught} caught`);
-  check(back.today.players === PLAYERS, 'player count wrong (logged-out visitors must not be counted)');
-  check(res.ranked === PLAYERS, 'board size wrong');
+  // (>= because you may have played on this server yourself before running the crowd.)
+  check(back.today.players >= PLAYERS && back.today.players === back.today.judged, 'player count wrong (logged-out visitors must not be counted)');
+  check(res.ranked === back.today.judged, 'board size wrong');
 
   console.log(failures ? `\n${failures} check(s) FAILED` : '\nall checks passed');
   if (failures) throw new Error('simulation found problems');

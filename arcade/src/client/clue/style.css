@@ -52,6 +52,7 @@ ul,
 ol {
   margin: 0;
   padding: 0;
+  text-wrap: balance;
 }
 
 ul,
@@ -323,6 +324,10 @@ main {
   text-transform: uppercase;
   white-space: nowrap;
   pointer-events: none;
+}
+
+.stage-reveal .stamp,
+.signbox .stamp {
   animation: stampIn 0.32s var(--pop) both;
 }
 
@@ -840,6 +845,7 @@ main {
   gap: 20px 12px;
   width: 100%;
   max-width: 400px;
+  margin-top: 14px;
   padding: 2px 0 10px;
 }
 
@@ -850,10 +856,9 @@ main {
 }
 
 .tile:nth-child(5) {
-  grid-column: 2 / span 4;
+  grid-column: 1 / -1;
   justify-self: center;
-  width: calc(60% - 0px);
-  min-width: 150px;
+  width: calc(50% - 6px);
 }
 
 .tile-btn {
@@ -888,6 +893,7 @@ main {
   justify-content: center;
   height: 60px;
   padding: 4px 6px;
+  container-type: inline-size;
   background: var(--paper);
   border: 3px solid var(--ink);
   border-radius: 16px;
@@ -1001,7 +1007,7 @@ main {
   opacity: 0.8;
 }
 
-.tile.is-honest .tile-btn {
+.stage-reveal .tile.is-honest .tile-btn {
   animation: hop 0.45s var(--pop);
 }
 
@@ -1010,8 +1016,12 @@ main {
   box-shadow: 0 5px 0 var(--ink);
 }
 
-.tile.is-bluff .tile-btn {
+.stage-reveal .tile.is-bluff .tile-btn {
   animation: bust 0.6s var(--pop);
+}
+
+.tile.is-bluff .tile-btn {
+  transform: scale(1.03);
 }
 
 .tile.is-bluff .sign {
@@ -1032,7 +1042,7 @@ main {
   border: 2.5px solid var(--ink);
   border-radius: 50%;
   background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2317102e' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.500l4 4 8-8.500'/%3E%3C/svg%3E")
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2317102e' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-8.5'/%3E%3C/svg%3E")
       center / 15px no-repeat,
     var(--mint);
   animation: popIn 0.35s var(--pop) both;
@@ -1786,15 +1796,12 @@ main {
   }
 
   .tile-btn .blob {
-    width: 62px;
-  }
-
-  .sign {
-    height: 52px;
+    width: 60px;
   }
 
   .tiles {
-    gap: 14px 12px;
+    gap: 16px 12px;
+    margin-top: 6px;
   }
 
   .question p {

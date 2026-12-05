@@ -5,6 +5,7 @@ import { CATEGORIES } from '../../shared/clue/rules';
 import type { BoardRow, ClueState, Result, StateReply } from '../../shared/clue/types';
 import { api } from '../lib/platform';
 import { Blob } from './Blob';
+import { fitText } from './fit';
 import { sfx } from './sfx';
 import { Btn, IconCheck, IconFlame, Sheet } from './ui';
 
@@ -150,7 +151,9 @@ export const End = ({ st, res, fresh, onState, say }: Props) => {
           <div className="mine-sign">
             <Blob seed={me ?? 'visitor'} mood={mc.shown > 0 && trusted * 2 < mc.shown && !bluffing ? 'nervous' : 'happy'} disguise={bluffing} />
             <span className="sign sign-small">
-              <b className="sign-text len-m">{mc.text}</b>
+              <b className="sign-text len-l" style={fitText(mc.text, 19)}>
+                {mc.text}
+              </b>
             </span>
           </div>
           <div className="mine-copy">

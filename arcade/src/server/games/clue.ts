@@ -8,6 +8,7 @@ import { Hono } from 'hono';
 import { addDays, dayNumber, msToNextDay, todayUTC } from '../../shared/core';
 import { secretForDay } from '../../shared/clue/daily';
 import {
+  CATEGORIES,
   GUESS_MAX,
   LINEUP_SIZE,
   OVERHEARD,
@@ -26,7 +27,7 @@ import {
   type Role,
 } from '../../shared/clue/rules';
 import type { Award, BoardRow, ClueState, LineupClue, MyClue, Phase, Recap, Result, RevealClue, ScoreLine, StateReply, Teaser } from '../../shared/clue/types';
-import { CATEGORIES, type Secret } from '../../shared/clue/words';
+import type { Secret } from '../../shared/clue/words';
 import type { Services } from '../services';
 
 type ClueRec = { id: string; text: string; role: Role; author: string | null };
@@ -203,8 +204,6 @@ export const clueRoutes = (svc: Services) => {
       const rec = await getRec(day, sec, sus.member);
       if (rec) out.push({ title: 'Most suspicious honest clue', clue: rec.text, who: rec.author, detail: `wrongly accused ${sus.score}×` });
     }
-    const [eye] = await kv.zTop(K.scores(day), 0, 0);
-    if (eye && eye.score > 0) out.push({ title: 'Top of the table', clue: null, who: eye.member, detail: `${eye.score} pts` });
     return out;
   };
 
@@ -624,7 +623,7 @@ export const clueRoutes = (svc: Services) => {
     const word = typeof body.word === 'string' ? lettersOf(body.word) : '';
     const category = typeof body.category === 'string' ? body.category : '';
     if (word.length < 3 || word.length > 14 || checkFormat(word)) return c.json({ ok: false, error: 'One real word, 3 to 14 letters.' }, 400);
-    if (!CATEGORIES.includes(category)) return c.json({ ok: false, error: 'Pick a category.' }, 400);
+    if (!CATEGORIES.some((x) => x === category)) return c.json({ ok: false, error: 'Pick a category.' }, 400);
     const u = await kv.hGetAll(K.player(day, name));
     if (u.pick === undefined) return c.json({ ok: false, error: 'Finish the round first.' }, 409);
     await kv.hSet(K.suggestions, { [`${day}:${name}`]: JSON.stringify({ word, category }) });

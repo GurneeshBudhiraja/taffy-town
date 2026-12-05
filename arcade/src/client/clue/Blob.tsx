@@ -4,6 +4,8 @@ export type Mood = 'idle' | 'curious' | 'nervous' | 'happy' | 'busted' | 'smug';
 
 type Props = {
   seed: string;
+  /** Overrides the seed's colour (the line-up gives every clue-giver a different one). */
+  color?: string;
   mood?: Mood;
   /** Fake glasses, nose and moustache. `drop` makes them fall onto the face. */
   disguise?: boolean;
@@ -13,8 +15,10 @@ type Props = {
 };
 
 /** A clue-giver peeking over whatever is below it. Purely decorative. */
-export const Blob = ({ seed, mood = 'idle', disguise = false, drop = false, hands = true, className = '' }: Props) => {
-  const { color, shape, topper } = lookFor(seed);
+export const Blob = ({ seed, color: tint, mood = 'idle', disguise = false, drop = false, hands = true, className = '' }: Props) => {
+  const look = lookFor(seed);
+  const { shape, topper } = look;
+  const color = tint ?? look.color;
   const y = shape.eyeY;
   const dx = shape.eyeDx;
   const d = disguisePaths(y, dx);

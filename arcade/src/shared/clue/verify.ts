@@ -5,8 +5,8 @@
 // built for either role.
 import { addDays, EPOCH, makeRng } from '../core';
 import { secretForDay } from './daily';
-import { checkFormat, guessMatches, LINEUP_SIZE, OVERHEARD, roleFor, sameClue, tooCloseToWord } from './rules';
-import { CATEGORIES, WORDS } from './words';
+import { CATEGORIES, checkFormat, guessMatches, LINEUP_SIZE, OVERHEARD, roleFor, sameClue, tooCloseToWord } from './rules';
+import { WORDS } from './words';
 
 const problems: string[] = [];
 const bad = (m: string) => problems.push(m);
@@ -17,7 +17,7 @@ for (const w of WORDS) {
   if (seenWords.has(w.word)) bad(`${w.word}: duplicate secret word`);
   seenWords.add(w.word);
   if (!/^[A-Z]+$/.test(w.word)) bad(`${w.word}: secret must be one upper-case word`);
-  if (!CATEGORIES.includes(w.category)) bad(`${w.word}: unknown category ${w.category}`);
+  if (!CATEGORIES.some((c) => c === w.category)) bad(`${w.word}: unknown category ${w.category}`);
   if (w.insiders.length < 8) bad(`${w.word}: needs 8 insider clues, has ${w.insiders.length}`);
   if (w.bluffs.length < 4) bad(`${w.word}: needs 4 bluff clues, has ${w.bluffs.length}`);
   const all = [...w.insiders, ...w.bluffs];

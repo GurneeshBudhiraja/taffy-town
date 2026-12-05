@@ -97,14 +97,11 @@ export const Play = ({ st, onState, say }: Props) => {
     <main className={`play ${flipped ? 'is-flipped' : 'is-closed'} ${bluffing ? 'is-bluff' : 'is-know'}`}>
       {!flipped && (
         <header className="pitch">
-          <h1 className="logo" aria-label="Odd Clue Out">
-            <span>ODD</span>
-            <span>CLUE</span>
-            <span>OUT</span>
+          <h1>
+            <span>Five clues.</span>
+            <span>One bluffer.</span>
           </h1>
-          <p>
-            Everyone writes one clue for today&rsquo;s secret word. <b>One of them never saw it.</b>
-          </p>
+          <p>Write a clue for today&rsquo;s secret word, then catch the player who never saw it.</p>
         </header>
       )}
 
@@ -162,7 +159,6 @@ export const Play = ({ st, onState, say }: Props) => {
             </div>
           </div>
         </div>
-        {!flipped && <p className="nudge">tap the card</p>}
         {flipped && <div className={`rolepill ${bluffing ? 'rolepill-bluff' : 'rolepill-know'}`}>{bluffing ? 'You’re bluffing today' : 'You’re in the know'}</div>}
       </div>
 

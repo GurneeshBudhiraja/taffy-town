@@ -5,18 +5,22 @@ import { LINEUP_SIZE } from '../../shared/clue/rules';
 import type { ClueState, RevealClue, StateReply } from '../../shared/clue/types';
 import { api } from '../lib/platform';
 import { Blob, type Mood } from './Blob';
+import { BLOB_COLORS } from './blobParts';
 import { End } from './End';
+import { fitText } from './fit';
 import { sfx } from './sfx';
-import { Btn, Confetti, IconFlag, wait } from './ui';
+import { Btn, Confetti, IconFlag, Sheet, wait } from './ui';
 
 type Props = { st: ClueState; onState: (s: ClueState) => void; say: (t: string) => void };
 type Stage = 'pick' | 'drum' | 'reveal' | 'settled';
 
 const sizeClass = (text: string): string => (text.length <= 6 ? 'len-s' : text.length <= 9 ? 'len-m' : text.length <= 12 ? 'len-l' : 'len-xl');
 
+
 type TileProps = {
   id: string;
   text: string;
+  color: string;
   rv: RevealClue | null;
   revealed: boolean;
   stage: Stage;
@@ -25,7 +29,7 @@ type TileProps = {
   onReport: () => void;
 };
 
-const Tile = ({ id, text, rv, revealed, stage, selected, onTap, onReport }: TileProps) => {
+const Tile = ({ id, text, color, rv, revealed, stage, selected, onTap, onReport }: TileProps) => {
   const open = revealed && rv !== null;
   const bluff = open && rv.role === 'bluffer';
   const mood: Mood = open ? (bluff ? 'busted' : 'happy') : stage === 'drum' || selected ? 'nervous' : 'idle';
@@ -33,10 +37,12 @@ const Tile = ({ id, text, rv, revealed, stage, selected, onTap, onReport }: Tile
   return (
     <li className={`tile ${selected ? 'is-sel' : ''} ${open ? (bluff ? 'is-bluff' : 'is-honest') : ''} ${picked && stage !== 'pick' ? 'is-picked' : ''}`}>
       <button type="button" className="tile-btn" onClick={onTap} disabled={stage !== 'pick'} aria-pressed={selected} aria-label={`Clue: ${text}`}>
-        <Blob seed={id} mood={mood} disguise={bluff} drop />
+        <Blob seed={id} color={color} mood={mood} disguise={bluff} drop />
         <span className="sign">
-          <b className={`sign-text ${sizeClass(text)}`}>{rv?.hidden ? 'removed' : text}</b>
-          {open && rv.shown > 0 && (
+          <b className={`sign-text ${sizeClass(text)}`} style={fitText(text, 26)}>
+            {rv?.hidden ? 'removed' : text}
+          </b>
+          {open && rv.shown >= 2 && (
             <span className="meter" title={`Accused by ${rv.accused} of ${rv.shown} players`}>
               <i style={{ width: `${Math.round((rv.accused / rv.shown) * 100)}%` }} />
               <em>
@@ -65,6 +71,7 @@ export const Lineup = ({ st, onState, say }: Props) => {
   const [sel, setSel] = useState<string | null>(null);
   const [opened, setOpened] = useState(res ? LINEUP_SIZE : 0);
   const [fresh, setFresh] = useState(false);
+  const [asking, setAsking] = useState<{ id: string; text: string } | null>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   useEffect(() => {
@@ -147,7 +154,7 @@ export const Lineup = ({ st, onState, say }: Props) => {
           </span>
         ) : (
           <span className="chip chip-tomato">
-            <small>you never saw the word</small> {st.category}
+            <small>all you know</small> {st.category}
           </span>
         )}
         {st.myClue && (
@@ -197,11 +204,12 @@ export const Lineup = ({ st, onState, say }: Props) => {
       )}
 
       <ul className="tiles">
-        {tiles.map((t) => (
+        {tiles.map((t, i) => (
           <Tile
             key={t.id}
             id={t.id}
             text={t.text}
+            color={BLOB_COLORS[(i * 2 + st.num) % BLOB_COLORS.length]!}
             rv={t.rv}
             revealed={t.rv !== null && order.indexOf(t.id) < opened}
             stage={stage}
@@ -210,7 +218,7 @@ export const Lineup = ({ st, onState, say }: Props) => {
               sfx.select();
               setSel(t.id);
             }}
-            onReport={() => void report(t.id)}
+            onReport={() => setAsking({ id: t.id, text: t.text })}
           />
         ))}
       </ul>
@@ -218,12 +226,34 @@ export const Lineup = ({ st, onState, say }: Props) => {
       {!settled && (
         <div className="actions actions-accuse">
           <Btn kind="danger" onClick={() => void accuse()} disabled={!sel} busy={stage !== 'pick'} className="btn-big">
-            {stage !== 'pick' ? 'Drumroll…' : sel ? <>Accuse &ldquo;{selText}&rdquo;</> : 'Tap the clue that smells wrong'}
+            {stage !== 'pick' ? 'Drumroll…' : sel ? <>Accuse &ldquo;{selText.toUpperCase()}&rdquo;</> : 'Tap the clue that smells wrong'}
           </Btn>
         </div>
       )}
 
       {settled && <End st={st} res={res} fresh={fresh} onState={onState} say={say} />}
+
+      {asking && (
+        <Sheet title="Report this clue?" onClose={() => setAsking(null)}>
+          <p className="fine">
+            Report <b>{asking.text.toUpperCase()}</b> if it is offensive or not a real clue. After three reports a clue is hidden for everyone.
+          </p>
+          <div className="actions">
+            <Btn
+              kind="danger"
+              onClick={() => {
+                void report(asking.id);
+                setAsking(null);
+              }}
+            >
+              Report it
+            </Btn>
+            <Btn kind="ghost" onClick={() => setAsking(null)}>
+              Cancel
+            </Btn>
+          </div>
+        </Sheet>
+      )}
     </main>
   );
 };
