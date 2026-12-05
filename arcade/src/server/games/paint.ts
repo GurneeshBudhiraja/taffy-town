@@ -370,8 +370,8 @@ export const paintRoutes = (svc: Services) => {
 
     const topIds = top.filter((t) => t.score > 0).map((t) => t.member);
     const resp: CommunityResp = {
-      fresh: (await tiles(fresh.map((t) => t.member))).filter((t) => !t.mine).slice(0, 12),
-      top: (await tiles(topIds)).slice(0, 6),
+      fresh: (await tiles(fresh.map((t) => t.member).filter((id) => !topIds.slice(0, 6).includes(id)))).filter((t) => !t.mine).slice(0, 12),
+      top: (await tiles(topIds)).filter((t) => !t.mine).slice(0, 6),
       house: await tiles(HOUSE.slice(DAILY_HOUSE).map((h) => h.id)),
       mine: await tiles(mine.map((t) => t.member)),
     };

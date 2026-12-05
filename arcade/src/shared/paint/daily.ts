@@ -2,10 +2,10 @@
 import { dayNumber } from '../core';
 import { DAILY_HOUSE, HOUSE, type HouseDrawing } from './house';
 
-/** Gentle weekly rhythm keyed to the weekday: easy Monday, hard Sunday. */
+/** Gentle weekly rhythm keyed to the weekday: easy Monday and Tuesday, one tricky Sunday. */
 export const dailyDiff = (day: string): number => {
   const wd = new Date(day + 'T00:00:00Z').getUTCDay(); // 0 Sun .. 6 Sat
-  return [3, 1, 1, 2, 2, 2, 3][wd] ?? 2;
+  return [3, 1, 1, 2, 2, 2, 2][wd] ?? 2;
 };
 
 /**

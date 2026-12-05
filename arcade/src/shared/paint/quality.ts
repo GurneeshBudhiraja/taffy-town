@@ -22,7 +22,7 @@ export const checkDrawing = (cells: readonly number[] | null): DrawingCheck => {
   const colors = counts.size;
   const biggest = Math.max(0, ...counts.values());
   let problem: string | null = null;
-  if (painted < MIN_PAINTED) problem = `Fill in a bit more: ${MIN_PAINTED - painted} more squares.`;
+  if (painted < MIN_PAINTED) problem = `Fill in a bit more: at least ${MIN_PAINTED} squares (${painted} so far).`;
   else if (colors < MIN_COLORS) problem = `Use at least ${MIN_COLORS} colours.`;
   else if (colors > MAX_COLORS) problem = `Too many colours: keep it to ${MAX_COLORS}.`;
   else if (biggest > painted * 0.8) problem = 'One colour is doing all the work. Add more of the others.';
