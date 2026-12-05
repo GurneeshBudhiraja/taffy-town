@@ -130,7 +130,7 @@ export const cafeRoutes = (svc: Services) => {
 
     let seconds = Number((body as { seconds?: unknown }).seconds);
     if (!Number.isFinite(seconds)) seconds = 3600;
-    seconds = Math.min(7200, Math.max(play.log.length * 0.3, Math.round(seconds)));
+    seconds = Math.min(7200, Math.max(Math.ceil(play.log.length * 0.3), Math.round(seconds)));
     const n = puzzle.guests.length;
     const result: Result = {
       moves: play.moves,

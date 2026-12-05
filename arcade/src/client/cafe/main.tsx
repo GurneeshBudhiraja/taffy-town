@@ -1,72 +1,610 @@
-// SPIKE: prove three + owner's guest GLBs render and animate in the test browser.
-const root = document.getElementById('root')!;
-root.style.cssText = 'position:fixed;inset:0;background:#f4e7d3';
-const canvas = document.createElement('canvas');
-canvas.style.cssText = 'width:100%;height:100%;display:block';
-root.appendChild(canvas);
+import './cafe.css';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { dayNumber, msToNextDay } from '../../shared/core';
+import type { CommentResponse, Crowd, GuestResponse, Result, SolveResponse, StateResponse, Streak } from '../../shared/cafe/api';
+import { ACCS, NAME_MAX, TINTS, TRAIT_TEXT, cleanGuestName } from '../../shared/cafe/cast';
+import { DIFFICULTY_LABEL, generatePuzzle } from '../../shared/cafe/generate';
+import { RATING, applyMove, formatTime, hintMove, newPlay, starsFor, type Play } from '../../shared/cafe/play';
+import { SPECIES, type Cameo, type Look, type Puzzle, type Species, type Trait } from '../../shared/cafe/types';
+import { evaluate, wishText } from '../../shared/cafe/wishes';
+import { api, onReddit, postData, toast, username } from '../lib/platform';
+import { isMuted, setMuted, sfx, unlockAudio } from './audio';
+import { UI, tokenSvg, wishTile } from './icons';
+import type { Stage } from './stage';
 
-void (async () => {
-  const THREE = await import('three');
-  const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  const scene = new THREE.Scene();
-  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 10);
-  cam.position.set(0.5, 0.6, 0.7);
-  cam.lookAt(0, 0.03, 0);
-  scene.add(new THREE.HemisphereLight(0xfff4e0, 0xb09070, 2.2));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-  sun.position.set(0.4, 1, 0.5);
-  scene.add(sun);
-  const floor = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.01, 48), new THREE.MeshStandardMaterial({ color: 0xd9a066 }));
-  floor.position.y = -0.005;
-  scene.add(floor);
-  const loader = new GLTFLoader();
-  const mixers: InstanceType<typeof THREE.AnimationMixer>[] = [];
-  const names = ['mochi', 'onigiri', 'tofu'];
-  const clips = ['Idle', 'SitHappy', 'SitUnhappy'];
-  const tints = ['#faa8c2', '#9eccfa', '#b3e09e'];
-  const acc = await loader.loadAsync('/cafe/models/accessories.glb');
-  for (let i = 0; i < 3; i++) {
-    const g = await loader.loadAsync(`/cafe/models/guest-${names[i]}.glb`);
-    const o = g.scene;
-    o.position.set((i - 1) * 0.08, 0, 0);
-    const clip = clips[i]!;
-    const seated = clip.startsWith('Sit');
-    o.getObjectByName('Standing')!.visible = !seated;
-    o.getObjectByName('Seated')!.visible = seated;
-    if (seated) o.position.y = 0.016;
-    o.traverse((n) => {
-      const m = n as InstanceType<typeof THREE.Mesh>;
-      const mat = m.material as InstanceType<typeof THREE.MeshStandardMaterial> | undefined;
-      if (m.isMesh && mat && mat.name.startsWith('GuestSkin')) {
-        const c = mat.clone();
-        c.color.set(tints[i]!);
-        m.material = c;
-      }
-    });
-    const hat = acc.scene.getObjectByName(i === 0 ? 'ChefHat' : i === 1 ? 'Glasses' : 'Beret')!;
-    const at = hat.userData.attach as string;
-    for (const p of ['St-', 'Se-']) o.getObjectByName(p + at)!.add(hat.clone());
-    scene.add(o);
-    const mx = new THREE.AnimationMixer(o);
-    mx.clipAction(g.animations.find((a) => a.name === clip)!).play();
-    mixers.push(mx);
-  }
-  const resize = () => {
-    const w = canvas.clientWidth, h = canvas.clientHeight;
-    renderer.setSize(w, h, false);
-    const s = 0.14, a = w / h;
-    cam.left = -s * a; cam.right = s * a; cam.top = s; cam.bottom = -s;
-    cam.updateProjectionMatrix();
+const day = postData.day;
+const Svg = ({ html, className }: { html: string; className?: string }) => <span className={className} dangerouslySetInnerHTML={{ __html: html }} />;
+
+const emptyCrowd: Crowd = { started: 0, solved: 0, flawless: 0, avgMoves: 0, grumbles: [], beat: null };
+
+type Finish = { result: Result; crowd: Crowd; streak: Streak; recorded: boolean };
+
+const Confetti = () => {
+  const bits = useMemo(
+    () =>
+      Array.from({ length: 46 }, (_, i) => ({
+        left: (i * 37) % 100,
+        delay: ((i * 13) % 20) / 25,
+        dur: 1.6 + ((i * 7) % 10) / 8,
+        color: ['#e8553f', '#f2b134', '#5aa469', '#4f63a8', '#f4a9bb', '#9eccfa'][i % 6]!,
+        shape: i % 3,
+        rot: (i * 53) % 360,
+      })),
+    []
+  );
+  return (
+    <div className="cc-confetti" aria-hidden="true">
+      {bits.map((b, i) => (
+        <i key={i} data-shape={b.shape} style={{ left: `${b.left}%`, background: b.color, animationDelay: `${b.delay}s`, animationDuration: `${b.dur}s`, rotate: `${b.rot}deg` }} />
+      ))}
+    </div>
+  );
+};
+
+const Stars = ({ n }: { n: number }) => (
+  <div className="cc-stars" aria-label={`${n} of 3 stars`}>
+    {[1, 2, 3].map((i) => (
+      <Svg key={i} html={UI.star} className={i <= n ? 'on' : 'off'} />
+    ))}
+  </div>
+);
+
+// ---------------------------------------------------------------------------------------------
+// Make-a-guest sheet
+
+const TRAIT_GROUPS: { label: string; traits: Trait[] }[] = [
+  { label: 'Seat', traits: ['prime', 'fuss'] },
+  { label: 'Space', traits: ['alone', 'company'] },
+  { label: 'Loves', traits: ['love-mochi', 'love-onigiri', 'love-tofu'] },
+  { label: 'Avoids', traits: ['no-mochi', 'no-onigiri', 'no-tofu'] },
+];
+const TRAIT_SHORT: Record<Trait, string> = {
+  prime: 'Best spot',
+  fuss: 'No fuss',
+  alone: 'Elbow room',
+  company: 'Company',
+  'love-mochi': 'mochi',
+  'love-onigiri': 'onigiri',
+  'love-tofu': 'tofu',
+  'no-mochi': 'mochi',
+  'no-onigiri': 'onigiri',
+  'no-tofu': 'tofu',
+};
+
+const Creator = ({ stage, initial, onClose, onSaved }: { stage: Stage | null; initial: Cameo | null; onClose: () => void; onSaved: (g: Cameo, arrives: string) => void }) => {
+  const [look, setLook] = useState<Look>(initial ?? { species: 'mochi', tint: 1, acc: 2 });
+  const [name, setName] = useState(initial?.name ?? '');
+  const [trait, setTrait] = useState<Trait>(initial?.trait ?? 'alone');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    stage?.showCreator(look);
+  }, [stage, look]);
+  useEffect(() => () => stage?.showCreator(null), [stage]);
+  const change = (patch: Partial<Look>) => {
+    sfx.pop();
+    setLook((l) => ({ ...l, ...patch }));
   };
-  resize();
-  addEventListener('resize', resize);
-  const clock = new THREE.Clock();
-  renderer.setAnimationLoop(() => {
-    const d = clock.getDelta();
-    mixers.forEach((m) => m.update(d));
-    renderer.render(scene, cam);
-  });
-  document.title = 'spike-ready';
-})();
+  const save = async () => {
+    const clean = cleanGuestName(name);
+    if (!clean) return setError(`Give them a friendly name: 2 to ${NAME_MAX} letters.`);
+    setBusy(true);
+    setError('');
+    try {
+      const res = await fetch('/api/cafe/guest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...look, name: clean, trait }) });
+      const body = (await res.json()) as GuestResponse;
+      if (!body.ok) setError(body.error);
+      else onSaved(body.guest, body.arrives);
+    } catch {
+      setError('Could not reach the cafe. Try again.');
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="cc-sheet cc-creator">
+      <button className="cc-x" type="button" onClick={onClose} aria-label="Close">
+        ×
+      </button>
+      <h2>Send a guest</h2>
+      <p className="cc-sub">Your guest joins the queue in tomorrow’s puzzle, with your name on them.</p>
+      <div className="cc-row">
+        {SPECIES.map((s: Species) => (
+          <button key={s} type="button" className={`cc-chip cc-shape ${look.species === s ? 'on' : ''}`} onClick={() => change({ species: s })} aria-label={s}>
+            <Svg html={tokenSvg({ ...look, species: s })} />
+          </button>
+        ))}
+        <span className="cc-gap" />
+        {TINTS.map((t, i) => (
+          <button key={t.hex} type="button" className={`cc-swatch ${look.tint === i ? 'on' : ''}`} style={{ background: t.hex }} onClick={() => change({ tint: i })} aria-label={t.name} />
+        ))}
+      </div>
+      <div className="cc-row cc-wrap">
+        {ACCS.map((a, i) => (
+          <button key={a.label} type="button" className={`cc-chip ${look.acc === i ? 'on' : ''}`} onClick={() => change({ acc: i })}>
+            {a.label}
+          </button>
+        ))}
+      </div>
+      <input className="cc-input" value={name} maxLength={NAME_MAX} placeholder="Name (2–10 letters)" onChange={(e) => setName(e.target.value)} aria-label="Guest name" />
+      <div className="cc-traits">
+        {TRAIT_GROUPS.map((grp) => (
+          <div className="cc-row" key={grp.label}>
+            <span className="cc-lab">{grp.label}</span>
+            {grp.traits.map((t) => (
+              <button key={t} type="button" className={`cc-chip ${trait === t ? 'on' : ''}`} onClick={() => (sfx.tap(), setTrait(t))}>
+                {TRAIT_SHORT[t]}
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
+      <p className="cc-wishline">
+        “{cleanGuestName(name) ?? 'Your guest'}: {TRAIT_TEXT[trait].toLowerCase()}.”
+      </p>
+      {error && <p className="cc-error">{error}</p>}
+      <button className="cc-btn cc-primary" type="button" disabled={busy} onClick={() => void save()}>
+        {busy ? 'Sending…' : 'Send them to tomorrow’s cafe'}
+      </button>
+    </div>
+  );
+};
+
+// ---------------------------------------------------------------------------------------------
+
+const App = () => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const hudRef = useRef<HTMLDivElement>(null);
+  const dockRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<Stage | null>(null);
+  const playRef = useRef<Play | null>(null);
+  const startRef = useRef(0);
+  const [stage, setStage] = useState<Stage | null>(null);
+  const [puzzle, setPuzzle] = useState<Puzzle | null>(null);
+  const [failed, setFailed] = useState('');
+  const [, bump] = useState(0);
+  const [focus, setFocus] = useState<number | null>(null);
+  const [finish, setFinish] = useState<Finish | null>(null);
+  const [won, setWon] = useState(false);
+  const [sheet, setSheet] = useState<'none' | 'result' | 'help' | 'creator'>('none');
+  const [muted, setMutedState] = useState(isMuted());
+  const [touched, setTouched] = useState(false);
+  const [hand, setHand] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
+  const [myGuest, setMyGuest] = useState<Cameo | null>(null);
+  const [sentNote, setSentNote] = useState('');
+  const [commentOpen, setCommentOpen] = useState(false);
+  const [note, setNote] = useState('');
+  const [commented, setCommented] = useState(false);
+  const [userName, setUserName] = useState<string | null>(username);
+
+  const play = playRef.current;
+  const ev = useMemo(() => (puzzle && play ? evaluate(puzzle, play.seatOf) : null), [puzzle, play, play?.log.length, finish]);
+
+  // Boot: state from the server, the 3D engine and the models, all at once.
+  useEffect(() => {
+    let dead = false;
+    let made: Stage | null = null;
+    void (async () => {
+      try {
+        const [state, mod] = await Promise.all([
+          api<StateResponse>('/api/cafe/state').catch((): StateResponse => ({ user: username, day, cameos: [], result: null, streak: { current: 0, best: 0, total: 0 }, crowd: emptyCrowd, myGuest: null })),
+          import('./stage'),
+        ]);
+        const assets = await mod.loadAssets();
+        if (dead) return;
+        const p = generatePuzzle(day, state.cameos);
+        const pl = newPlay(p);
+        playRef.current = pl;
+        setUserName(state.user);
+        setMyGuest(state.myGuest);
+        const st = new mod.Stage(canvasRef.current!, overlayRef.current!, p, assets, {
+          onPlace: (g, s) => move(g, s),
+          onUnseat: (g) => move(g, -1),
+          onSelect: (g) => {
+            st.select(g);
+            if (g !== null) setFocus(g);
+          },
+          onTouch: () => {
+            unlockAudio();
+            setTouched(true);
+          },
+        });
+        made = st;
+        stageRef.current = st;
+        if (state.result && state.result.seatOf.length === p.guests.length) {
+          pl.seatOf = state.result.seatOf.slice();
+          pl.moves = state.result.moves;
+          pl.solved = true;
+          st.sync(pl.seatOf, evaluate(p, pl.seatOf), { instant: true });
+          st.showFinished();
+          setFinish({ result: state.result, crowd: state.crowd, streak: state.streak, recorded: true });
+          setCommented(!!state.result.commented);
+          setWon(true);
+          setSheet('result');
+        }
+        setPuzzle(p);
+        setStage(st);
+        // Local test hook: lets a script find guests and seats on screen. Not present on Reddit.
+        if (!onReddit) Object.assign(window, { __cafe: { puzzle: p, play: pl, stage: st } });
+        const mine = p.guests.find((g) => g.by && g.by === state.user);
+        if (mine) window.setTimeout(() => toast(`Your guest ${mine.name} is in today’s queue!`), 800);
+      } catch (e) {
+        console.error(e);
+        if (!dead) setFailed('The cafe could not open. Please reload the post.');
+      }
+    })();
+    return () => {
+      dead = true;
+      made?.dispose();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const move = useCallback((g: number, s: number, hint = false) => {
+    const st = stageRef.current;
+    const pl = playRef.current;
+    const p = st ? puzzleRef.current : null;
+    if (!st || !pl || !p || pl.solved) return;
+    if (!startRef.current) startRef.current = performance.now();
+    if (!applyMove(p, pl, hint ? [g, s, 1] : [g, s])) {
+      st.sync(pl.seatOf, evaluate(p, pl.seatOf), {});
+      return;
+    }
+    st.sync(pl.seatOf, evaluate(p, pl.seatOf), { mover: g });
+    st.select(null);
+    setFocus(g);
+    bump((n) => n + 1);
+    if (pl.solved) void win(p, pl);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const puzzleRef = useRef<Puzzle | null>(null);
+  puzzleRef.current = puzzle;
+
+  const win = async (p: Puzzle, pl: Play) => {
+    const seconds = Math.max(1, Math.round((performance.now() - startRef.current) / 1000));
+    setWon(true);
+    window.setTimeout(() => {
+      stageRef.current?.celebrate();
+      sfx.win();
+    }, 450);
+    const local: Finish = {
+      result: { moves: pl.moves, seconds, hints: pl.hints, stars: starsFor(p, pl.moves), seatOf: pl.seatOf.slice(), grumbled: pl.grumbled.map((b, i) => (b ? i : -1)).filter((i) => i >= 0) },
+      crowd: { ...emptyCrowd, grumbles: p.guests.map(() => 0) },
+      streak: { current: 0, best: 0, total: 0 },
+      recorded: false,
+    };
+    let fin = local;
+    try {
+      const res = await fetch('/api/cafe/solve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ log: pl.log, seconds }) });
+      const body = (await res.json()) as SolveResponse;
+      if (body.ok) fin = { result: body.result, crowd: body.crowd, streak: body.streak, recorded: body.recorded };
+      else console.error('solve rejected', body.error);
+    } catch (e) {
+      console.error(e);
+    }
+    setFinish(fin);
+    window.setTimeout(() => setSheet('result'), 2300);
+  };
+
+  // Keep the diorama clear of the bars above and below it.
+  useEffect(() => {
+    if (!stage) return;
+    const measure = () => {
+      const top = (hudRef.current?.offsetHeight ?? 56) + 6;
+      const bottom = (dockRef.current?.offsetHeight ?? 120) + 4;
+      stage.setInsets(top, bottom);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    if (dockRef.current) ro.observe(dockRef.current);
+    if (hudRef.current) ro.observe(hudRef.current);
+    return () => ro.disconnect();
+  }, [stage, sheet]);
+
+  // First-time hint: a hand drags the first guest to a seat. Gone on the first touch.
+  useEffect(() => {
+    if (!stage || !puzzle || touched || won) return setHand(null);
+    const t = window.setTimeout(() => {
+      const a = stage.guestScreen(0);
+      const b = stage.seatScreen(puzzle.solution[0]!);
+      setHand({ x0: a.x, y0: a.y, x1: b.x, y1: b.y });
+    }, 900);
+    return () => window.clearTimeout(t);
+  }, [stage, puzzle, touched, won]);
+
+  const hint = () => {
+    if (!puzzle || !play || play.solved) return;
+    unlockAudio();
+    setTouched(true);
+    const m = hintMove(puzzle, play.seatOf);
+    if (!m) return;
+    sfx.hint();
+    stageRef.current?.say(m[0], 'The waiter says: this way!', 'wait');
+    move(m[0], m[1], true);
+  };
+
+  const postComment = async () => {
+    try {
+      const res = await fetch('/api/cafe/comment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note }) });
+      const body = (await res.json()) as CommentResponse;
+      if (body.ok) {
+        setCommented(true);
+        setCommentOpen(false);
+        toast('Posted your result as a comment');
+      } else toast(body.error ?? 'Could not post the comment');
+    } catch {
+      toast('Could not post the comment');
+    }
+  };
+
+  const dark = puzzle ? puzzle.scene.mood === 'night' : false;
+  const n = puzzle?.guests.length ?? 0;
+  const happy = ev ? ev.guest.filter((s, g) => s === 'ok' && play!.seatOf[g]! >= 0).length : 0;
+  const fg = puzzle && focus !== null ? puzzle.guests[focus] : null;
+  const bg = puzzle ? MOOD_BG[puzzle.scene.mood] : MOOD_BG.morning;
+
+  const fussiest = useMemo(() => {
+    if (!puzzle || !finish) return null;
+    const { grumbles, solved } = finish.crowd;
+    let best = -1;
+    grumbles.forEach((c, i) => {
+      if (c > 0 && (best < 0 || c > grumbles[best]!)) best = i;
+    });
+    if (best >= 0 && solved > 0) return { guest: puzzle.guests[best]!, share: Math.round((grumbles[best]! / solved) * 100), mine: false };
+    const own = finish.result.grumbled[0];
+    return own !== undefined ? { guest: puzzle.guests[own]!, share: 0, mine: true } : null;
+  }, [puzzle, finish]);
+
+  const nextIn = (() => {
+    const m = Math.floor(msToNextDay() / 60000);
+    return `${Math.floor(m / 60)}h ${m % 60}m`;
+  })();
+
+  return (
+    <div className={`cc-root ${dark ? 'cc-dark' : ''}`} style={{ background: `radial-gradient(120% 90% at 50% 35%, ${bg[0]} 0%, ${bg[1]} 100%)` }}>
+      <canvas ref={canvasRef} className="cc-canvas" />
+      <div ref={overlayRef} className="cc-overlay" />
+
+      {!puzzle && (
+        <div className="cc-loading">
+          <div className="cc-logo">
+            Cafe <b>Chaos</b>
+          </div>
+          <div className="cc-load-row">
+            {(['mochi', 'onigiri', 'tofu'] as Species[]).map((s, i) => (
+              <Svg key={s} className="cc-load-guest" html={tokenSvg({ species: s, tint: [1, 2, 3][i]!, acc: 0 })} />
+            ))}
+          </div>
+          <p>{failed || 'Setting the tables…'}</p>
+        </div>
+      )}
+
+      {puzzle && (
+        <>
+          <div ref={hudRef} className="cc-hud">
+            <div className="cc-title">
+              <span className="cc-eyebrow">
+                #{dayNumber(day)} · {DIFFICULTY_LABEL[puzzle.difficulty]}
+              </span>
+              <strong>{puzzle.scene.title}</strong>
+            </div>
+            <div className="cc-hud-right">
+              <div className="cc-pill" title="Moves so far. Par is one move per guest.">
+                <b>{play?.moves ?? 0}</b>
+                <span>moves · par {n}</span>
+              </div>
+              {!won && (
+                <button className="cc-icon" type="button" onClick={hint} aria-label="Ask the waiter for a hint (costs 3 moves)" title="Ask the waiter (+3 moves)">
+                  <Svg html={UI.bell} />
+                </button>
+              )}
+              <button
+                className="cc-icon"
+                type="button"
+                onClick={() => {
+                  unlockAudio();
+                  setMuted(!muted);
+                  setMutedState(!muted);
+                }}
+                aria-label={muted ? 'Turn sound on' : 'Turn sound off'}
+              >
+                <Svg html={muted ? UI.mute : UI.sound} />
+              </button>
+              <button className="cc-icon" type="button" onClick={() => setSheet(sheet === 'help' ? (won ? 'result' : 'none') : 'help')} aria-label="How to play">
+                <Svg html={UI.help} />
+              </button>
+            </div>
+          </div>
+
+          {hand && !touched && (
+            <div className="cc-hand" style={{ ['--x0' as string]: `${hand.x0}px`, ['--y0' as string]: `${hand.y0}px`, ['--x1' as string]: `${hand.x1}px`, ['--y1' as string]: `${hand.y1}px` }}>
+              <Svg html={UI.hand} />
+            </div>
+          )}
+          {won && sheet === 'none' && <Confetti />}
+          {won && sheet === 'result' && finish && finish.result.stars === 3 && <Confetti />}
+
+          <div ref={dockRef} className="cc-dock">
+            {sheet === 'none' && !won && (
+              <div className="cc-ticket">
+                {fg ? (
+                  <>
+                    <Svg className="cc-token" html={tokenSvg(fg)} />
+                    <div className="cc-ticket-body">
+                      <div className="cc-name">
+                        {fg.name}
+                        <span>{fg.by ? `u/${fg.by}’s guest` : fg.bio}</span>
+                      </div>
+                      {fg.wishes.map((w, i) => {
+                        const st = play!.seatOf[fg.id]! >= 0 ? ev!.wish[fg.id]![i]! : 'queue';
+                        return (
+                          <div className="cc-wish" data-s={st} key={i}>
+                            <span className="cc-tile" data-s={st} dangerouslySetInnerHTML={{ __html: wishTile(puzzle, w) }} />
+                            <span>{wishText(puzzle, w)}</span>
+                            <em>{st === 'ok' ? '✓' : st === 'bad' ? '✗' : st === 'wait' ? '…' : ''}</em>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
+                ) : (
+                  <div className="cc-ticket-body cc-intro">
+                    <div className="cc-name">Drag each guest to a seat</div>
+                    <div className="cc-wish">
+                      <span>Every guest holds up what they want. Make them all happy in as few moves as you can.</span>
+                    </div>
+                  </div>
+                )}
+                <div className="cc-progress" aria-label={`${happy} of ${n} guests happy`}>
+                  {puzzle.guests.map((g) => (
+                    <i key={g.id} data-s={play!.seatOf[g.id]! >= 0 ? ev!.guest[g.id] : 'queue'} />
+                  ))}
+                </div>
+              </div>
+            )}
+            {won && sheet === 'none' && (
+              <div className="cc-ticket cc-wonline">
+                <div className="cc-ticket-body cc-intro">
+                  <div className="cc-name">Everyone’s happy!</div>
+                  <div className="cc-wish">
+                    <span>Tea is served…</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {sheet === 'help' && (
+              <div className="cc-sheet">
+                <button className="cc-x" type="button" onClick={() => setSheet(won ? 'result' : 'none')} aria-label="Close">
+                  ×
+                </button>
+                <h2>How to play</h2>
+                <ul className="cc-help">
+                  <li>
+                    <b>Drag</b> a guest onto a seat (or tap a guest, then a seat). Drop on a taken seat to swap.
+                  </li>
+                  <li>
+                    The little signs are their <b>wishes</b>. Tap a guest to read them. Green is met, red is broken.
+                  </li>
+                  <li>
+                    <span className="cc-tile" dangerouslySetInnerHTML={{ __html: wishTile(puzzle, { t: 'next', g: 0 }) }} /> next to them ·{' '}
+                    <span className="cc-tile" dangerouslySetInnerHTML={{ __html: wishTile(puzzle, { t: 'apart', g: 0 }) }} /> not next to them ·{' '}
+                    <span className="cc-tile" dangerouslySetInnerHTML={{ __html: wishTile(puzzle, { t: 'alone' }) }} /> nobody beside me ·{' '}
+                    <span className="cc-tile" dangerouslySetInnerHTML={{ __html: wishTile(puzzle, { t: 'notag', tag: puzzle.scene.tags[0]! }) }} /> not that spot
+                  </li>
+                  <li>
+                    Seat <b>everyone happily</b> to win. Par is one move each: think first for three stars. The bell asks the waiter for help (+3 moves).
+                  </li>
+                </ul>
+              </div>
+            )}
+
+            {sheet === 'result' && finish && (
+              <div className="cc-sheet cc-result">
+                <Stars n={finish.result.stars} />
+                <h2>{RATING[finish.result.stars]}</h2>
+                <p className="cc-sub">
+                  All {n} guests seated at {puzzle.scene.title}.
+                </p>
+                <div className="cc-stats">
+                  <div>
+                    <b>{finish.result.moves}</b>
+                    <span>moves · par {n}</span>
+                  </div>
+                  <div>
+                    <b>{formatTime(finish.result.seconds)}</b>
+                    <span>time</span>
+                  </div>
+                  <div>
+                    <b>
+                      <Svg html={UI.flame} className="cc-flame" />
+                      {finish.streak.current}
+                    </b>
+                    <span>day streak</span>
+                  </div>
+                </div>
+                <div className="cc-crowd">
+                  {finish.crowd.beat !== null ? (
+                    <>
+                      <div className="cc-bar">
+                        <i style={{ width: `${Math.max(4, finish.crowd.beat)}%` }} />
+                      </div>
+                      <p>
+                        You beat <b>{finish.crowd.beat}%</b> of today’s {finish.crowd.solved} hosts · {Math.round((finish.crowd.flawless / Math.max(1, finish.crowd.solved)) * 100)}% were flawless · average {finish.crowd.avgMoves} moves
+                      </p>
+                    </>
+                  ) : (
+                    <p>{finish.recorded || finish.crowd.solved <= 1 ? 'You are the first host to seat everyone today. The bar is set!' : `${finish.crowd.solved} hosts have seated everyone today.`}</p>
+                  )}
+                  {fussiest && (
+                    <p className="cc-fussy">
+                      <Svg className="cc-token-s" html={tokenSvg(fussiest.guest)} />
+                      {fussiest.mine ? (
+                        <span>
+                          <b>{fussiest.guest.name}</b> gave you the most trouble today.
+                        </span>
+                      ) : (
+                        <span>
+                          Fussiest guest today: <b>{fussiest.guest.name}</b>, who grumbled at {fussiest.share}% of hosts.
+                        </span>
+                      )}
+                    </p>
+                  )}
+                </div>
+                {sentNote && <p className="cc-sent">{sentNote}</p>}
+                {userName ? (
+                  <>
+                    <button className="cc-btn cc-primary" type="button" onClick={() => (sfx.pop(), setSheet('creator'))}>
+                      {myGuest ? `Change your guest (${myGuest.name})` : 'Send a guest to tomorrow’s cafe'}
+                    </button>
+                    {!commented && !commentOpen && (
+                      <button className="cc-btn cc-ghost" type="button" onClick={() => setCommentOpen(true)}>
+                        Share my result as a comment…
+                      </button>
+                    )}
+                    {commentOpen && (
+                      <div className="cc-comment">
+                        <input className="cc-input" value={note} maxLength={200} placeholder="Add a tip or a grumble (optional)" onChange={(e) => setNote(e.target.value)} aria-label="Comment note" />
+                        <button className="cc-btn" type="button" onClick={() => void postComment()}>
+                          Post as a comment
+                        </button>
+                      </div>
+                    )}
+                    {commented && <p className="cc-sent">Your result is in the comments.</p>}
+                  </>
+                ) : (
+                  <p className="cc-sent">Log in to Reddit to keep a streak and send your own guest to tomorrow’s cafe.</p>
+                )}
+                <p className="cc-next">Next cafe opens in {nextIn}</p>
+              </div>
+            )}
+
+            {sheet === 'creator' && (
+              <Creator
+                stage={stage}
+                initial={myGuest}
+                onClose={() => setSheet('result')}
+                onSaved={(g, arrives) => {
+                  setMyGuest(g);
+                  setSentNote(`${g.name} is packed and ready: look for them in the queue from ${arrives}.`);
+                  sfx.happy();
+                  setSheet('result');
+                }}
+              />
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
+
+const MOOD_BG: Record<string, [string, string]> = {
+  morning: ['#fff3e2', '#f6c9b4'],
+  noon: ['#fff8de', '#f3dc9f'],
+  dusk: ['#ffdcb4', '#ea9a88'],
+  night: ['#3a3868', '#17162f'],
+};
+
+createRoot(document.getElementById('root')!).render(<App />);

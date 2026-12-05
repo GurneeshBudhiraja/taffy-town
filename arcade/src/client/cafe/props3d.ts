@@ -45,7 +45,7 @@ export const MOODS: Record<Mood, { bg: [string, string]; sun: string; sunI: numb
   morning: { bg: ['#fff1de', '#f7cdb9'], sun: '#fff1df', sunI: 2.3, sky: '#fff6ea', ground: '#d9bfa6', hemiI: 1.75, dark: false, lamp: 0 },
   noon: { bg: ['#fff7dc', '#f4dfa6'], sun: '#ffffff', sunI: 2.6, sky: '#fffbee', ground: '#d6c7a2', hemiI: 1.8, dark: false, lamp: 0 },
   dusk: { bg: ['#ffd9b0', '#ec9f8b'], sun: '#ffc48f', sunI: 2.4, sky: '#ffe3cc', ground: '#c99a86', hemiI: 1.55, dark: false, lamp: 0.6 },
-  night: { bg: ['#34325f', '#1b1a3a'], sun: '#aebcff', sunI: 1.25, sky: '#c9ccff', ground: '#57527c', hemiI: 1.25, dark: true, lamp: 1.6 },
+  night: { bg: ['#34325f', '#1b1a3a'], sun: '#c3ccff', sunI: 1.5, sky: '#dcdcff', ground: '#6a6592', hemiI: 1.75, dark: true, lamp: 1.8 },
 };
 
 /** Height of the seat top for each kind of seat (the guest's hips sit here). */

@@ -306,7 +306,7 @@ const buildCinema = (rng: Rng, want: number): { b: Draft; variant: string; w: nu
   prop(b, 'riser', 0, rowsZ[1]! + 0.02, { y: rowsY[1]!, w: 5.6, d: 1.2 });
   prop(b, 'aisle', aisle, 0.1, { v: v === 'C1' ? 1 : 0 });
   prop(b, 'projector', v === 'C3' ? -2.0 : 2.0, -2.3);
-  prop(b, 'popcorn', v === 'C2' ? -2.2 : 2.25, 1.75, { v: rng.int(0, 3) }, 0.4);
+  prop(b, 'popcorn', v === 'C3' ? 2.2 : -2.2, 1.9, { v: rng.int(0, 3) }, 0.4);
   prop(b, 'exit', v === 'C2' ? -2.8 : -2.8, v === 'C1' ? 1.2 : 0.4);
   return { b, variant: v, w: 5.6, d: 4.8 };
 };
