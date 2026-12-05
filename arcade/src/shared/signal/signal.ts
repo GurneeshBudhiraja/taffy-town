@@ -87,7 +87,7 @@ export const maxPossible = (plan: Plan): number => scoreOf(plan, new Uint8Array(
 
 /** Cells a transmitter may stand on: floor, not on a device. */
 export const placeable = (plan: Plan): number[] => {
-  const dev = new Set(plan.devices.map((d) => d.cell));
+  const dev = new Set([...plan.devices.map((d) => d.cell), ...plan.blocked]);
   const out: number[] = [];
   for (let i = 0; i < plan.floor.length; i++) if (plan.floor[i] && !dev.has(i)) out.push(i);
   return out;

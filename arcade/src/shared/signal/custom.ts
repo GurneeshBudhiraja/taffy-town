@@ -14,6 +14,13 @@ export const cleanName = (s: string): string =>
     .trim()
     .slice(0, 32);
 
+/** A small blocklist so flat names stay friendly. Checked with letters only, so spacing tricks do not help. */
+const BLOCKED = ['fuck', 'shit', 'cunt', 'bitch', 'nigg', 'fag', 'rape', 'nazi', 'hitler', 'whore', 'slut', 'dick', 'cock', 'pussy', 'penis', 'vagina', 'retard', 'kys'];
+export const isFriendlyName = (s: string): boolean => {
+  const flat = s.toLowerCase().replace(/[^a-z]/g, '');
+  return !BLOCKED.some((b) => flat.includes(b));
+};
+
 export type Draft = { name: string; pieceSet: number; floor: number[]; wallE: number[]; wallS: number[]; devices: { cell: number; kind: number }[] };
 
 export const draftFromPlan = (plan: Plan): Draft => ({
@@ -47,6 +54,7 @@ export const draftProblem = (d: Draft): string | null => {
   if (d.devices.length < MIN_DEVICES) return `Add at least ${MIN_DEVICES} gadgets.`;
   if (d.devices.length > MAX_DEVICES) return `At most ${MAX_DEVICES} gadgets.`;
   if (!cleanName(d.name)) return 'Give your flat a name.';
+  if (!isFriendlyName(d.name)) return 'Pick a friendlier name.';
   return null;
 };
 
@@ -134,6 +142,7 @@ export const planFromDraft = (draft: Draft, seed = 'draft'): Plan => {
     rooms,
     devices: devs,
     pieces: PIECE_SETS[draft.pieceSet % PIECE_SETS.length]!.map((p) => ({ ...p })),
+    blocked: [],
     blurb: star ? `${star.who} ${DEVICE_VERB[star.kind]}.` : '',
   };
 };

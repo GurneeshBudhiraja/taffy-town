@@ -84,6 +84,9 @@ export const Board = forwardRef<SVGSVGElement, BoardProps>(function Board({ plan
         <clipPath id="floorclip">
           {floor.map((f, i) => (f ? <rect key={i} x={(i % w) * 10} y={Math.floor(i / w) * 10} width="10.05" height="10.05" /> : null))}
         </clipPath>
+        <pattern id="hatch" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="1" height="3" fill="rgba(255,255,255,.13)" />
+        </pattern>
         <pattern id="brick" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <rect width="2.4" height="2.4" fill="#d9663a" />
           <rect width="1.2" height="2.4" fill="#f08a52" />
@@ -108,6 +111,15 @@ export const Board = forwardRef<SVGSVGElement, BoardProps>(function Board({ plan
           })}
         </g>
       </g>
+
+      {/* rooms where routers are not allowed */}
+      {plan.blocked.length > 0 && (
+        <g className="noGo">
+          {plan.blocked.map((i) => (
+            <rect key={i} x={(i % w) * 10} y={Math.floor(i / w) * 10} width="10.05" height="10.05" fill="url(#hatch)" />
+          ))}
+        </g>
+      )}
 
       {/* faint tile grid */}
       <g className="tiles">

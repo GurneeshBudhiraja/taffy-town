@@ -25,6 +25,8 @@ export type Plan = {
   rooms: Room[];
   devices: Device[];
   pieces: Piece[];
+  /** Cells where a router may not stand (the landlord says no routers in the loo). */
+  blocked: number[];
   /** Short line shown under the title. */
   blurb: string;
 };
@@ -41,6 +43,18 @@ export const NAMES = ['Dana', 'Sam', 'Priya', 'Leo', 'Mina', 'Otis', 'Juno', 'Ra
 export const DEVICE_KINDS: DeviceKind[] = ['laptop', 'phone', 'tv', 'console', 'speaker', 'tablet', 'camera', 'fridge'];
 
 /** What each device's owner is doing, for flavour on the board. */
+/** What each owner says once the wifi goes live, by bars (0..3). */
+export const DEVICE_REACTION: Record<DeviceKind, [string, string, string, string]> = {
+  laptop: ['"You are breaking up. Hello?"', 'Frozen mid-sentence, mouth open.', 'Camera off, just in case.', 'Crisp. Even the bad lighting.'],
+  phone: ['Has to look at the wall now.', 'One video an hour.', 'Scrolling, with pauses.', 'Infinite scroll achieved.'],
+  tv: ['The finale is a spinning circle.', 'Watching in 144p.', 'A little blurry in the dark scenes.', 'Glorious. Do not disturb.'],
+  console: ['Kicked from the match.', 'Ping: 900. Teammates furious.', 'Playable, with excuses.', 'No lag. No excuses either.'],
+  speaker: ['Silence. Awkward silence.', 'One. Word. At. A. Time.', 'Skips on the good bit.', 'The neighbours can hear it.'],
+  tablet: ['The cartoon stopped. Screaming begins.', 'Buffering wheel is the new show.', 'Mostly watchable.', 'Blessed quiet for 22 minutes.'],
+  camera: ['The door is unwatched.', 'A photo every few minutes.', 'A slideshow of the hallway.', 'Sees every parcel thief.'],
+  fridge: ['Cannot report the milk situation.', 'Update: 1% complete.', 'Update will finish by spring.', 'Updated. It is still a fridge.'],
+};
+
 export const DEVICE_VERB: Record<DeviceKind, string> = {
   laptop: 'is on a video call',
   phone: 'is doomscrolling',
@@ -200,9 +214,16 @@ export const generatePlan = (seed: string): Plan => {
   }
 
   const pieces = rng.pick(PIECE_SETS).map((p) => ({ ...p }));
+
+  // Some days one or two small rooms are off limits for routers.
+  const blocked: number[] = [];
+  if (rng.chance(0.45)) {
+    const small = rng.shuffle(rooms.filter((r) => r.cells.length <= 6)).slice(0, rng.int(1, 2));
+    for (const r of small) blocked.push(...r.cells);
+  }
   const name = `The ${rng.pick(ADJ)} ${rng.pick(PLACE)}`;
   const star = rng.pick(devices);
   const blurb = `${star.who} ${DEVICE_VERB[star.kind]} in the ${rooms[roomOf[star.cell]!]!.name.toLowerCase()}.`;
 
-  return { seed, name, w, h, floor, wallE, wallS, doors, roomOf, rooms, devices, pieces, blurb };
+  return { seed, name, w, h, floor, wallE, wallS, doors, roomOf, rooms, devices, pieces, blocked, blurb };
 };

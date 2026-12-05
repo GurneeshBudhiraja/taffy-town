@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { dayNumber, msToNextDay } from '../../shared/core';
 import type { SignalMe, SignalResults, SignalState, SubmitResponse } from '../../shared/signal/api';
 import { decodeCustom, planFor } from '../../shared/signal/custom';
-import { DEVICE_VERB, type Plan } from '../../shared/signal/plan';
+import { DEVICE_REACTION, DEVICE_VERB, type Plan } from '../../shared/signal/plan';
 import { coverage, placeable, scoreOf } from '../../shared/signal/signal';
 import { api, goTo, postData, username } from '../lib/platform';
 import { Gadget, Icon, Router } from './art';
@@ -299,8 +299,10 @@ export const App = () => {
         ? plan.blurb
         : placedCount === 1
           ? 'Gadgets count triple. Get them to full bars.'
-          : hasBrick
-            ? 'Orange brick soaks up the most signal.'
+          : plan.blocked.length > 0 && placedCount === 2
+            ? 'Striped rooms are off limits for routers. Landlord\u2019s rules.'
+            : hasBrick
+              ? 'Orange brick soaks up the most signal.'
             : 'Walls weaken the signal. Doorways let it through.';
   const targets = state?.targets ?? null;
   const approxBest = targets ? targets.two / 0.9 : 0;
@@ -388,8 +390,16 @@ export const App = () => {
                 top: `${((Math.floor(dev.cell / plan.w) * 10 + 2) / (plan.h * 10 + 4)) * 100}%`,
               }}
             >
-              <b>{dev.who}</b> {DEVICE_VERB[dev.kind]}.{' '}
-              <span>{['No signal!', 'One bar…', 'Two bars.', 'Full bars!'][bars[dev.cell] ?? 0]}</span>
+              {booting || done ? (
+                <>
+                  <b>{dev.who}:</b> {DEVICE_REACTION[dev.kind][bars[dev.cell] ?? 0]}
+                </>
+              ) : (
+                <>
+                  <b>{dev.who}</b> {DEVICE_VERB[dev.kind]}.{' '}
+                  <span>{['No signal!', 'One bar…', 'Two bars.', 'Full bars!'][bars[dev.cell] ?? 0]}</span>
+                </>
+              )}
             </div>
           )}
           </div>
