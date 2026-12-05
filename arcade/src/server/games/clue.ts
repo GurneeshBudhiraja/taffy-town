@@ -604,7 +604,7 @@ export const clueRoutes = (svc: Services) => {
     if (!state.result) return c.json({ ok: false, error: 'Finish the round first.' }, 409);
     if (state.result.commented) return c.json({ ok: false, error: 'You already commented today.' }, 409);
     try {
-      const done = await svc.commentAsUser(commentText(state, state.result));
+      const done = await svc.commentAsUser(commentText(state, state.result), { scoreOnly: true });
       if (!done) return c.json({ ok: false, error: 'Could not post the comment.' }, 500);
     } catch (e) {
       console.error('clue comment failed', e);

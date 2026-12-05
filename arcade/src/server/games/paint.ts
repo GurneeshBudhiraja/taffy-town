@@ -442,7 +442,7 @@ export const paintRoutes = (svc: Services) => {
       saved
     );
     try {
-      const ok = await svc.commentAsUser(text);
+      const ok = await svc.commentAsUser(text, { scoreOnly: true });
       if (!ok) return fail('Could not post the comment here.', 400);
     } catch (e) {
       console.error('paint comment failed', e);

@@ -242,7 +242,7 @@ export const cafeRoutes = (svc: Services) => {
     if (note) lines.push(note);
     let ok = false;
     try {
-      ok = await svc.commentAsUser(lines.join('\n\n'));
+      ok = await svc.commentAsUser(lines.join('\n\n'), { scoreOnly: true });
     } catch (e) {
       console.error('cafe comment failed', e);
     }
