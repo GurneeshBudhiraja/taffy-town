@@ -172,7 +172,7 @@ export const Play = ({ data, canGoBack, onBack, onSolved }: Props) => {
           </button>
         ) : null}
         <div className="pl-brand">
-          <PixelText text="PAINT LINE" px={2.5} />
+          <PixelText text="PAINT LINE" px={3} />
           <div className="pl-sub">
             <b>{label}</b> · {DIFF_NAMES[level.diff] ?? 'Medium'} · <span className="pl-credit">{credit}</span>
           </div>

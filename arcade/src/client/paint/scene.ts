@@ -369,7 +369,7 @@ export class Scene {
       const bx = pad * 2 + colW;
       const by = (h - B) / 2;
       const laneW = Math.min(3.4 * s, colW / laneCount);
-      const laneWag = Math.min(1.8 * s, laneW * 0.8);
+      const laneWag = Math.min(2.2 * s, laneW * 0.82);
       const rowH = laneWag * 1.14;
       const slot = Math.min(2.4 * s, (colW - (bayCount - 1) * 8) / bayCount, laneWag * 1.35);
       const labelPx = Math.max(2, s * 0.085);
@@ -388,12 +388,12 @@ export class Scene {
       };
     } else {
       const pad = 6;
-      const rowsWanted = Math.min(4, deepest);
-      const units = (rows: number) => 15 + 0.9 + 2.5 + 0.55 + rows * 2.05 + 0.2;
+      const rowsWanted = Math.min(3, deepest);
+      const units = (rows: number) => 15 + 0.9 + 2.5 + 0.55 + rows * 2.55 + 0.1;
       let rows = rowsWanted;
       let s = Math.min((w - 2 * pad) / 15.5, (h - 2 * pad) / units(rows));
-      if (s < 19 && rows > 3) {
-        rows = 3;
+      if (s < 19 && rows > 2) {
+        rows = 2;
         s = Math.min((w - 2 * pad) / 15.5, (h - 2 * pad) / units(rows));
       }
       const t = 1.5 * s;
@@ -408,8 +408,8 @@ export class Scene {
       const bay: Rect[] = [];
       for (let i = 0; i < bayCount; i++) bay.push({ x: w / 2 - bayTotal / 2 + i * (slot + gap), y: bayY, w: slot, h: slot });
       const laneW = Math.min(3.7 * s, B / laneCount);
-      const laneWag = Math.min(1.8 * s, laneW * 0.8);
-      const rowH = 2.05 * s;
+      const laneWag = Math.min(2.25 * s, laneW * 0.82);
+      const rowH = 2.55 * s;
       const lanesTop = bayY + slot + 0.55 * s + rowH / 2;
       const lanes: Pt[] = [];
       for (let l = 0; l < laneCount; l++) lanes.push({ x: w / 2 + (l - (laneCount - 1) / 2) * laneW, y: lanesTop });

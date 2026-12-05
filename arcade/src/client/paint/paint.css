@@ -259,7 +259,7 @@ button {
   left: 50%;
   bottom: 10px;
   transform: translateX(-50%);
-  max-width: min(92%, 420px);
+  max-width: min(84%, 400px);
   width: max-content;
   background: var(--cream);
   color: var(--ink);
