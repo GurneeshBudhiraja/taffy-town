@@ -1,0 +1,166 @@
+/* Odd Clue Out feed card. Everything is scoped to .card-clue so it cannot touch the
+   other games' cards. No scrolling, no gesture capture. */
+
+.card-clue {
+  background:
+    radial-gradient(rgba(255, 255, 255, 0.075) 1.6px, transparent 1.8px) 0 0 / 22px 22px,
+    radial-gradient(120% 70% at 50% -12%, #5a3fd0 0%, rgba(90, 63, 208, 0) 62%),
+    #2a1b5c;
+  color: #fff6e0;
+}
+
+.card-clue .art {
+  width: min(74vh, 90vw);
+  height: min(38vh, 54vw);
+}
+
+.card-clue h1 {
+  text-shadow: 0 3px 0 #17102e;
+}
+
+.card-clue button {
+  background: #ffcb3d;
+  color: #17102e;
+  border: 3px solid #17102e;
+  box-shadow: 0 5px 0 #17102e;
+}
+
+.card-clue button:active {
+  box-shadow: 0 1px 0 #17102e;
+}
+
+.cs {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: min(1.6vh, 2.4vw);
+}
+
+.cs-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: min(1.8vh, 2.6vw);
+  width: 100%;
+}
+
+.cs-tile {
+  flex: 1;
+  max-width: 34%;
+  min-width: 0;
+}
+
+.cs-tile:nth-child(1) {
+  rotate: -3deg;
+}
+
+.cs-tile:nth-child(2) {
+  rotate: 1.5deg;
+  translate: 0 -6%;
+}
+
+.cs-tile:nth-child(3) {
+  rotate: 3deg;
+}
+
+.cs-tile svg {
+  display: block;
+  position: relative;
+  z-index: 1;
+  width: 56%;
+  margin: 0 auto -3px;
+  overflow: visible;
+}
+
+.cs-sign {
+  padding: min(1.5vh, 2.2vw) 2px;
+  border: 3px solid #17102e;
+  border-radius: min(1.8vh, 12px);
+  background: #fff6e0;
+  box-shadow: 0 4px 0 #17102e;
+  color: #17102e;
+  font-weight: 900;
+  font-size: min(3.3vh, 4.8vw);
+  letter-spacing: 0.04em;
+  line-height: 1;
+  text-align: center;
+}
+
+.cs-bluff .cs-sign {
+  background: #ff5d4d;
+  color: #fff;
+}
+
+.cs-today {
+  max-width: 100%;
+  padding: 3px 12px 4px;
+  border-radius: 999px;
+  background: rgba(255, 246, 224, 0.16);
+  font-size: min(2.5vh, 3.6vw);
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cs-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: csBlink 4.6s infinite;
+}
+
+.cs-pupils {
+  animation: csWander 7s ease-in-out infinite;
+}
+
+.cs-shifty {
+  animation: csShifty 1.1s ease-in-out infinite alternate;
+}
+
+@keyframes csBlink {
+  0%,
+  46%,
+  50%,
+  100% {
+    transform: scaleY(1);
+  }
+  48% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes csWander {
+  0%,
+  30%,
+  100% {
+    transform: translate(0, 0);
+  }
+  35%,
+  60% {
+    transform: translate(3.5px, 1px);
+  }
+  65%,
+  90% {
+    transform: translate(-3px, 1px);
+  }
+}
+
+@keyframes csShifty {
+  from {
+    transform: translate(-4.5px, 0);
+  }
+  to {
+    transform: translate(4.5px, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-eyes,
+  .cs-pupils,
+  .cs-shifty {
+    animation: none;
+  }
+}
