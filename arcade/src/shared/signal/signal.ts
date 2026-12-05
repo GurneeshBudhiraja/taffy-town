@@ -166,3 +166,24 @@ export const starsFor = (score: number, best: number): number => {
 };
 
 export const pctOfBest = (score: number, best: number): number => (best > 0 ? Math.floor((score / best) * 100) : 0);
+
+/**
+ * The landlord's quick setup: the biggest router goes in the middle of the biggest room,
+ * the next in the next biggest, and so on. Decent but lazy, so even the day's first player
+ * has a rival worth beating.
+ */
+export const greedySetup = (plan: Plan): { score: number; placement: Placement } => {
+  const ok = new Set(placeable(plan));
+  const rooms = plan.rooms.slice().sort((a, b) => b.cells.length - a.cells.length);
+  const order = plan.pieces.map((p, k) => ({ p, k })).sort((a, b) => b.p.power - a.p.power);
+  const placement = new Array<number>(plan.pieces.length).fill(-1);
+  order.forEach(({ k }, idx) => {
+    const room = rooms[idx % rooms.length]!;
+    const cx = room.cells.reduce((s, c) => s + (c % plan.w), 0) / room.cells.length;
+    const cy = room.cells.reduce((s, c) => s + Math.floor(c / plan.w), 0) / room.cells.length;
+    const pool = (room.cells.some((c) => ok.has(c) && !placement.includes(c)) ? room.cells : [...ok]).filter((c) => ok.has(c) && !placement.includes(c));
+    pool.sort((p, q) => Math.hypot((p % plan.w) - cx, Math.floor(p / plan.w) - cy) - Math.hypot((q % plan.w) - cx, Math.floor(q / plan.w) - cy));
+    placement[k] = pool[0] ?? -1;
+  });
+  return { score: scoreOf(plan, coverage(plan, placement)), placement };
+};

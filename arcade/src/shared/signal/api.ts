@@ -5,6 +5,8 @@ export type SignalMe = { name: string | null; streak: number; bestStreak: number
 export type SignalResults = {
   score: number;
   best: number;
+  /** What the landlord's quick setup scores (a house benchmark). */
+  house: number;
   bestPlacement: Placement;
   pct: number;
   stars: number;
@@ -36,6 +38,8 @@ export type SignalState = {
   results: SignalResults | null;
   /** Recent player-made flats to try next. */
   community: CommunityFlat[];
+  /** Yesterday's daily, for a line of continuity. Null if nobody played. */
+  yesterday: { players: number; perfects: number } | null;
   subreddit: string;
 };
 

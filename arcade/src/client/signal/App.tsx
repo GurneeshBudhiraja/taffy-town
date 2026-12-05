@@ -287,6 +287,7 @@ export const App = () => {
 
   const title = plan.name;
   const sub = customInfo ? `A flat by u/${state?.author ?? customInfo.author}` : `Full Bars #${dayNumber(postData.day)}`;
+  const yest = state?.yesterday && state.isDaily ? `Yesterday ${state.yesterday.perfects} of ${state.yesterday.players} found the perfect setup.` : null;
   const dev = bubble !== null ? plan.devices[bubble] : null;
   const firstHint = !touched && !done && placement.every((c) => c < 0);
   const hasBrick = plan.wallE.includes(2) || plan.wallS.includes(2);
@@ -296,7 +297,7 @@ export const App = () => {
     : allPlaced
       ? 'One go-live per flat. Nudge things until you are sure.'
       : placedCount === 0
-        ? plan.blurb
+        ? (yest ?? plan.blurb)
         : placedCount === 1
           ? 'Gadgets count triple. Get them to full bars.'
           : plan.blocked.length > 0 && placedCount === 2
@@ -447,6 +448,15 @@ export const App = () => {
                 <div className="line">
                   {results!.score >= results!.best ? 'Full bars. That is the best possible setup.' : `You got ${results!.score}. The best possible is ${results!.best}.`}
                 </div>
+                {results!.house > 0 && (
+                  <div className="house">
+                    {results!.score > results!.house
+                      ? `You beat the landlord\u2019s quick setup (${results!.house}).`
+                      : results!.score === results!.house
+                        ? `Level with the landlord\u2019s quick setup (${results!.house}).`
+                        : `The landlord\u2019s quick setup got ${results!.house}. Ouch.`}
+                  </div>
+                )}
               </div>
             </div>
 

@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { addDays, dayNumber, todayUTC } from '../../shared/core';
 import type { CommentBody, CommunityFlat, PublishBody, SignalMe, SignalResults, SignalState, SubmitBody, SubmitResponse } from '../../shared/signal/api';
 import { decodeCustom, planFor } from '../../shared/signal/custom';
-import { coverage, isValidPlacement, pctOfBest, scoreOf, solveBest, starTargets, starsFor, type Best, type Placement } from '../../shared/signal/signal';
+import { coverage, greedySetup, isValidPlacement, pctOfBest, scoreOf, solveBest, starTargets, starsFor, type Best, type Placement } from '../../shared/signal/signal';
 import type { Services } from '../services';
 
 const SCALE = 1_000_000;
@@ -21,11 +21,11 @@ export const signalRoutes = (svc: Services) => {
     return { day, custom, scope, plan: planFor(day, custom) };
   };
 
-  const bestFor = async (scope: string, plan: ReturnType<typeof planFor>): Promise<Best> => {
+  const bestFor = async (scope: string, plan: ReturnType<typeof planFor>): Promise<Best & { house: number }> => {
     const key = `signal:${scope}:best`;
     const cached = await kv.get(key);
-    if (cached) return JSON.parse(cached) as Best;
-    const best = solveBest(plan);
+    if (cached) return JSON.parse(cached) as Best & { house: number };
+    const best = { ...solveBest(plan), house: greedySetup(plan).score };
     await kv.set(key, JSON.stringify(best));
     return best;
   };
@@ -57,6 +57,7 @@ export const signalRoutes = (svc: Services) => {
     return {
       score,
       best: best.score,
+      house: best.house ?? 0,
       bestPlacement: best.placement,
       pct: pctOfBest(score, best.score),
       stars: starsFor(score, best.score),
@@ -84,6 +85,17 @@ export const signalRoutes = (svc: Services) => {
       .slice(0, 4);
   };
 
+  const yesterdayStats = async (): Promise<{ players: number; perfects: number } | null> => {
+    const y = addDays(todayUTC(svc.now()), -1);
+    const board = `signal:d:${y}:scores`;
+    const players = await kv.zCard(board);
+    if (!players) return null;
+    const cached = await kv.get(`signal:d:${y}:best`);
+    if (!cached) return null;
+    const best = JSON.parse(cached) as Best;
+    return { players, perfects: await kv.zCount(board, best.score * SCALE, Number.MAX_SAFE_INTEGER) };
+  };
+
   r.get('/state', async (c) => {
     const { day, custom, scope, plan } = scopeOf();
     const user = await svc.user();
@@ -102,6 +114,7 @@ export const signalRoutes = (svc: Services) => {
       placement,
       results: placement ? await resultsFor(scope, plan, placement, user.name) : null,
       community: await communityFlats(),
+      yesterday: await yesterdayStats(),
       subreddit: svc.subreddit(),
     };
     return c.json(state);
