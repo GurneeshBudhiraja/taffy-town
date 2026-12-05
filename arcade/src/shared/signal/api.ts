@@ -26,6 +26,8 @@ export type SignalState = {
   /** Who made this flat, for player-made posts. */
   author: string | null;
   isDaily: boolean;
+  /** Scores needed for one and two stars. */
+  targets: { one: number; two: number };
   me: SignalMe;
   /** My locked-in placement, if I have gone live on this flat. */
   placement: Placement | null;

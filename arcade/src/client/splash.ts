@@ -1,6 +1,8 @@
 // Inline feed card. One small script for all games: it reads which game this post is and
 // shows that game's card. Rules for inline mode: no scrolling inside, no gesture capture,
 // one clear button that opens the full game.
+import '@fontsource/baloo-2/600.css';
+import '@fontsource/baloo-2/800.css';
 import './splash.css';
 import { GAME_META, dayNumber } from '../shared/core';
 import { openGame, postData } from './lib/platform';

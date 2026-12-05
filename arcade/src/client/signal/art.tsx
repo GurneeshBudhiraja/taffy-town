@@ -2,7 +2,7 @@
 import type { ReactElement } from 'react';
 import type { DeviceKind, PieceKind } from '../../shared/signal/plan';
 
-export const BAR_COLORS = ['#3a4466', '#ff7a6b', '#ffcf5c', '#5df2b0'];
+export const BAR_COLORS = ['#3a4466', '#ff6b81', '#ffcf5c', '#5df2b0'];
 
 /** A little wifi-router creature. `mood`: 0 asleep (in tray), 1 awake. */
 export const Router = ({ kind, awake = true, ghost = false, gold = false }: { kind: PieceKind; awake?: boolean; ghost?: boolean; gold?: boolean }) => {

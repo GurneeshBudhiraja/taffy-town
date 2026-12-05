@@ -32,8 +32,8 @@ export type Plan = {
 export const W = 9;
 export const H = 11;
 
-const ADJ = ['Leaky', 'Crooked', 'Cursed', 'Tiny', 'Draughty', 'Suspiciously Cheap', 'Windowless', 'Haunted', 'Overpriced', 'Wonky', 'Humid', 'Echoing', 'Sticky', 'Lopsided', 'Mouldy', 'Sun-Baked', 'Thin-Walled', 'Creaky'];
-const PLACE = ['Loft', 'Basement Flat', 'Bungalow', 'Studio', 'Maisonette', 'Garden Flat', 'Bedsit', 'Duplex', 'House Share', 'Granny Annexe', 'Penthouse', 'Flat 4B', 'Converted Garage', 'Houseboat', 'Cottage', 'Shared House'];
+export const ADJ = ['Leaky', 'Crooked', 'Cursed', 'Tiny', 'Draughty', 'Suspiciously Cheap', 'Windowless', 'Haunted', 'Overpriced', 'Wonky', 'Humid', 'Echoing', 'Sticky', 'Lopsided', 'Mouldy', 'Sun-Baked', 'Thin-Walled', 'Creaky'];
+export const PLACE = ['Loft', 'Basement Flat', 'Bungalow', 'Studio', 'Maisonette', 'Garden Flat', 'Bedsit', 'Duplex', 'House Share', 'Granny Annexe', 'Penthouse', 'Flat 4B', 'Converted Garage', 'Houseboat', 'Cottage', 'Shared House'];
 const ROOM_BIG = ['Lounge', 'Kitchen', 'Bedroom', 'Dining Room', 'Studio', 'Den'];
 const ROOM_MID = ['Bedroom', 'Kitchen', 'Study', 'Spare Room', 'Hall', 'Nursery', 'Office'];
 const ROOM_SMALL = ['Bathroom', 'Closet', 'Pantry', 'Hall', 'Utility', 'Loo', 'Cupboard'];

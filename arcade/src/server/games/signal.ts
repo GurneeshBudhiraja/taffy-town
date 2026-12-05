@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { addDays, dayNumber, todayUTC } from '../../shared/core';
 import type { CommentBody, PublishBody, SignalMe, SignalResults, SignalState, SubmitBody, SubmitResponse } from '../../shared/signal/api';
 import { decodeCustom, planFor } from '../../shared/signal/custom';
-import { coverage, isValidPlacement, pctOfBest, scoreOf, solveBest, starsFor, type Best, type Placement } from '../../shared/signal/signal';
+import { coverage, isValidPlacement, pctOfBest, scoreOf, solveBest, starTargets, starsFor, type Best, type Placement } from '../../shared/signal/signal';
 import type { Services } from '../services';
 
 const SCALE = 1_000_000;
@@ -82,6 +82,7 @@ export const signalRoutes = (svc: Services) => {
       custom,
       author,
       isDaily: !custom,
+      targets: starTargets((await bestFor(scope, plan)).score),
       me,
       placement,
       results: placement ? await resultsFor(scope, plan, placement, user.name) : null,

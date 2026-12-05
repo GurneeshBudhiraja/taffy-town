@@ -155,9 +155,14 @@ export const solveBest = (plan: Plan): Best => {
   return { score: best, placement, ties };
 };
 
+export const STAR_ONE = 0.7;
+export const STAR_TWO = 0.9;
+/** Scores needed for one and two stars (three stars = the best possible, kept secret until go-live). */
+export const starTargets = (best: number): { one: number; two: number } => ({ one: Math.ceil(best * STAR_ONE), two: Math.ceil(best * STAR_TWO) });
+
 export const starsFor = (score: number, best: number): number => {
   const pct = best > 0 ? score / best : 0;
-  return pct >= 1 ? 3 : pct >= 0.94 ? 2 : pct >= 0.82 ? 1 : 0;
+  return pct >= 1 ? 3 : pct >= STAR_TWO ? 2 : pct >= STAR_ONE ? 1 : 0;
 };
 
 export const pctOfBest = (score: number, best: number): number => (best > 0 ? Math.floor((score / best) * 100) : 0);

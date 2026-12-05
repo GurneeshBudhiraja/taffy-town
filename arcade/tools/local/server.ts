@@ -35,6 +35,16 @@ root.use('*', async (c, next) => {
   const ctx: LocalRequestCtx = { user: get('u'), postData, postId: `t3_${get('post') ?? 'p1'}`, now };
   return als.run(ctx, next);
 });
+// Local-only helper: lists posts created during this run, with links to open each one.
+root.get('/local/posts', async (c) => {
+  const posts = await kv.hGetAll('local:posts');
+  const out = Object.entries(posts).map(([id, raw]) => {
+    const p = JSON.parse(raw) as { game: string; title: string; day: string; custom?: string };
+    const q = new URLSearchParams({ u: 'dave', day: p.day, post: id.replace('t3_', ''), ...(p.custom ? { custom: p.custom } : {}) });
+    return { id, title: p.title, url: `/${p.game}.html?${q}` };
+  });
+  return c.json(out);
+});
 root.all('/api/*', (c) => api.fetch(c.req.raw));
 root.all('/internal/*', (c) => api.fetch(c.req.raw));
 root.use('/*', serveStatic({ root: './dist/client' }));

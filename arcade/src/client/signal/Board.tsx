@@ -17,12 +17,14 @@ export type BoardProps = {
   /** Gadgets that just reached full bars (for a little hop). */
   pulse?: Set<number>;
   live?: boolean;
+  /** Cell the signal should ripple out from (the piece that was just placed). */
+  waveFrom?: number | null;
   onPointerDown?: (e: React.PointerEvent<SVGSVGElement>) => void;
 };
 
-const HEAT_OPACITY = [0, 0.3, 0.5, 0.78];
+const HEAT_OPACITY = [0, 0.4, 0.52, 0.8];
 
-export const Board = forwardRef<SVGSVGElement, BoardProps>(function Board({ plan, bars, placement, ghost, selected, hidePiece, gold, heat, pulse, live, onPointerDown }, ref) {
+export const Board = forwardRef<SVGSVGElement, BoardProps>(function Board({ plan, bars, placement, ghost, selected, hidePiece, gold, heat, pulse, live, waveFrom, onPointerDown }, ref) {
   const { w, h, floor, wallE, wallS, roomOf, rooms } = plan;
   const n = w * h;
 
@@ -50,14 +52,22 @@ export const Board = forwardRef<SVGSVGElement, BoardProps>(function Board({ plan
       if (key[0] === 'e') doorArcs.push(`M${x + 10} ${y + 1.2} a7.6 7.6 0 0 1 -7.6 7.6`);
       else doorArcs.push(`M${x + 1.2} ${y + 10} a7.6 7.6 0 0 0 7.6 -7.6`);
     }
+    const devCells = new Set(plan.devices.map((d) => d.cell));
     const labels = rooms
       .filter((r) => r.name && r.cells.length >= 4)
       .map((r) => {
-        const xs = r.cells.map((c) => c % w);
-        const ys = r.cells.map((c) => Math.floor(c / w));
+        // Put the name on the first row of the room that has no gadget in the way.
+        const rows = new Map<number, number[]>();
+        r.cells.forEach((c) => {
+          const y = Math.floor(c / w);
+          (rows.get(y) ?? rows.set(y, []).get(y)!).push(c % w);
+        });
+        const ordered = [...rows.entries()].sort((a, b) => a[0] - b[0]);
+        const pick = ordered.find(([y, xs]) => xs.length >= 2 && xs.every((x) => !devCells.has(y * w + x))) ?? ordered[0]!;
+        const xs = pick[1];
         const minX = Math.min(...xs);
         const maxX = Math.max(...xs);
-        return { name: r.name, x: ((minX + maxX + 1) / 2) * 10, y: Math.min(...ys) * 10 + 3.6, narrow: maxX - minX < 2 };
+        return { name: r.name, x: ((minX + maxX + 1) / 2) * 10, y: pick[0] * 10 + 3.7, narrow: maxX - minX < 2 || r.name.length > 8 };
       });
     return { outline: outline.join(' '), inner, doorArcs, labels };
   }, [plan]);
@@ -93,7 +103,7 @@ export const Board = forwardRef<SVGSVGElement, BoardProps>(function Board({ plan
           {floor.map((f, i) => {
             const b = bars[i] ?? 0;
             return f ? (
-              <rect key={i} x={(i % w) * 10} y={Math.floor(i / w) * 10} width="10" height="10" className="heat" fill={BAR_COLORS[b]} opacity={HEAT_OPACITY[b]} />
+              <rect key={i} x={(i % w) * 10} y={Math.floor(i / w) * 10} width="10" height="10" className="heat" fill={BAR_COLORS[b]} opacity={HEAT_OPACITY[b]} style={waveFrom != null && waveFrom >= 0 ? { transitionDelay: `${(Math.abs((i % w) - (waveFrom % w)) + Math.abs(Math.floor(i / w) - Math.floor(waveFrom / w))) * 26}ms` } : undefined} />
             ) : null;
           })}
         </g>

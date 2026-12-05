@@ -79,7 +79,15 @@ export const decodeCustom = (s: string | null | undefined): { plan: Plan; author
   }
   const draft: Draft = { name: cleanName(rawName), pieceSet, floor, wallE, wallS, devices };
   if (draftProblem(draft)) return null;
+  return { plan: planFromDraft(draft, s), author, draft };
+};
 
+/** Builds a playable flat from a draft (no validation: the editor previews unfinished drafts too). */
+export const planFromDraft = (draft: Draft, seed = 'draft'): Plan => {
+  const n = W * H;
+  const floor = draft.floor.map((f) => (f ? 1 : 0));
+  const wallE = draft.wallE.slice();
+  const wallS = draft.wallS.slice();
   // Walls only count between two floor cells.
   for (let i = 0; i < n; i++) {
     const x = i % W;
@@ -109,13 +117,13 @@ export const decodeCustom = (s: string | null | undefined): { plan: Plan; author
     }
     rooms.push({ id, name: '', cells });
   }
-  const rng = makeRng('custom:' + s);
+  const rng = makeRng('custom:' + seed);
   const who = rng.shuffle(NAMES);
-  const devs: Device[] = devices.map((d, i) => ({ cell: d.cell, kind: DEVICE_KINDS[d.kind]!, who: who[i % who.length]! }));
-  const star = devs[0]!;
-  const plan: Plan = {
+  const devs: Device[] = draft.devices.filter((d) => floor[d.cell]).map((d, i) => ({ cell: d.cell, kind: DEVICE_KINDS[d.kind]!, who: who[i % who.length]! }));
+  const star = devs[0];
+  return {
     seed: 'custom',
-    name: draft.name,
+    name: cleanName(draft.name) || 'Unnamed Flat',
     w: W,
     h: H,
     floor,
@@ -125,10 +133,9 @@ export const decodeCustom = (s: string | null | undefined): { plan: Plan; author
     roomOf,
     rooms,
     devices: devs,
-    pieces: PIECE_SETS[pieceSet]!.map((p) => ({ ...p })),
-    blurb: `${star.who} ${DEVICE_VERB[star.kind]}.`,
+    pieces: PIECE_SETS[draft.pieceSet % PIECE_SETS.length]!.map((p) => ({ ...p })),
+    blurb: star ? `${star.who} ${DEVICE_VERB[star.kind]}.` : '',
   };
-  return { plan, author, draft };
 };
 
 /** The flat for a post: the day's generated flat, or the player-made one it carries. */

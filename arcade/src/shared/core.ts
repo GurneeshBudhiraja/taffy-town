@@ -76,7 +76,7 @@ export const percentileBelow = (below: number, total: number): number =>
   total <= 0 ? 100 : Math.round((below / total) * 100);
 
 export const GAME_META: Record<GameId, { title: string; tagline: string }> = {
-  signal: { title: 'Full Bars', tagline: 'Three routers. One awkward flat. Get wifi to everyone.' },
+  signal: { title: 'Full Bars', tagline: 'A few routers. One awkward flat. Get wifi to everyone.' },
   cafe: { title: 'Cafe Chaos', tagline: 'Seat today’s fussy guests so nobody storms out.' },
   clue: { title: 'Odd Clue Out', tagline: 'One clue came from someone who never saw the word.' },
   paint: { title: 'Paint Line', tagline: 'Send the paint carts in the right order to finish the picture.' },

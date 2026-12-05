@@ -39,8 +39,9 @@ export const sfx = {
   pick: () => tone(520, 0.07, { type: 'triangle', slide: 1.3 }),
   hover: () => tone(880, 0.025, { type: 'sine', gain: 0.025 }),
   place: () => {
-    tone(330, 0.09, { type: 'triangle', slide: 0.7, gain: 0.1 });
-    tone(660, 0.16, { type: 'sine', delay: 0.05, slide: 1.5, gain: 0.06 });
+    const j = 0.94 + Math.random() * 0.12;
+    tone(330 * j, 0.09, { type: 'triangle', slide: 0.7, gain: 0.1 });
+    tone(660 * j, 0.16, { type: 'sine', delay: 0.05, slide: 1.5, gain: 0.06 });
   },
   back: () => tone(300, 0.1, { type: 'triangle', slide: 0.6, gain: 0.06 }),
   bars: (n: number) => [0, 1, 2].slice(0, n).forEach((i) => tone(660 * Math.pow(1.26, i), 0.09, { type: 'square', gain: 0.03, delay: i * 0.05 })),

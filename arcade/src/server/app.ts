@@ -51,6 +51,7 @@ export const buildApp = (svc: Services) => {
   app.post('/internal/triggers/on-app-install', async (c) => {
     try {
       const made = await createDailyPosts(svc);
+      console.log(`install: created posts for ${Object.keys(made).join(', ') || 'nothing (already existed)'}`);
       return c.json({ status: 'success', message: `created ${Object.keys(made).join(',')}` });
     } catch (e) {
       console.error('install trigger failed', e);
@@ -60,7 +61,8 @@ export const buildApp = (svc: Services) => {
 
   app.post('/internal/scheduler/daily-posts', async (c) => {
     try {
-      await createDailyPosts(svc);
+      const made = await createDailyPosts(svc);
+      console.log(`daily: created posts for ${Object.keys(made).join(', ') || 'nothing (already existed)'}`);
     } catch (e) {
       console.error('daily-posts failed', e);
     }

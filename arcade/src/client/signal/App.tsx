@@ -65,9 +65,11 @@ export const App = () => {
   const [composer, setComposer] = useState(false);
   const [note, setNote] = useState('');
   const [commented, setCommented] = useState<'no' | 'sending' | 'yes' | 'error'>('no');
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(() => new URLSearchParams(location.search).has('edit'));
   const [now, setNow] = useState(Date.now());
   const [justWentLive, setJustWentLive] = useState(false);
+  const [waveFrom, setWaveFrom] = useState<number | null>(null);
+  const [booting, setBooting] = useState(false);
 
   const boardRef = useRef<SVGSVGElement>(null);
   const done = !!results;
@@ -109,6 +111,11 @@ export const App = () => {
     [plan]
   );
 
+  const wave = (cell: number) => {
+    setWaveFrom(cell);
+    window.setTimeout(() => setWaveFrom(null), 900);
+  };
+
   const canDrop = useCallback((k: number, cell: number) => cell >= 0 && okCells.has(cell) && !placement.some((c, j) => j !== k && c === cell), [okCells, placement]);
 
   // What the board shows right now (live preview while dragging).
@@ -146,7 +153,7 @@ export const App = () => {
   }, [bars, plan, touched, drag]);
 
   const startDrag = (k: number, from: number, e: React.PointerEvent) => {
-    if (done || busy) return;
+    if (done || busy || booting) return;
     e.preventDefault();
     setTouched(true);
     setBubble(null);
@@ -177,6 +184,7 @@ export const App = () => {
         setPlacement(p);
         setSelected(null);
         sfx.place();
+        wave(cell);
       } else if (cell < 0) {
         const p = placement.slice();
         p[drag.k] = -1;
@@ -208,7 +216,7 @@ export const App = () => {
       return;
     }
     setBubble(null);
-    if (done) return;
+    if (done || booting) return;
     const k = placement.indexOf(cell);
     if (k >= 0) {
       startDrag(k, cell, e);
@@ -222,6 +230,7 @@ export const App = () => {
         setSelected(null);
         setTouched(true);
         sfx.place();
+        wave(cell);
       } else sfx.nope();
     }
   };
@@ -229,19 +238,36 @@ export const App = () => {
   const goLive = async () => {
     if (!allPlaced || busy) return;
     setBusy(true);
+    setBooting(true);
+    setSelected(null);
+    setBubble(null);
     sfx.live();
-    try {
-      const res = await api<SubmitResponse>('/api/signal/submit', { placement });
-      if (res.ok) {
-        setJustWentLive(true);
-        setResults(res.results);
-        setMe(res.me);
-        [0, 1, 2].slice(0, res.results.stars).forEach((i) => sfx.star(i));
-      }
-    } catch (e) {
+    const request = api<SubmitResponse>('/api/signal/submit', { placement }).catch((e) => {
       console.error(e);
-    } finally {
-      setBusy(false);
+      return null;
+    });
+    // Each gadget checks its signal in turn: a short, readable moment before the verdict.
+    const order = plan.devices.slice().sort((a, b) => a.cell - b.cell);
+    for (const d of order) {
+      await new Promise((r) => setTimeout(r, 230));
+      setPulse(new Set([d.cell]));
+      setBubble(plan.devices.indexOf(d));
+      sfx.bars(bars[d.cell] ?? 0);
+      if ((bars[d.cell] ?? 0) === 0) sfx.nope();
+    }
+    await new Promise((r) => setTimeout(r, 420));
+    setBubble(null);
+    setPulse(new Set());
+    const res = await request;
+    setBooting(false);
+    setBusy(false);
+    if (res && res.ok) {
+      setJustWentLive(true);
+      setResults(res.results);
+      setMe(res.me);
+      [0, 1, 2].slice(0, res.results.stars).forEach((i) => sfx.star(i));
+    } else {
+      setLoadError(true);
     }
   };
 
@@ -262,6 +288,22 @@ export const App = () => {
   const sub = customInfo ? `A flat by u/${state?.author ?? customInfo.author}` : `Full Bars #${dayNumber(postData.day)}`;
   const dev = bubble !== null ? plan.devices[bubble] : null;
   const firstHint = !touched && !done && placement.every((c) => c < 0);
+  const hasBrick = plan.wallE.includes(2) || plan.wallS.includes(2);
+  const placedCount = placement.filter((c) => c >= 0).length;
+  const tip = booting
+    ? 'Going live…'
+    : allPlaced
+      ? 'One go-live per flat. Nudge things until you are sure.'
+      : placedCount === 0
+        ? plan.blurb
+        : placedCount === 1
+          ? 'Gadgets count triple. Get them to full bars.'
+          : hasBrick
+            ? 'Orange brick soaks up the most signal.'
+            : 'Walls weaken the signal. Doorways let it through.';
+  const targets = state?.targets ?? null;
+  const approxBest = targets ? targets.two / 0.9 : 0;
+  const liveStars = targets ? (score >= targets.two ? 2 : score >= targets.one ? 1 : 0) : 0;
   const stars = results?.stars ?? 0;
 
   return (
@@ -297,6 +339,22 @@ export const App = () => {
           </span>
         </div>
       </div>
+      {targets && (
+        <div className={`meter ${done ? 'final' : ''}`} aria-label={`${done ? stars : liveStars} stars so far`}>
+          <div className="track">
+            <div className="fill" style={{ width: `${Math.min(100, (score / approxBest) * 100)}%` }} />
+          </div>
+          <span className={`mark ${(done ? stars : liveStars) >= 1 ? 'on' : ''}`} style={{ left: `${(targets.one / approxBest) * 100}%` }}>
+            ★
+          </span>
+          <span className={`mark ${(done ? stars : liveStars) >= 2 ? 'on' : ''}`} style={{ left: `${(targets.two / approxBest) * 100}%` }}>
+            ★
+          </span>
+          <span className={`mark last ${done && stars >= 3 ? 'on' : ''}`} style={{ left: '100%' }}>
+            {done ? '★' : '?'}
+          </span>
+        </div>
+      )}
 
       <div className="stage">
         <div className="boardWrap">
@@ -313,6 +371,7 @@ export const App = () => {
             heat={done && view === 'crowd' ? (results?.heat ?? null) : null}
             pulse={pulse}
             live={done}
+            waveFrom={drag?.moved ? null : waveFrom}
             onPointerDown={onBoardDown}
           />
           {dev && (
@@ -327,7 +386,7 @@ export const App = () => {
               <span>{['No signal!', 'One bar…', 'Two bars.', 'Full bars!'][bars[dev.cell] ?? 0]}</span>
             </div>
           )}
-          {firstHint && <div className="hint">Drag a router onto the flat. Walls weaken the signal.</div>}
+          {firstHint && <div className="hint">Drag a router into the flat</div>}
           </div>
         </div>
 
@@ -352,9 +411,9 @@ export const App = () => {
               })}
             </div>
             <button className="go" disabled={!allPlaced || busy} onClick={goLive}>
-              {busy ? 'Going live…' : allPlaced ? 'Go live' : `Place ${placement.filter((c) => c < 0).length} more`}
+              {busy ? 'Checking signal…' : allPlaced ? 'Go live' : `Place ${placement.filter((c) => c < 0).length} more`}
             </button>
-            <div className="fine">{allPlaced ? 'One go-live per flat. Move things until you are sure.' : plan.blurb}</div>
+            <div className="fine">{tip}</div>
           </footer>
         ) : (
           <section className={`sheet ${justWentLive ? 'enter' : ''}`}>
@@ -425,6 +484,15 @@ export const App = () => {
                     {commented === 'yes' ? 'Comment posted' : 'Comment my result'}
                   </button>
                 )}
+              </div>
+            )}
+            {results!.top.length > 1 && (
+              <div className="topline">
+                {results!.top.slice(0, 3).map((p, i) => (
+                  <span key={p.name} className={p.name === me?.name ? 'me' : ''}>
+                    {i + 1}. u/{p.name} <b>{p.score}</b>
+                  </span>
+                ))}
               </div>
             )}
             {state?.isDaily !== false && <div className="fine">Next flat in {fmtCountdown(msToNextDay(new Date(now)))}</div>}

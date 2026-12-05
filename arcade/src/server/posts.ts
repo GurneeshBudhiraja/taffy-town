@@ -1,8 +1,11 @@
 import { GAME_IDS, GAME_META, dayNumber, todayUTC, type GameId } from '../shared/core';
+import { generatePlan } from '../shared/signal/plan';
 import type { Services } from './services';
 
 /** Each game may supply a nicer daily title (e.g. the day's level name). */
-export const titleFor: Partial<Record<GameId, (day: string) => string>> = {};
+export const titleFor: Partial<Record<GameId, (day: string) => string>> = {
+  signal: (day) => `Full Bars #${dayNumber(day)}: ${generatePlan(day).name}`,
+};
 
 export const defaultTitle = (game: GameId, day: string): string =>
   `${GAME_META[game].title} #${dayNumber(day)}`;
