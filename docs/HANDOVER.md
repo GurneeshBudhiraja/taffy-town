@@ -1,33 +1,55 @@
-# Morning handover (written 5 Dec 2026, when the usage limit was reached)
+# Handover: four candidate games for Reddit's Game of the Day hackathon
 
-## What is finished
-**Full Bars** (wifi coverage puzzle, game id `signal`) is complete and live on Reddit as app
-`test-hack-26`, version 0.0.6, in r/test_hack_26_dev2. Design notes: `docs/signal.md`.
+Updated 5 Dec 2026. Deadline: **8 December 2026, 6:00 pm Pacific**.
 
-To test on Reddit: open r/test_hack_26_dev2, open the "Full Bars #5" post, press Play.
-Check: dragging routers on a phone, the go-live sequence, the three result views, "Draw your own flat"
-(it creates a new post), and "Comment my result". None of this has been seen on Reddit by Claude.
+All four games are merged on the `games` branch and live on Reddit as one test app:
+`test-hack-26`, version 0.0.9, in r/test_hack_26_dev2. Each game has its own post for today.
 
-To test locally:
-    cd arcade && npm run build && npx tsx tools/local/server.ts 5199
-    open http://localhost:5199/signal.html?u=alice&day=2026-12-05
-
-## What is NOT finished
-The other three games were being built in parallel workspaces and were cut off by the usage limit.
-Their work is saved but uncommitted, unreviewed and not merged. On Reddit their posts still show
-placeholder pages.
-
-| Game | Workspace | State when cut off |
+| Game (id) | One line | Notes |
 |---|---|---|
-| Cafe seating (`cafe`) | .claude/worktrees/agent-a2fe9643a3522d0e0 | 14 changed files, uncommitted |
-| Imposter clues (`clue`) | .claude/worktrees/agent-aff6f2c4fb79b5001 | 15 changed files, uncommitted; stopped while building the line-up and reveal screens |
-| Paint line (`paint`) | .claude/worktrees/agent-ad8714050dfaef795 | 23 changed files, uncommitted |
+| Full Bars (`signal`) | Place a few routers to get wifi to everyone; one go-live a day | `docs/signal.md` |
+| Cafe Chaos (`cafe`) | Seat today's fussy guests so nobody storms out (3D, your cafe-chaos characters) | `docs/cafe.md` |
+| Odd Clue Out (`clue`) | Write one clue for the secret word, then spot the bluffer | `docs/clue.md` |
+| Paint Line (`paint`) | Send paint wagons in the right order to finish a player's drawing | `docs/paint.md` |
 
-To continue: ask Claude to resume those three builds (the limit resets at 8:20 am Toronto time), then
-review each against `docs/BRIEF.md`, merge its folders into `arcade/`, and upload.
+## What has and has not been checked
+- Every game was built and played locally (phone size, several users, logged out) by its builder, and
+  each was then re-checked by a second pass: proof/check scripts re-run, the opening of a round played.
+- **Nothing has been seen on Reddit by Claude** (its browser tools cannot open reddit.com). Uploads,
+  installs and the daily-post trigger were confirmed through the CLI and logs only.
+- Sound has not been heard in any game. Real-phone touch has not been tried in any game.
 
-## Reminders
-- Deadline: 8 December 2026, 6:00 pm Pacific. Do not update a submitted app during judging.
-- Any game you submit needs its own app with its final name (names are permanent): create it at
-  developers.reddit.com/new, set that name in `arcade/devvit.json`, and upload.
+## Test on Reddit (the part only you can do)
+Open r/test_hack_26_dev2 and open each of today's four posts. For each, check:
+1. The feed card fits and the Play button opens the game full screen.
+2. The first ten seconds make sense with no reading.
+3. Touch works on your phone (dragging in Full Bars and Cafe Chaos; typing in Odd Clue Out).
+4. The end screen appears, and "Comment my result" posts as you, as a reply under one pinned comment.
+5. The player-made-content step: draw a flat (Full Bars), make a guest (Cafe Chaos), draw a picture
+   (Paint Line). Full Bars and Paint Line create a new post.
+If a post shows a blank or placeholder page, refresh once: the posts were created before the games
+were merged.
+
+## Test locally
+    cd arcade && npm install && npm run build && npx tsx tools/local/server.ts 5210
+    open http://localhost:5210/signal.html?u=alice&day=2026-12-05     (also cafe / clue / paint)
+`u=` is a pretend username (leave it out to be logged out); `day=` picks the day.
+For Odd Clue Out, `u=bob` is an insider and `u=alice` is a bluffer on 2026-12-05.
+
+## Known gaps to weigh before choosing
+- **Paint Line** is the closest to an existing store genre (conveyor "flow" puzzles). Its difference is
+  that players draw the levels. Colour is the only cue; no colour-blind mode.
+- **Odd Clue Out**: a bluffer can peek by opening the post logged out. The 84-word list has been
+  machine-checked but not read by a second person.
+- **Cafe Chaos**: three.js plus models is about 2 MB to download; check load time on a phone. Busy days
+  show many wish signs. WebGL inside Reddit's app is untested.
+- **Full Bars**: player flat names are filtered free text with no report button yet.
+- Lint errors remain in Paint Line (style rules, not behaviour). `npx tsc --build` passes for everything.
+
+## Before submitting
+- Each submitted game needs **its own app with its final name** (names are permanent). Create it at
+  developers.reddit.com/new, copy the game's folders into a project with that name in `devvit.json`
+  (or keep this project and remove the other entry points), and upload. Do this by 7 December.
+- Do not update a submitted app during judging (9–16 December).
+- The second test app, `test-hack-26-02`, is unused and can be ignored.
 - A live VERIPIE_API_KEY appeared in this session's tool output; rotate it if the transcript is shared.
