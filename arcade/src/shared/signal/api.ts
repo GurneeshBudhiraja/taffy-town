@@ -19,6 +19,8 @@ export type SignalResults = {
   top: { name: string; score: number }[];
 };
 
+export type CommunityFlat = { postId: string; name: string; author: string };
+
 export type SignalState = {
   day: string;
   dayNo: number;
@@ -32,6 +34,9 @@ export type SignalState = {
   /** My locked-in placement, if I have gone live on this flat. */
   placement: Placement | null;
   results: SignalResults | null;
+  /** Recent player-made flats to try next. */
+  community: CommunityFlat[];
+  subreddit: string;
 };
 
 export type SubmitBody = { placement: Placement };

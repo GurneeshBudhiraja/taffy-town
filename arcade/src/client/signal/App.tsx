@@ -4,7 +4,7 @@ import type { SignalMe, SignalResults, SignalState, SubmitResponse } from '../..
 import { decodeCustom, planFor } from '../../shared/signal/custom';
 import { DEVICE_VERB, type Plan } from '../../shared/signal/plan';
 import { coverage, placeable, scoreOf } from '../../shared/signal/signal';
-import { api, postData, username } from '../lib/platform';
+import { api, goTo, postData, username } from '../lib/platform';
 import { Router } from './art';
 import { Board } from './Board';
 import { Editor } from './Editor';
@@ -492,6 +492,16 @@ export const App = () => {
                   <span key={p.name} className={p.name === me?.name ? 'me' : ''}>
                     {i + 1}. u/{p.name} <b>{p.score}</b>
                   </span>
+                ))}
+              </div>
+            )}
+            {state && state.community.length > 0 && !composer && (
+              <div className="community">
+                <span>Flats by players</span>
+                {state.community.slice(0, 3).map((f) => (
+                  <button key={f.postId} onClick={() => goTo(`https://www.reddit.com/r/${state.subreddit}/comments/${f.postId.replace(/^t3_/, '')}`)}>
+                    {f.name} <small>u/{f.author}</small>
+                  </button>
                 ))}
               </div>
             )}

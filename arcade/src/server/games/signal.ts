@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { addDays, dayNumber, todayUTC } from '../../shared/core';
-import type { CommentBody, PublishBody, SignalMe, SignalResults, SignalState, SubmitBody, SubmitResponse } from '../../shared/signal/api';
+import type { CommentBody, CommunityFlat, PublishBody, SignalMe, SignalResults, SignalState, SubmitBody, SubmitResponse } from '../../shared/signal/api';
 import { decodeCustom, planFor } from '../../shared/signal/custom';
 import { coverage, isValidPlacement, pctOfBest, scoreOf, solveBest, starTargets, starsFor, type Best, type Placement } from '../../shared/signal/signal';
 import type { Services } from '../services';
@@ -69,6 +69,21 @@ export const signalRoutes = (svc: Services) => {
     };
   };
 
+  const communityFlats = async (): Promise<CommunityFlat[]> => {
+    const rows = await kv.zTop('signal:flats', 0, 5);
+    const here = svc.postId();
+    return rows
+      .map((row) => {
+        try {
+          return JSON.parse(row.member) as CommunityFlat;
+        } catch {
+          return null;
+        }
+      })
+      .filter((f): f is CommunityFlat => !!f && f.postId !== here)
+      .slice(0, 4);
+  };
+
   r.get('/state', async (c) => {
     const { day, custom, scope, plan } = scopeOf();
     const user = await svc.user();
@@ -86,6 +101,8 @@ export const signalRoutes = (svc: Services) => {
       me,
       placement,
       results: placement ? await resultsFor(scope, plan, placement, user.name) : null,
+      community: await communityFlats(),
+      subreddit: svc.subreddit(),
     };
     return c.json(state);
   });
@@ -128,6 +145,10 @@ export const signalRoutes = (svc: Services) => {
       updates.best = String(Math.max(streak, Number(u.best ?? 0)));
     }
     await kv.hSet(ukey, updates);
+    if (score >= best.score && svc.setFlair) {
+      // A small badge of honour for a perfect setup. Never block the result on it.
+      svc.setFlair(name, `Full Bars \u00d7${updates.perfects}`).catch((e) => console.error('flair failed', e));
+    }
     return c.json<SubmitResponse>({ ok: true, me: await readMe(name), results: await resultsFor(scope, plan, body.placement, name) });
   });
 
@@ -166,6 +187,7 @@ export const signalRoutes = (svc: Services) => {
     try {
       const id = await svc.createPost({ game: 'signal', title: `${decoded.plan.name} — a flat by u/${user.name}`, day: today, custom: body.custom });
       await kv.set(`signal:p:${id}:author`, user.name);
+      await kv.zAdd('signal:flats', { member: JSON.stringify({ postId: id, name: decoded.plan.name, author: user.name }), score: svc.now().getTime() });
       return c.json({ ok: true, postId: id });
     } catch (e) {
       console.error('signal publish failed', e);
