@@ -1,0 +1,93 @@
+{
+  "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
+  "name": "test-hack-26",
+  "post": {
+    "dir": "dist/client",
+    "entrypoints": {
+      "default": {
+        "inline": true,
+        "entry": "splash.html"
+      },
+      "signal": {
+        "entry": "signal.html"
+      },
+      "cafe": {
+        "entry": "cafe.html"
+      },
+      "clue": {
+        "entry": "clue.html"
+      },
+      "paint": {
+        "entry": "paint.html"
+      }
+    }
+  },
+  "server": {
+    "dir": "dist/server",
+    "entry": "index.cjs"
+  },
+  "permissions": {
+    "reddit": {
+      "asUser": [
+        "SUBMIT_COMMENT"
+      ]
+    }
+  },
+  "menu": {
+    "items": [
+      {
+        "label": "Arcade: post today's games (all four)",
+        "description": "Creates one post per game for today",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/post-all"
+      },
+      {
+        "label": "Arcade: new Full Bars post",
+        "description": "Wifi coverage puzzle",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/post-signal"
+      },
+      {
+        "label": "Arcade: new cafe seating post",
+        "description": "Seating puzzle",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/post-cafe"
+      },
+      {
+        "label": "Arcade: new imposter clues post",
+        "description": "Clue bluffing game",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/post-clue"
+      },
+      {
+        "label": "Arcade: new paint line post",
+        "description": "Pixel conveyor puzzle",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/post-paint"
+      }
+    ]
+  },
+  "triggers": {
+    "onAppInstall": "/internal/triggers/on-app-install"
+  },
+  "scheduler": {
+    "tasks": {
+      "daily-posts": {
+        "endpoint": "/internal/scheduler/daily-posts",
+        "cron": "5 8 * * *"
+      }
+    }
+  },
+  "scripts": {
+    "dev": "vite build --watch",
+    "build": "vite build"
+  },
+  "dev": {
+    "subreddit": "test_hack_26_dev2"
+  }
+}

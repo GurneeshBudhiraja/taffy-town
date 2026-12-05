@@ -1,0 +1,65 @@
+// Real platform implementation. Only this file and index.ts import from @devvit/web/server.
+import { context, reddit, redis } from '@devvit/web/server';
+import type { PostData } from '../shared/core';
+import type { KV, Services } from './services';
+
+const kv: KV = {
+  get: (k) => redis.get(k),
+  set: async (k, v) => {
+    await redis.set(k, v);
+  },
+  del: async (k) => {
+    await redis.del(k);
+  },
+  incrBy: (k, n) => redis.incrBy(k, n),
+  hGet: (k, f) => redis.hGet(k, f),
+  hSet: async (k, fields) => {
+    await redis.hSet(k, fields);
+  },
+  hGetAll: async (k) => (await redis.hGetAll(k)) ?? {},
+  hIncrBy: (k, f, n) => redis.hIncrBy(k, f, n),
+  hLen: async (k) => (await redis.hLen(k)) ?? 0,
+  zAdd: async (k, ...members) => {
+    await redis.zAdd(k, ...members);
+  },
+  zScore: (k, m) => redis.zScore(k, m),
+  zRevRank: async (k, m) => {
+    const [rank, card] = await Promise.all([redis.zRank(k, m), redis.zCard(k)]);
+    return rank === undefined ? undefined : card - 1 - rank;
+  },
+  zCard: (k) => redis.zCard(k),
+  zTop: (k, start, stop) => redis.zRange(k, start, stop, { by: 'rank', reverse: true }),
+  zCount: async (k, min, max) => (await redis.zRange(k, min, max, { by: 'score' })).length,
+  zIncrBy: (k, m, n) => redis.zIncrBy(k, m, n),
+};
+
+export const devvitServices: Services = {
+  kv,
+  user: async () => {
+    const name = (await reddit.getCurrentUsername()) ?? null;
+    return { id: context.userId ?? null, name };
+  },
+  postId: () => context.postId ?? null,
+  postData: () => (context.postData as PostData | undefined) ?? null,
+  subreddit: () => context.subredditName ?? '',
+  now: () => new Date(),
+  createPost: async ({ game, title, day, custom }) => {
+    const postData: PostData = custom ? { game, day, custom } : { game, day };
+    const post = await reddit.submitCustomPost({
+      subredditName: context.subredditName ?? '',
+      title,
+      entry: 'default',
+      postData,
+    });
+    return post.id;
+  },
+  commentAsUser: async (text) => {
+    const postId = context.postId;
+    if (!postId) return false;
+    await reddit.submitComment({ id: postId, text, runAs: 'USER' });
+    return true;
+  },
+  setFlair: async (username, text) => {
+    await reddit.setUserFlair({ subredditName: context.subredditName ?? '', username, text });
+  },
+};

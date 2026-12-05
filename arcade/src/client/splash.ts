@@ -1,0 +1,27 @@
+// Inline feed card. One small script for all games: it reads which game this post is and
+// shows that game's card. Rules for inline mode: no scrolling inside, no gesture capture,
+// one clear button that opens the full game.
+import './splash.css';
+import { GAME_META, dayNumber } from '../shared/core';
+import { openGame, postData } from './lib/platform';
+import { mountSplashArt as cafeArt } from './cafe/splash';
+import { mountSplashArt as clueArt } from './clue/splash';
+import { mountSplashArt as paintArt } from './paint/splash';
+import { mountSplashArt as signalArt } from './signal/splash';
+
+const art = { signal: signalArt, cafe: cafeArt, clue: clueArt, paint: paintArt };
+const { game, day } = postData;
+const meta = GAME_META[game] ?? GAME_META.signal;
+
+const root = document.getElementById('root')!;
+root.className = `card card-${game}`;
+root.innerHTML = `
+  <div class="art" id="art"></div>
+  <div class="copy">
+    <div class="eyebrow">Daily #${dayNumber(day)}</div>
+    <h1>${meta.title}</h1>
+    <p>${meta.tagline}</p>
+    <button id="play" type="button">Play</button>
+  </div>`;
+art[game]?.(document.getElementById('art')!, day);
+document.getElementById('play')!.addEventListener('click', (e) => openGame(e, game));
