@@ -5,7 +5,7 @@ import { decodeCustom, planFor } from '../../shared/signal/custom';
 import { DEVICE_VERB, type Plan } from '../../shared/signal/plan';
 import { coverage, placeable, scoreOf } from '../../shared/signal/signal';
 import { api, goTo, postData, username } from '../lib/platform';
-import { Router } from './art';
+import { Gadget, Icon, Router } from './art';
 import { Board } from './Board';
 import { Editor } from './Editor';
 import { isMuted, setMuted, sfx } from './sfx';
@@ -70,6 +70,7 @@ export const App = () => {
   const [justWentLive, setJustWentLive] = useState(false);
   const [waveFrom, setWaveFrom] = useState<number | null>(null);
   const [booting, setBooting] = useState(false);
+  const [help, setHelp] = useState(false);
 
   const boardRef = useRef<SVGSVGElement>(null);
   const done = !!results;
@@ -313,16 +314,21 @@ export const App = () => {
           <div className="eyebrow">{sub}</div>
           <h1>{title}</h1>
         </div>
-        <button
-          className="icon"
-          aria-label={muted ? 'Sound on' : 'Sound off'}
-          onClick={() => {
-            setMuted(!muted);
-            setMutedState(!muted);
-          }}
-        >
-          {muted ? '🔇' : '🔊'}
-        </button>
+        <div className="topBtns">
+          <button className="icon" aria-label="How to play" onClick={() => (sfx.tap(), setHelp(true))}>
+            <Icon name="help" />
+          </button>
+          <button
+            className="icon"
+            aria-label={muted ? 'Sound on' : 'Sound off'}
+            onClick={() => {
+              setMuted(!muted);
+              setMutedState(!muted);
+            }}
+          >
+            <Icon name={muted ? 'mute' : 'sound'} />
+          </button>
+        </div>
       </header>
 
       <div className="hud">
@@ -386,12 +392,12 @@ export const App = () => {
               <span>{['No signal!', 'One bar…', 'Two bars.', 'Full bars!'][bars[dev.cell] ?? 0]}</span>
             </div>
           )}
-          {firstHint && <div className="hint">Drag a router into the flat</div>}
           </div>
         </div>
 
         {!done ? (
           <footer className="dock">
+            {firstHint && <div className="hint">Drag a router into the flat</div>}
             <div className="tray">
               {plan.pieces.map((p, k) => {
                 const inTray = placement[k]! < 0 && !(drag?.k === k && drag.moved);
@@ -403,9 +409,7 @@ export const App = () => {
                     aria-label={`${PIECE_LABEL[p.kind]} router, reach ${p.power}`}
                   >
                     <svg viewBox="0 0 10 10">{inTray && <Router kind={p.kind} awake={false} />}</svg>
-                    <span className="reach">
-                      {PIECE_LABEL[p.kind]} · {p.power}
-                    </span>
+                    <span className="reach">reach {p.power}</span>
                   </button>
                 );
               })}
@@ -514,6 +518,48 @@ export const App = () => {
         <svg className="floating" viewBox="0 0 10 10" style={{ left: drag.x, top: drag.y - 28 }}>
           <Router kind={plan.pieces[drag.k]!.kind} />
         </svg>
+      )}
+      {help && (
+        <div className="helpWrap" onClick={() => setHelp(false)}>
+          <div className="helpCard" onClick={(e) => e.stopPropagation()}>
+            <h2>How to play</h2>
+            <div className="rule">
+              <svg viewBox="0 0 10 10">
+                <Router kind="std" />
+              </svg>
+              <p>
+                <b>Drag every router into the flat.</b> Signal fades with each step. Bigger routers reach further.
+              </p>
+            </div>
+            <div className="rule">
+              <svg viewBox="0 0 10 10">
+                <path d="M5 1v8" stroke="#17223b" strokeWidth="1.4" strokeLinecap="round" />
+                <path d="M8 1v8" stroke="#e8743f" strokeWidth="2.6" />
+                <path d="M1.2 3.5a3.6 3.6 0 0 1 0 3.6" stroke="#17223b" strokeWidth=".7" fill="none" strokeDasharray="1 .8" />
+              </svg>
+              <p>
+                <b>Walls soak up signal, brick soaks up more.</b> Doorways let it through.
+              </p>
+            </div>
+            <div className="rule">
+              <svg viewBox="0 0 10 10">
+                <Gadget kind="laptop" bars={3} />
+              </svg>
+              <p>
+                <b>Gadgets count triple.</b> Tap one to see who is waiting on it.
+              </p>
+            </div>
+            <div className="rule">
+              <span className="bigStar">★</span>
+              <p>
+                <b>One go-live per flat.</b> Two stars are shown as you earn them. The third is the best possible setup: can you find it?
+              </p>
+            </div>
+            <button className="primary" onClick={() => setHelp(false)}>
+              Got it
+            </button>
+          </div>
+        </div>
       )}
       {loadError && <div className="toast">Could not reach the server. Your setup will not be saved.</div>}
     </div>

@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { MAX_DEVICES, draftFromPlan, draftProblem, encodeCustom, planFromDraft, type Draft } from '../../shared/signal/custom';
 import { ADJ, DEVICE_KINDS, H, PIECE_SETS, PLACE, W, type Plan } from '../../shared/signal/plan';
 import { api, goTo, subredditName, username } from '../lib/platform';
-import { Router } from './art';
+import { Icon, Router } from './art';
 import { Board } from './Board';
 import { sfx } from './sfx';
 
@@ -156,12 +156,12 @@ export const Editor = ({ base, onClose }: { base: Plan; onClose: () => void }) =
           <div className="nameRow">
             <input value={draft.name} maxLength={32} aria-label="Flat name" onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
             <button className="icon" aria-label="Random name" onClick={() => (sfx.tap(), setDraft({ ...draft, name: randomName() }))}>
-              🎲
+              <Icon name="dice" />
             </button>
           </div>
         </div>
         <button className="icon" aria-label="Close" onClick={onClose}>
-          ✕
+          <Icon name="close" />
         </button>
       </header>
 

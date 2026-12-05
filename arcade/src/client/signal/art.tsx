@@ -110,3 +110,36 @@ export const Gadget = ({ kind, bars, pulse = false }: { kind: DeviceKind; bars: 
     </g>
   );
 };
+
+/** Small line icons so the UI never falls back to emoji. */
+export const Icon = ({ name }: { name: 'sound' | 'mute' | 'help' | 'close' | 'dice' }) => (
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {name === 'sound' && (
+      <>
+        <path d="M4 9.5v5h3.5L12 18V6L7.5 9.5H4z" fill="currentColor" stroke="none" />
+        <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />
+      </>
+    )}
+    {name === 'mute' && (
+      <>
+        <path d="M4 9.5v5h3.5L12 18V6L7.5 9.5H4z" fill="currentColor" stroke="none" />
+        <path d="M16 9.5l5 5M21 9.5l-5 5" />
+      </>
+    )}
+    {name === 'help' && (
+      <>
+        <path d="M9 9.2a3 3 0 1 1 4.6 2.5c-.9.6-1.6 1.2-1.6 2.3" />
+        <circle cx="12" cy="17.8" r="0.6" fill="currentColor" />
+      </>
+    )}
+    {name === 'close' && <path d="M6 6l12 12M18 6L6 18" />}
+    {name === 'dice' && (
+      <>
+        <rect x="4" y="4" width="16" height="16" rx="4" />
+        <circle cx="9" cy="9" r="1.1" fill="currentColor" stroke="none" />
+        <circle cx="15" cy="15" r="1.1" fill="currentColor" stroke="none" />
+        <circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none" />
+      </>
+    )}
+  </svg>
+);
