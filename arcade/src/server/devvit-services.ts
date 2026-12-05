@@ -53,10 +53,27 @@ export const devvitServices: Services = {
     });
     return post.id;
   },
-  commentAsUser: async (text) => {
+  commentAsUser: async (text, opts) => {
     const postId = context.postId;
     if (!postId) return false;
-    await reddit.submitComment({ id: postId, text, runAs: 'USER' });
+    let parent: string = postId;
+    if (opts?.scoreOnly) {
+      // One pinned thread per post collects score-only replies.
+      const key = `scorethread:${postId}`;
+      let threadId = await redis.get(key);
+      if (!threadId) {
+        const thread = await reddit.submitComment({ id: postId, text: 'Share your result as a reply here.', runAs: 'APP' });
+        try {
+          await thread.distinguish(true);
+        } catch (e) {
+          console.error('could not pin score thread', e);
+        }
+        threadId = thread.id;
+        await redis.set(key, threadId);
+      }
+      parent = threadId;
+    }
+    await reddit.submitComment({ id: parent as `t3_${string}`, text, runAs: 'USER' });
     return true;
   },
   setFlair: async (username, text) => {

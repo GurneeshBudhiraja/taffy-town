@@ -64,8 +64,8 @@ export const makeLocalServices = (kv: KV, ctx: () => LocalRequestCtx, log: (m: s
       await kv.hSet('local:posts', { [id]: JSON.stringify({ game, title, day, custom }) });
       return id;
     },
-    commentAsUser: async (text) => {
-      log(`[comment as ${ctx().user}] ${text}`);
+    commentAsUser: async (text, opts) => {
+      log(`[comment as ${ctx().user}${opts?.scoreOnly ? ' (reply in score thread)' : ''}] ${text}`);
       return true;
     },
     setFlair: async (username, text) => log(`[flair] ${username}: ${text}`),

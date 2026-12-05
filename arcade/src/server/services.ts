@@ -38,7 +38,11 @@ export type Services = {
   now(): Date;
   /** Creates a game post in the current subreddit. Returns its id. */
   createPost(args: { game: GameId; title: string; day: string; custom?: string }): Promise<string>;
-  /** Player-chosen comment, posted as the player (never automatic). */
-  commentAsUser(text: string): Promise<boolean>;
+  /**
+   * Player-chosen comment, posted as the player (never automatic).
+   * Pass scoreOnly when the text is just a result with no words of the player's own:
+   * Reddit requires those to be replies under one pinned thread, not top-level comments.
+   */
+  commentAsUser(text: string, opts?: { scoreOnly?: boolean }): Promise<boolean>;
   setFlair?(username: string, text: string): Promise<void>;
 };
