@@ -1,0 +1,720 @@
+import '@fontsource/gochi-hand/400.css';
+import '@fontsource/patrick-hand/400.css';
+import './lunch.css';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { EPOCH, addDays, dayNumber, msToNextDay } from '../../shared/core';
+import type { CommentResponse, Crowd, GuestResponse, Result, SolveResponse, StateResponse, Streak } from '../../shared/cafe/api';
+import { NAME_MAX, TRAIT_TEXT, cleanGuestName } from '../../shared/cafe/cast';
+import { DIFFICULTY_LABEL, generatePuzzle } from '../../shared/cafe/generate';
+import { RATING, applyMove, formatTime, hintMove, newPlay, starsFor, type Play } from '../../shared/cafe/play';
+import { SPECIES, type Cameo, type Look, type Puzzle, type Species, type Trait } from '../../shared/cafe/types';
+import { evaluate, wishText } from '../../shared/cafe/wishes';
+import { api, onReddit, postData, toast, username } from '../lib/platform';
+import { isMuted, setMuted, sfx, unlockAudio } from '../cafe/audio';
+import { WARM_TINTS } from './tints';
+import { isRainy } from './weather';
+import { UI, tokenSvg, wishTile } from './icons';
+import type { Assets, Stage } from './stage';
+
+const day = postData.day;
+const Svg = ({ html, className }: { html: string; className?: string }) => <span className={className} dangerouslySetInnerHTML={{ __html: html }} />;
+
+const emptyCrowd: Crowd = { started: 0, solved: 0, flawless: 0, avgMoves: 0, grumbles: [], beat: null };
+
+type Finish = { result: Result; crowd: Crowd; streak: Streak; recorded: boolean };
+
+const Confetti = () => {
+  const bits = useMemo(
+    () =>
+      Array.from({ length: 46 }, (_, i) => ({
+        left: (i * 37) % 100,
+        delay: ((i * 13) % 20) / 25,
+        dur: 1.6 + ((i * 7) % 10) / 8,
+        color: ['#f4c65a', '#ef9a9a', '#9db86a', '#f3a35f', '#c48fae', '#ec8f6e'][i % 6]!,
+        shape: i % 3,
+        rot: (i * 53) % 360,
+      })),
+    []
+  );
+  return (
+    <div className="lb-confetti" aria-hidden="true">
+      {bits.map((b, i) => (
+        <i key={i} data-shape={b.shape} style={{ left: `${b.left}%`, background: b.color, animationDelay: `${b.delay}s`, animationDuration: `${b.dur}s`, rotate: `${b.rot}deg` }} />
+      ))}
+    </div>
+  );
+};
+
+const Stars = ({ n }: { n: number }) => (
+  <div className="lb-stars" aria-label={`${n} of 3 stars`}>
+    {[1, 2, 3].map((i) => (
+      <Svg key={i} html={UI.star} className={i <= n ? 'on' : 'off'} />
+    ))}
+  </div>
+);
+
+// ---------------------------------------------------------------------------------------------
+// Make-a-guest sheet
+
+const TRAIT_GROUPS: { label: string; traits: Trait[] }[] = [
+  { label: 'Seat', traits: ['prime', 'fuss'] },
+  { label: 'Space', traits: ['alone', 'company'] },
+  { label: 'Loves', traits: ['love-mochi', 'love-onigiri', 'love-tofu'] },
+  { label: 'Avoids', traits: ['no-mochi', 'no-onigiri', 'no-tofu'] },
+];
+const TRAIT_SHORT: Record<Trait, string> = {
+  prime: 'Best spot',
+  fuss: 'No fuss',
+  alone: 'Elbow room',
+  company: 'Company',
+  'love-mochi': 'mochi',
+  'love-onigiri': 'onigiri',
+  'love-tofu': 'tofu',
+  'no-mochi': 'mochi',
+  'no-onigiri': 'onigiri',
+  'no-tofu': 'tofu',
+};
+
+const Creator = ({ stage, initial, onClose, onSaved }: { stage: Stage | null; initial: Cameo | null; onClose: () => void; onSaved: (g: Cameo, arrives: string) => void }) => {
+  const [look, setLook] = useState<Look>(initial ?? { species: 'mochi', tint: 1, acc: 0 });
+  const [name, setName] = useState(initial?.name ?? '');
+  const [trait, setTrait] = useState<Trait>(initial?.trait ?? 'alone');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    stage?.showCreator(look);
+  }, [stage, look]);
+  useEffect(() => () => stage?.showCreator(null), [stage]);
+  const change = (patch: Partial<Look>) => {
+    sfx.pop();
+    setLook((l) => ({ ...l, ...patch }));
+  };
+  const save = async () => {
+    const clean = cleanGuestName(name);
+    if (!clean) return setError(`Give them a friendly name: 2 to ${NAME_MAX} letters.`);
+    setBusy(true);
+    setError('');
+    try {
+      const res = await fetch('/api/cafe/guest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...look, name: clean, trait }) });
+      const body = (await res.json()) as GuestResponse;
+      if (!body.ok) setError(body.error);
+      else onSaved(body.guest, body.arrives);
+    } catch {
+      setError('Could not reach the lunch room. Try again.');
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="lb-sheet lb-creator">
+      <button className="lb-x" type="button" onClick={onClose} aria-label="Close">
+        ×
+      </button>
+      <h2>Invite a guest</h2>
+      <p className="lb-sub">They’ll turn up in tomorrow’s lunch line, with your name on their ticket.</p>
+      <div className="lb-row">
+        {SPECIES.map((s: Species) => (
+          <button key={s} type="button" className={`lb-chip lb-shape ${look.species === s ? 'on' : ''}`} onClick={() => change({ species: s })} aria-label={s}>
+            <Svg html={tokenSvg({ ...look, species: s })} />
+          </button>
+        ))}
+        <span className="lb-gap" />
+        {WARM_TINTS.map((t, i) => (
+          <button key={t.hex} type="button" className={`lb-swatch ${look.tint === i ? 'on' : ''}`} style={{ background: t.hex }} onClick={() => change({ tint: i })} aria-label={t.name} />
+        ))}
+      </div>
+      <input className="lb-input" value={name} maxLength={NAME_MAX} placeholder="Name (2–10 letters)" onChange={(e) => setName(e.target.value)} aria-label="Guest name" />
+      <div className="lb-traits">
+        {TRAIT_GROUPS.map((grp) => (
+          <div className="lb-row" key={grp.label}>
+            <span className="lb-lab">{grp.label}</span>
+            {grp.traits.map((t) => (
+              <button key={t} type="button" className={`lb-chip ${trait === t ? 'on' : ''}`} onClick={() => (sfx.tap(), setTrait(t))}>
+                {TRAIT_SHORT[t]}
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
+      <p className="lb-wishline">
+        “{cleanGuestName(name) ?? 'Your guest'}: {TRAIT_TEXT[trait].toLowerCase()}.”
+      </p>
+      {error && <p className="lb-error">{error}</p>}
+      <button className="lb-btn lb-primary" type="button" disabled={busy} onClick={() => void save()}>
+        {busy ? 'Sending…' : 'Invite them to tomorrow’s lunch'}
+      </button>
+    </div>
+  );
+};
+
+// ---------------------------------------------------------------------------------------------
+
+const App = () => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const hudRef = useRef<HTMLDivElement>(null);
+  const dockRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<Stage | null>(null);
+  const playRef = useRef<Play | null>(null);
+  const startRef = useRef(0);
+  const [stage, setStage] = useState<Stage | null>(null);
+  const [puzzle, setPuzzle] = useState<Puzzle | null>(null);
+  const [failed, setFailed] = useState('');
+  const [, bump] = useState(0);
+  const [focus, setFocus] = useState<number | null>(null);
+  const [finish, setFinish] = useState<Finish | null>(null);
+  const [won, setWon] = useState(false);
+  const [sheet, setSheet] = useState<'none' | 'result' | 'help' | 'creator'>('none');
+  const [muted, setMutedState] = useState(isMuted());
+  const [touched, setTouched] = useState(false);
+  const [hand, setHand] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
+  const [myGuest, setMyGuest] = useState<Cameo | null>(null);
+  const [sentNote, setSentNote] = useState('');
+  const [commentOpen, setCommentOpen] = useState(false);
+  const [note, setNote] = useState('');
+  const [commented, setCommented] = useState(false);
+  const [userName, setUserName] = useState<string | null>(username);
+  // 'daily' is today's scored puzzle; 'replay' is today's again just for fun; 'bonus' is an endless unranked table.
+  const [mode, setMode] = useState<'daily' | 'replay' | 'bonus'>('daily');
+  const modeRef = useRef<'daily' | 'replay' | 'bonus'>('daily');
+  const modRef = useRef<typeof import('./stage') | null>(null);
+  const assetsRef = useRef<Assets | null>(null);
+  const cameosRef = useRef<Cameo[]>([]);
+  const dailyRef = useRef<{ puzzle: Puzzle; finish: Finish | null } | null>(null);
+  const [bonusCount, setBonusCount] = useState(0);
+
+  const play = playRef.current;
+  const ev = useMemo(() => (puzzle && play ? evaluate(puzzle, play.seatOf) : null), [puzzle, play, play?.log.length, finish]);
+
+  // Boot: state from the server, the 3D engine and the models, all at once.
+  useEffect(() => {
+    let dead = false;
+    let made: Stage | null = null;
+    void (async () => {
+      try {
+        const [state, mod] = await Promise.all([
+          api<StateResponse>('/api/cafe/state').catch((): StateResponse => ({ user: username, day, cameos: [], result: null, streak: { current: 0, best: 0, total: 0 }, crowd: emptyCrowd, myGuest: null })),
+          import('./stage'),
+        ]);
+        const assets = await mod.loadAssets();
+        if (dead) return;
+        modRef.current = mod;
+        assetsRef.current = assets;
+        cameosRef.current = state.cameos;
+        const p = generatePuzzle(day, state.cameos);
+        setUserName(state.user);
+        setMyGuest(state.myGuest);
+        const done = state.result && state.result.seatOf.length === p.guests.length ? state.result : null;
+        const fin: Finish | null = done ? { result: done, crowd: state.crowd, streak: state.streak, recorded: true } : null;
+        dailyRef.current = { puzzle: p, finish: fin };
+        made = mountRound(p, fin);
+        if (done) setCommented(!!done.commented);
+        const mine = p.guests.find((g) => g.by && g.by === state.user);
+        if (mine) window.setTimeout(() => toast(`Your guest ${mine.name} is in today’s queue!`), 800);
+      } catch (e) {
+        console.error(e);
+        if (!dead) setFailed('The lunch room could not open. Please reload the post.');
+      }
+    })();
+    return () => {
+      dead = true;
+      made?.dispose();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /** Builds the 3D room for a puzzle. With a finished result, shows it solved with the result card. */
+  const mountRound = (p: Puzzle, fin: Finish | null): Stage => {
+    const mod = modRef.current!;
+    stageRef.current?.dispose();
+    const pl = newPlay(p);
+    playRef.current = pl;
+    startRef.current = 0;
+    const st = new mod.Stage(canvasRef.current!, overlayRef.current!, p, assetsRef.current!, {
+      onPlace: (g, s) => move(g, s),
+      onUnseat: (g) => move(g, -1),
+      onSelect: (g) => {
+        st.select(g);
+        if (g !== null) setFocus(g);
+      },
+      onTouch: () => {
+        unlockAudio();
+        setTouched(true);
+      },
+    });
+    stageRef.current = st;
+    setFocus(null);
+    if (fin) {
+      pl.seatOf = fin.result.seatOf.slice();
+      pl.moves = fin.result.moves;
+      pl.solved = true;
+      st.sync(pl.seatOf, evaluate(p, pl.seatOf), { instant: true });
+      st.showFinished();
+      setFinish(fin);
+      setWon(true);
+      setSheet('result');
+    } else {
+      setFinish(null);
+      setWon(false);
+      setSheet('none');
+    }
+    setPuzzle(p);
+    setStage(st);
+    // Local test hook: lets a script find guests and seats on screen. Not present on Reddit.
+    if (!onReddit) Object.assign(window, { __lunch: { puzzle: p, play: pl, stage: st } });
+    return st;
+  };
+
+  const setRoundMode = (m: 'daily' | 'replay' | 'bonus') => {
+    modeRef.current = m;
+    setMode(m);
+  };
+
+  /** Today's puzzle again from scratch. Only the first finish counts, so nothing is sent to the server. */
+  const replayToday = () => {
+    const d = dailyRef.current;
+    if (!d) return;
+    sfx.pop();
+    setRoundMode('replay');
+    setTouched(true);
+    mountRound(d.puzzle, null);
+  };
+
+  /** A fresh, unranked puzzle. Built from a date before the game began, so it never gives away a future daily. */
+  const bonusTable = () => {
+    sfx.pop();
+    const back = 1 + Math.floor(Math.random() * 3650);
+    const p = generatePuzzle(addDays(EPOCH, -back), cameosRef.current);
+    setRoundMode('bonus');
+    setBonusCount((n) => n + 1);
+    setTouched(true);
+    mountRound(p, null);
+  };
+
+  /** Back to today's finished room and the real result card. */
+  const backToToday = () => {
+    const d = dailyRef.current;
+    if (!d) return;
+    sfx.pop();
+    setRoundMode('daily');
+    mountRound(d.puzzle, d.finish);
+  };
+
+  const move = useCallback((g: number, s: number, hint = false) => {
+    const st = stageRef.current;
+    const pl = playRef.current;
+    const p = st ? puzzleRef.current : null;
+    if (!st || !pl || !p || pl.solved) return;
+    if (!startRef.current) startRef.current = performance.now();
+    if (!applyMove(p, pl, hint ? [g, s, 1] : [g, s])) {
+      st.sync(pl.seatOf, evaluate(p, pl.seatOf), {});
+      return;
+    }
+    st.sync(pl.seatOf, evaluate(p, pl.seatOf), { mover: g });
+    st.select(null);
+    setFocus(g);
+    bump((n) => n + 1);
+    if (pl.solved) void win(p, pl);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const puzzleRef = useRef<Puzzle | null>(null);
+  puzzleRef.current = puzzle;
+
+  const win = async (p: Puzzle, pl: Play) => {
+    const seconds = Math.max(1, Math.round((performance.now() - startRef.current) / 1000));
+    setWon(true);
+    window.setTimeout(() => {
+      stageRef.current?.celebrate();
+      sfx.win();
+    }, 450);
+    const local: Finish = {
+      result: { moves: pl.moves, seconds, hints: pl.hints, stars: starsFor(p, pl.moves), seatOf: pl.seatOf.slice(), grumbled: pl.grumbled.map((b, i) => (b ? i : -1)).filter((i) => i >= 0) },
+      crowd: { ...emptyCrowd, grumbles: p.guests.map(() => 0) },
+      streak: { current: 0, best: 0, total: 0 },
+      recorded: false,
+    };
+    if (modeRef.current !== 'daily') {
+      setFinish(local);
+      window.setTimeout(() => setSheet('result'), 2300);
+      return;
+    }
+    let fin = local;
+    try {
+      const res = await fetch('/api/cafe/solve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ log: pl.log, seconds }) });
+      const body = (await res.json()) as SolveResponse;
+      if (body.ok) fin = { result: body.result, crowd: body.crowd, streak: body.streak, recorded: body.recorded };
+      else console.error('solve rejected', body.error);
+    } catch (e) {
+      console.error(e);
+    }
+    setFinish(fin);
+    if (dailyRef.current) dailyRef.current.finish = fin;
+    window.setTimeout(() => setSheet('result'), 2300);
+  };
+
+  // Keep the diorama clear of the bars above and below it.
+  useEffect(() => {
+    if (!stage) return;
+    const measure = () => {
+      const top = (hudRef.current?.offsetHeight ?? 56) + 6;
+      const bottom = (dockRef.current?.offsetHeight ?? 120) + 4;
+      stage.setInsets(top, bottom);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    if (dockRef.current) ro.observe(dockRef.current);
+    if (hudRef.current) ro.observe(hudRef.current);
+    return () => ro.disconnect();
+  }, [stage, sheet]);
+
+  // First-time hint: a hand drags the first guest to a seat. Gone on the first touch.
+  useEffect(() => {
+    if (!stage || !puzzle || touched || won) return setHand(null);
+    const t = window.setTimeout(() => {
+      const a = stage.guestScreen(0);
+      const b = stage.seatScreen(puzzle.solution[0]!);
+      setHand({ x0: a.x, y0: a.y, x1: b.x, y1: b.y });
+    }, 900);
+    return () => window.clearTimeout(t);
+  }, [stage, puzzle, touched, won]);
+
+  const hint = () => {
+    if (!puzzle || !play || play.solved) return;
+    unlockAudio();
+    setTouched(true);
+    const m = hintMove(puzzle, play.seatOf);
+    if (!m) return;
+    sfx.hint();
+    stageRef.current?.say(m[0], 'The waiter says: this way!', 'wait');
+    move(m[0], m[1], true);
+  };
+
+  const postComment = async () => {
+    try {
+      const res = await fetch('/api/cafe/comment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note }) });
+      const body = (await res.json()) as CommentResponse;
+      if (body.ok) {
+        setCommented(true);
+        setCommentOpen(false);
+        toast('Posted your result as a comment');
+      } else toast(body.error ?? 'Could not post the comment');
+    } catch {
+      toast('Could not post the comment');
+    }
+  };
+
+  const dark = puzzle ? puzzle.scene.mood === 'night' : false;
+  const n = puzzle?.guests.length ?? 0;
+  const happy = ev ? ev.guest.filter((s, g) => s === 'ok' && play!.seatOf[g]! >= 0).length : 0;
+  const fg = puzzle && focus !== null ? puzzle.guests[focus] : null;
+  const paper = puzzle ? PAPER_BG[puzzle.scene.mood] : PAPER_BG.noon;
+  const rainy = puzzle ? isRainy(puzzle) : false;
+  const PLACE: Record<string, string> = { cafe: 'at the cafe', tram: 'on the tram', picnic: 'in the park', cinema: 'at the movies' };
+
+  const fussiest = useMemo(() => {
+    if (!puzzle || !finish) return null;
+    const { grumbles, solved } = finish.crowd;
+    let best = -1;
+    grumbles.forEach((c, i) => {
+      if (c > 0 && (best < 0 || c > grumbles[best]!)) best = i;
+    });
+    if (best >= 0 && solved > 0) return { guest: puzzle.guests[best]!, share: Math.round((grumbles[best]! / solved) * 100), mine: false };
+    const own = finish.result.grumbled[0];
+    return own !== undefined ? { guest: puzzle.guests[own]!, share: 0, mine: true } : null;
+  }, [puzzle, finish]);
+
+  const nextIn = (() => {
+    const m = Math.floor(msToNextDay() / 60000);
+    return `${Math.floor(m / 60)}h ${m % 60}m`;
+  })();
+
+  return (
+    <div className={`lb-root ${dark ? 'lb-dark' : ''}`} style={{ background: paper }}>
+      <svg className="lb-defs" aria-hidden="true">
+        <filter id="lb-wob">
+          <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="7" />
+          <feDisplacementMap in="SourceGraphic" scale="3" />
+        </filter>
+      </svg>
+      <canvas ref={canvasRef} className="lb-canvas" />
+      <div ref={overlayRef} className="lb-overlay" />
+
+      {!puzzle && (
+        <div className="lb-loading">
+          <div className="lb-logo">
+            Lunch <b>Bunch</b>
+          </div>
+          <div className="lb-load-row">
+            {(['mochi', 'onigiri', 'tofu'] as Species[]).map((s, i) => (
+              <Svg key={s} className="lb-load-guest" html={tokenSvg({ species: s, tint: [1, 2, 3][i]!, acc: 0 })} />
+            ))}
+          </div>
+          <p>{failed || 'Setting the tables…'}</p>
+        </div>
+      )}
+
+      {puzzle && (
+        <>
+          <div ref={hudRef} className="lb-hud">
+            <div className="lb-title">
+              <div className="lb-brand">
+                Lunch <b>Bunch</b>
+              </div>
+              <span className="lb-eyebrow">
+                {mode === 'bonus' ? 'bonus lunch' : mode === 'replay' ? `#${dayNumber(day)} replay` : `#${dayNumber(day)}`} · {PLACE[puzzle.scene.template]} · {DIFFICULTY_LABEL[puzzle.difficulty].toLowerCase()}
+                {rainy && <em className="lb-weather">☂ rainy</em>}
+              </span>
+            </div>
+            <div className="lb-hud-right">
+              <div className="lb-pill" title="Moves so far. Par is one move per guest.">
+                <b>{play?.moves ?? 0}</b>
+                <span>moves · par {n}</span>
+              </div>
+              {!won && (
+                <button className="lb-icon" type="button" onClick={hint} aria-label="Ask the waiter for a hint (costs 3 moves)" title="Ask the waiter (+3 moves)">
+                  <Svg html={UI.bell} />
+                </button>
+              )}
+              <button
+                className="lb-icon"
+                type="button"
+                onClick={() => {
+                  unlockAudio();
+                  setMuted(!muted);
+                  setMutedState(!muted);
+                }}
+                aria-label={muted ? 'Turn sound on' : 'Turn sound off'}
+              >
+                <Svg html={muted ? UI.mute : UI.sound} />
+              </button>
+              <button className="lb-icon" type="button" onClick={() => setSheet(sheet === 'help' ? (won ? 'result' : 'none') : 'help')} aria-label="How to play">
+                <Svg html={UI.help} />
+              </button>
+            </div>
+          </div>
+
+          {hand && !touched && (
+            <div className="lb-hand" style={{ ['--x0' as string]: `${hand.x0}px`, ['--y0' as string]: `${hand.y0}px`, ['--x1' as string]: `${hand.x1}px`, ['--y1' as string]: `${hand.y1}px` }}>
+              <Svg html={UI.hand} />
+            </div>
+          )}
+          {won && sheet === 'none' && <Confetti />}
+          {won && sheet === 'result' && finish && finish.result.stars === 3 && <Confetti />}
+
+          <div ref={dockRef} className="lb-dock">
+            {sheet === 'none' && !won && (
+              <div className="lb-ticket">
+                {fg ? (
+                  <>
+                    <Svg className="lb-token" html={tokenSvg(fg)} />
+                    <div className="lb-ticket-body">
+                      <div className="lb-name">
+                        {fg.name}
+                        <span>{fg.by ? `u/${fg.by}’s guest` : fg.bio}</span>
+                      </div>
+                      {fg.wishes.map((w, i) => {
+                        const st = play!.seatOf[fg.id]! >= 0 ? ev!.wish[fg.id]![i]! : 'queue';
+                        return (
+                          <div className="lb-wish" data-s={st} key={i}>
+                            <span className="lb-tile" data-s={st} dangerouslySetInnerHTML={{ __html: wishTile(puzzle, w) }} />
+                            <span>{wishText(puzzle, w)}</span>
+                            <em>{st === 'ok' ? '✓' : st === 'bad' ? '✗' : st === 'wait' ? '…' : ''}</em>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
+                ) : (
+                  <div className="lb-ticket-body lb-intro">
+                    <div className="lb-name">Drag a guest to a seat</div>
+                    <div className="lb-wish">
+                      <span>Their signs show what they want. Make everyone happy!</span>
+                    </div>
+                  </div>
+                )}
+                <div className="lb-progress" aria-label={`${happy} of ${n} guests happy`}>
+                  {puzzle.guests.map((g) => (
+                    <i key={g.id} data-s={play!.seatOf[g.id]! >= 0 ? ev!.guest[g.id] : 'queue'} />
+                  ))}
+                </div>
+              </div>
+            )}
+            {won && sheet === 'none' && (
+              <div className="lb-ticket lb-wonline">
+                <div className="lb-ticket-body lb-intro">
+                  <div className="lb-name">Everyone’s happy!</div>
+                  <div className="lb-wish">
+                    <span>Lunch is served!</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {sheet === 'help' && (
+              <div className="lb-sheet">
+                <button className="lb-x" type="button" onClick={() => setSheet(won ? 'result' : 'none')} aria-label="Close">
+                  ×
+                </button>
+                <h2>How to play</h2>
+                <ul className="lb-help">
+                  <li>
+                    <b>Drag</b> a guest onto a seat (or tap a guest, then a seat). Drop on a taken seat to swap.
+                  </li>
+                  <li>
+                    The little signs are their <b>wishes</b>. Tap a guest to read them. Green is met, red is broken.
+                  </li>
+                  <li>
+                    <span className="lb-tile" dangerouslySetInnerHTML={{ __html: wishTile(puzzle, { t: 'next', g: 0 }) }} /> next to them ·{' '}
+                    <span className="lb-tile" dangerouslySetInnerHTML={{ __html: wishTile(puzzle, { t: 'apart', g: 0 }) }} /> not next to them ·{' '}
+                    <span className="lb-tile" dangerouslySetInnerHTML={{ __html: wishTile(puzzle, { t: 'alone' }) }} /> nobody beside me ·{' '}
+                    <span className="lb-tile" dangerouslySetInnerHTML={{ __html: wishTile(puzzle, { t: 'notag', tag: puzzle.scene.tags[0]! }) }} /> not that spot
+                  </li>
+                  <li>
+                    Seat <b>everyone happily</b> to win. Par is one move each: think first for three stars. The bell asks the waiter for help (+3 moves).
+                  </li>
+                </ul>
+              </div>
+            )}
+
+            {sheet === 'result' && finish && mode !== 'daily' && (
+              <div className="lb-sheet lb-result">
+                <Stars n={finish.result.stars} />
+                <h2>{RATING[finish.result.stars]}</h2>
+                <p className="lb-sub">
+                  {mode === 'bonus' ? `Bonus table ${bonusCount} done. Just for fun: it doesn’t touch your score.` : 'Replay done. Your first finish today is the one that counts.'}
+                </p>
+                <div className="lb-stats">
+                  <div>
+                    <b>{finish.result.moves}</b>
+                    <span>moves · par {n}</span>
+                  </div>
+                  <div>
+                    <b>{formatTime(finish.result.seconds)}</b>
+                    <span>time</span>
+                  </div>
+                </div>
+                <button className="lb-btn lb-primary" type="button" onClick={bonusTable}>
+                  {mode === 'bonus' ? 'Another bonus table' : 'Try a bonus table'}
+                </button>
+                <div className="lb-row">
+                  <button className="lb-btn lb-ghost" type="button" onClick={replayToday}>
+                    Replay today’s lunch
+                  </button>
+                  <button className="lb-btn lb-ghost" type="button" onClick={backToToday}>
+                    Today’s result
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {sheet === 'result' && finish && mode === 'daily' && (
+              <div className="lb-sheet lb-result">
+                <Stars n={finish.result.stars} />
+                <h2>{RATING[finish.result.stars]}</h2>
+                <p className="lb-sub">
+                  All {n} guests seated at {puzzle.scene.title}.
+                </p>
+                <div className="lb-stats">
+                  <div>
+                    <b>{finish.result.moves}</b>
+                    <span>moves · par {n}</span>
+                  </div>
+                  <div>
+                    <b>{formatTime(finish.result.seconds)}</b>
+                    <span>time</span>
+                  </div>
+                  <div>
+                    <b>
+                      <Svg html={UI.flame} className="lb-flame" />
+                      {finish.streak.current}
+                    </b>
+                    <span>day streak</span>
+                  </div>
+                </div>
+                <div className="lb-crowd">
+                  {finish.crowd.beat !== null ? (
+                    <>
+                      <div className="lb-bar">
+                        <i style={{ width: `${Math.max(4, finish.crowd.beat)}%` }} />
+                      </div>
+                      <p>
+                        You beat <b>{finish.crowd.beat}%</b> of today’s {finish.crowd.solved} players · {Math.round((finish.crowd.flawless / Math.max(1, finish.crowd.solved)) * 100)}% were flawless · average {finish.crowd.avgMoves} moves
+                      </p>
+                    </>
+                  ) : (
+                    <p>{finish.recorded || finish.crowd.solved <= 1 ? 'You’re the first to seat everyone today. The bar is set!' : `${finish.crowd.solved} players have seated everyone today.`}</p>
+                  )}
+                  {fussiest && (
+                    <p className="lb-fussy">
+                      <Svg className="lb-token-s" html={tokenSvg(fussiest.guest)} />
+                      {fussiest.mine ? (
+                        <span>
+                          <b>{fussiest.guest.name}</b> gave you the most trouble today.
+                        </span>
+                      ) : (
+                        <span>
+                          Fussiest guest today: <b>{fussiest.guest.name}</b>, who grumbled at {fussiest.share}% of players.
+                        </span>
+                      )}
+                    </p>
+                  )}
+                </div>
+                {sentNote && <p className="lb-sent">{sentNote}</p>}
+                {userName ? (
+                  <>
+                    <button className="lb-btn lb-primary" type="button" onClick={() => (sfx.pop(), setSheet('creator'))}>
+                      {myGuest ? `Change your guest (${myGuest.name})` : 'Invite a guest to tomorrow’s lunch'}
+                    </button>
+                    {!commented && !commentOpen && (
+                      <button className="lb-btn lb-ghost" type="button" onClick={() => setCommentOpen(true)}>
+                        Share my result as a comment…
+                      </button>
+                    )}
+                    {commentOpen && (
+                      <div className="lb-comment">
+                        <input className="lb-input" value={note} maxLength={200} placeholder="Add a tip or a grumble (optional)" onChange={(e) => setNote(e.target.value)} aria-label="Comment note" />
+                        <button className="lb-btn" type="button" onClick={() => void postComment()}>
+                          Post as a comment
+                        </button>
+                      </div>
+                    )}
+                    {commented && <p className="lb-sent">Your result is in the comments.</p>}
+                  </>
+                ) : (
+                  <p className="lb-sent">Log in to Reddit to keep a streak and invite your own guest to tomorrow’s lunch.</p>
+                )}
+                <div className="lb-row">
+                  <button className="lb-btn lb-ghost" type="button" onClick={bonusTable}>
+                    Bonus table
+                  </button>
+                  <button className="lb-btn lb-ghost" type="button" onClick={replayToday}>
+                    Replay today’s
+                  </button>
+                </div>
+                <p className="lb-next">Next lunch in {nextIn}</p>
+              </div>
+            )}
+
+            {sheet === 'creator' && (
+              <Creator
+                stage={stage}
+                initial={myGuest}
+                onClose={() => setSheet('result')}
+                onSaved={(g, arrives) => {
+                  setMyGuest(g);
+                  setSentNote(`${g.name} is packed and ready: look for them in the queue from ${arrives}.`);
+                  sfx.happy();
+                  setSheet('result');
+                }}
+              />
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
+
+const PAPER_BG: Record<string, string> = { morning: '#fef6e8', noon: '#fef6e8', dusk: '#fcefe0', night: '#f2e6d6' };
+
+createRoot(document.getElementById('root')!).render(<App />);
