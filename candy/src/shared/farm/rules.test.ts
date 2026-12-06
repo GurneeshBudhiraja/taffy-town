@@ -1,0 +1,101 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { applyAll, newFarm, type Stamped } from './rules';
+
+const T0 = Date.parse('2026-12-07T10:00:00Z');
+const at = (s: number) => T0 + s * 1000;
+
+test('new farm: four plots, seeds, and a truck already waiting for two lollipops', () => {
+  const f = newFarm('u1', T0);
+  assert.equal(f.plots.length, 4);
+  assert.equal(f.trucks.length, 1);
+  assert.deepEqual(f.trucks[0]!.items, [{ c: 'lollipop', q: 2 }]);
+});
+
+test('plant, water, wait 10 s, harvest, store, deliver: coins and xp go up', () => {
+  const f = newFarm('u1', T0);
+  const acts: Stamped[] = [
+    { t: 'plant', i: 0, at: at(1) },
+    { t: 'plant', i: 1, at: at(1) },
+    { t: 'water', i: 0, at: at(2) },
+    { t: 'water', i: 1, at: at(2) },
+    { t: 'harvest', i: 0, at: at(8) }, // too early
+    { t: 'harvest', i: 0, at: at(12) },
+    { t: 'harvest', i: 1, at: at(12) },
+    { t: 'store', at: at(13) },
+    { t: 'deliver', id: 1, at: at(14) },
+  ];
+  const { farm, events } = applyAll(f, acts);
+  assert.equal(events.filter((e) => e.e === 'rejected').length, 1);
+  assert.equal(farm.trucks.find((t) => t.id === 1), undefined);
+  assert.ok(farm.coins > 20);
+  assert.equal(farm.xp, 2);
+});
+
+test('trucks keep arriving in real time while away, but only fill the gate', () => {
+  const f = newFarm('u1', T0);
+  const { farm } = applyAll(f, [{ t: 'store', at: at(60 * 60) }]);
+  assert.equal(farm.trucks.length, 3);
+});
+
+test('truck patience only runs while playing; it drives off when it runs out', () => {
+  const f = newFarm('u1', T0);
+  const wait = f.trucks[0]!.waitMax;
+  // An hour away: the first truck is still there.
+  let r = applyAll(f, [{ t: 'store', at: at(3600) }]);
+  assert.ok(r.farm.trucks.some((t) => t.id === 1));
+  const ticks: Stamped[] = [];
+  for (let s = 0; s <= wait + 2; s++) ticks.push({ t: 'tick', dt: 1, at: at(3600 + s) });
+  r = applyAll(r.farm, ticks);
+  assert.ok(!r.farm.trucks.some((t) => t.id === 1));
+  assert.ok(r.events.some((e) => e.e === 'truckLeft' && e.id === 1));
+});
+
+test('a ripe crop melts only after enough play time, never while away', () => {
+  const f = newFarm('u1', T0);
+  let r = applyAll(f, [
+    { t: 'plant', i: 0, at: at(0) },
+    { t: 'water', i: 0, at: at(0) },
+  ]);
+  // Away for a day: still there.
+  r = applyAll(r.farm, [{ t: 'tick', dt: 1, at: at(86400) }]);
+  assert.equal(r.farm.plots[0]!.stage, 'growing');
+  const ticks: Stamped[] = [];
+  for (let s = 1; s <= 50; s++) ticks.push({ t: 'tick', dt: 1, at: at(86400 + s) });
+  r = applyAll(r.farm, ticks);
+  assert.equal(r.farm.plots[0]!.stage, 'empty');
+  assert.ok(r.events.some((e) => e.e === 'melted'));
+});
+
+test('basket candy fades while playing, but leaving puts it away', () => {
+  const f = newFarm('u1', T0);
+  let r = applyAll(f, [
+    { t: 'plant', i: 0, at: at(0) },
+    { t: 'water', i: 0, at: at(0) },
+    { t: 'harvest', i: 0, at: at(11) },
+  ]);
+  const ticks: Stamped[] = [];
+  for (let s = 1; s <= 60; s++) ticks.push({ t: 'tick', dt: 1, at: at(11 + s) });
+  r = applyAll(r.farm, ticks);
+  assert.ok(r.farm.basket[0]!.f < 1 && r.farm.basket[0]!.f >= 0.5);
+  r = applyAll(r.farm, [{ t: 'away', at: at(80) }]);
+  assert.equal(r.farm.basket.length, 0);
+  assert.equal(r.farm.pantry.lollipop, 1);
+});
+
+test('buying land needs a neighbouring plot and enough coins', () => {
+  const f = newFarm('u1', T0);
+  f.coins = 100;
+  const r = applyAll(f, [
+    { t: 'buyPlot', x: 5, y: 5, c: 'lollipop', at: at(1) },
+    { t: 'buyPlot', x: 2, y: 0, c: 'gumdrop', at: at(1) },
+  ]);
+  assert.equal(r.farm.plots.length, 5);
+  assert.equal(r.events.filter((e) => e.e === 'rejected').length, 1);
+});
+
+test('the same farm and actions give the same trucks (client and server agree)', () => {
+  const a = applyAll(newFarm('same', T0), [{ t: 'store', at: at(400) }]).farm;
+  const b = applyAll(newFarm('same', T0), [{ t: 'store', at: at(400) }]).farm;
+  assert.deepEqual(a.trucks, b.trucks);
+});

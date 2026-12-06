@@ -1,0 +1,143 @@
+/* Candy Farm, phase 1 look: clean and readable. Phase 3 replaces the art direction. */
+:root {
+  --ink: #3b2340;
+  --ink-2: #7a5d80;
+  --paper: #fff8fb;
+  --pink: #ff5c8a;
+  --pink-d: #c23562;
+  --mint: #43c06d;
+  --mint-d: #25803f;
+  --sky: #ffe6ef;
+  --field: #bfe8c9;
+  --soil: #8a5a44;
+  --soil-d: #5e3a2a;
+  --gold: #ffd23f;
+}
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; }
+body { font-family: 'Fredoka', ui-rounded, system-ui, sans-serif; color: var(--ink); background: var(--sky); overscroll-behavior: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; -webkit-tap-highlight-color: transparent; }
+button:disabled { cursor: default; opacity: 0.45; }
+
+.cf { position: relative; height: 100%; display: flex; flex-direction: column; overflow: hidden; background: linear-gradient(#ffe6ef 0%, #ffeef4 14%, var(--field) 14%, #a9dfb7 100%); }
+.cf-loading { height: 100%; display: grid; place-content: center; justify-items: center; gap: 12px; font-size: 18px; font-weight: 600; background: var(--sky); }
+.cf-spin { animation: cf-spin 1.6s linear infinite; }
+@keyframes cf-spin { to { rotate: 360deg; } }
+
+/* Top bar */
+.cf-hud { position: absolute; z-index: 5; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; padding: max(10px, env(safe-area-inset-top)) 12px 8px; pointer-events: none; }
+.cf-level { position: relative; width: 44px; height: 44px; border-radius: 50%; background: #fff; display: grid; place-items: center; box-shadow: 0 3px 0 rgba(59, 35, 64, 0.18); overflow: hidden; }
+.cf-level span { position: relative; z-index: 1; font-weight: 700; font-size: 20px; }
+.cf-level i { position: absolute; left: 0; bottom: 0; height: 6px; background: var(--mint); }
+.cf-coins { display: flex; align-items: center; gap: 6px; background: #fff; border-radius: 999px; padding: 6px 14px 6px 8px; font-size: 20px; box-shadow: 0 3px 0 rgba(59, 35, 64, 0.18); }
+.cf-bump { animation: cf-bump 0.35s ease-out; }
+@keyframes cf-bump { 40% { scale: 1.15; } }
+
+/* Field */
+.cf-field { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; touch-action: none; cursor: grab; }
+.cf-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.cf-plot, .cf-frontier { position: absolute; width: 84px; height: 84px; border-radius: 18px; }
+.cf-plot { background: radial-gradient(circle at 50% 40%, #a06a50, var(--soil)); box-shadow: inset 0 -6px 0 var(--soil-d), 0 4px 0 rgba(59, 35, 64, 0.15); display: grid; place-items: center; }
+.cf-plot::before { content: ''; position: absolute; inset: 8px; border-radius: 12px; background: repeating-linear-gradient(90deg, transparent 0 12px, rgba(0, 0, 0, 0.08) 12px 14px); pointer-events: none; }
+.cf-plot > * { grid-area: 1 / 1; position: relative; }
+.cf-plot.st-dry { background: radial-gradient(circle at 50% 40%, #b98a68, #9c6c50); }
+.cf-plot.fert { box-shadow: inset 0 -6px 0 var(--soil-d), 0 0 0 3px #b48cff, 0 4px 0 rgba(59, 35, 64, 0.15); }
+.cf-ghost { opacity: 0.35; filter: grayscale(0.3); }
+.cf-ghost.none { opacity: 0.18; }
+.cf-need { position: absolute; top: 6px; right: 6px; background: #fff; border-radius: 50%; width: 26px; height: 26px; display: grid; place-items: center; animation: cf-nudge 1.2s ease-in-out infinite; }
+@keyframes cf-nudge { 50% { translate: 0 -3px; } }
+.cf-growing { transition: transform 0.25s; }
+.cf-ring { position: absolute; width: 30px; height: 30px; right: 4px; bottom: 4px; rotate: -90deg; }
+.cf-ring circle { fill: none; stroke-width: 5; stroke: rgba(255, 255, 255, 0.35); }
+.cf-ring circle + circle { stroke: #fff; stroke-linecap: round; }
+.cf-left { position: absolute; left: 6px; bottom: 4px; font-size: 12px; font-weight: 600; color: #fff; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35); }
+.cf-ripe { animation: cf-ripe 0.9s ease-in-out infinite; filter: drop-shadow(0 0 6px #fff7b0); }
+@keyframes cf-ripe { 50% { translate: 0 -4px; scale: 1.05; } }
+.cf-plot.st-ripe { box-shadow: inset 0 -6px 0 var(--soil-d), 0 0 0 3px #fff3a0, 0 4px 0 rgba(59, 35, 64, 0.15); }
+.cf-plot.melting .cf-ripe { animation: cf-melt 0.4s ease-in-out infinite; filter: saturate(0.6); }
+@keyframes cf-melt { 50% { scale: 1.08 0.85; translate: 0 6px; } }
+.cf-pop { position: absolute; top: -8px; font-weight: 700; font-size: 22px; color: #fff; text-shadow: 0 2px 0 var(--pink-d); animation: cf-pop 0.9s ease-out forwards; pointer-events: none; }
+@keyframes cf-pop { to { translate: 0 -36px; opacity: 0; } }
+.cf-frontier { border: 3px dashed rgba(59, 35, 64, 0.18); display: grid; place-content: center; justify-items: center; color: rgba(59, 35, 64, 0.35); }
+.cf-frontier b { font-size: 26px; line-height: 1; }
+.cf-frontier span { display: flex; align-items: center; gap: 3px; font-size: 13px; font-weight: 600; }
+.cf-frontier.can { border-color: rgba(59, 35, 64, 0.35); color: var(--ink); background: rgba(255, 255, 255, 0.25); }
+
+/* Hint */
+.cf-hint { position: absolute; z-index: 6; left: 12px; right: 12px; top: 64px; margin: 0 auto; width: fit-content; max-width: calc(100% - 24px); text-align: center; background: var(--ink); color: #fff; padding: 8px 14px; border-radius: 14px; font-weight: 600; font-size: 15px; pointer-events: none; animation: cf-nudge 1.6s ease-in-out infinite; }
+
+/* Bottom: basket, trucks, bar */
+.cf-bottom { position: relative; z-index: 4; flex: none; display: flex; flex-direction: column; gap: 6px; padding-bottom: max(6px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(255, 248, 251, 0.85) 26px); }
+.cf-basket { align-self: center; display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 16px; padding: 6px 6px 6px 12px; box-shadow: 0 3px 0 rgba(59, 35, 64, 0.15); }
+.cf-basket-items { display: flex; gap: 8px; font-weight: 700; }
+.cf-basket-items span { display: flex; align-items: center; gap: 2px; }
+.cf-fresh { width: 44px; height: 8px; border-radius: 4px; background: #f1e3ea; overflow: hidden; }
+.cf-fresh i { display: block; height: 100%; background: var(--mint); border-radius: 4px; transition: width 0.5s; }
+.cf-basket.fading .cf-fresh i { background: #f2a33a; }
+.cf-basket button { background: var(--mint); color: #fff; font-weight: 700; padding: 8px 14px; border-radius: 12px; box-shadow: 0 3px 0 var(--mint-d); min-height: 40px; }
+.cf-basket.fading button { animation: cf-bump 0.9s ease-in-out infinite; }
+
+.cf-trucks { display: flex; gap: 8px; overflow-x: auto; padding: 4px 10px 2px; scrollbar-width: none; }
+.cf-trucks::-webkit-scrollbar { display: none; }
+.cf-truck { position: relative; flex: none; width: 128px; background: #fff; border-radius: 16px; padding: 6px 8px 8px; display: flex; flex-direction: column; align-items: center; gap: 4px; box-shadow: 0 3px 0 rgba(59, 35, 64, 0.15); }
+.cf-truck.ready { box-shadow: 0 0 0 3px var(--mint), 0 3px 0 var(--mint-d); }
+.cf-x { position: absolute; right: 4px; top: 2px; width: 24px; height: 24px; border-radius: 50%; color: var(--ink-2); font-size: 18px; line-height: 1; }
+.cf-order { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; font-weight: 600; font-size: 14px; }
+.cf-order span { display: flex; align-items: center; gap: 1px; color: var(--ink-2); }
+.cf-order span.got { color: var(--mint-d); }
+.cf-wait { width: 100%; height: 6px; border-radius: 3px; background: #f1e3ea; overflow: hidden; }
+.cf-wait i { display: block; height: 100%; background: #6cc2ff; transition: width 1s linear; }
+.cf-truck.hurry .cf-wait i { background: #ff6a5c; }
+.cf-truck.hurry { animation: cf-shake 0.5s ease-in-out infinite; }
+@keyframes cf-shake { 25% { rotate: -1deg; } 75% { rotate: 1deg; } }
+.cf-load { width: 100%; min-height: 36px; border-radius: 10px; background: #f1e3ea; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 4px; }
+.cf-truck.ready .cf-load { background: var(--mint); color: #fff; box-shadow: 0 3px 0 var(--mint-d); opacity: 1; }
+.cf-next { flex: none; width: 110px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--ink-2); font-size: 13px; font-weight: 600; border: 2px dashed rgba(59, 35, 64, 0.2); border-radius: 16px; }
+
+.cf-bar { display: flex; gap: 6px; padding: 0 10px; }
+.cf-bar button { flex: 1; min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 6px; background: #fff; border-radius: 14px; font-weight: 600; font-size: 15px; box-shadow: 0 3px 0 rgba(59, 35, 64, 0.15); }
+.cf-bar button:active, .cf-load:active, .cf-basket button:active { translate: 0 2px; }
+
+/* Toasts and banner */
+.cf-toasts { position: absolute; z-index: 20; top: 108px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+.cf-toast { background: #fff; padding: 8px 14px; border-radius: 12px; font-weight: 600; font-size: 14px; box-shadow: 0 4px 12px rgba(59, 35, 64, 0.15); animation: cf-toast 2.6s ease forwards; }
+.cf-toast.good { background: #e6fbe9; color: var(--mint-d); }
+.cf-toast.bad { background: #ffe9e6; color: #b23a2a; }
+@keyframes cf-toast { 0% { opacity: 0; translate: 0 -8px; } 10%, 85% { opacity: 1; translate: 0 0; } 100% { opacity: 0; } }
+.cf-banner { position: absolute; z-index: 21; left: 50%; top: 40%; translate: -50% -50%; background: var(--pink); color: #fff; font-size: 36px; font-weight: 700; padding: 14px 30px; border-radius: 22px; box-shadow: 0 6px 0 var(--pink-d); animation: cf-banner 2.2s ease forwards; pointer-events: none; }
+@keyframes cf-banner { 0% { scale: 0.4; opacity: 0; } 15% { scale: 1.1; opacity: 1; } 25%, 85% { scale: 1; opacity: 1; } 100% { opacity: 0; } }
+
+/* Sheets */
+.cf-sheet-wrap { position: absolute; z-index: 30; inset: 0; background: rgba(59, 35, 64, 0.25); display: flex; align-items: flex-end; animation: cf-fade 0.2s; }
+@keyframes cf-fade { from { opacity: 0; } }
+.cf-sheet { width: 100%; max-height: 72%; overflow-y: auto; background: var(--paper); border-radius: 22px 22px 0 0; padding: 8px 16px max(16px, env(safe-area-inset-bottom)); animation: cf-up 0.22s ease-out; }
+@keyframes cf-up { from { translate: 0 40px; } }
+.cf-grab { display: block; width: 40px; height: 5px; border-radius: 3px; background: #e5d5de; margin: 0 auto 8px; }
+.cf-sheet h2 { margin: 4px 0 6px; font-size: 22px; }
+.cf-sheet h3 { margin: 14px 0 8px; font-size: 16px; color: var(--ink-2); }
+.cf-sub { margin: 0 0 10px; color: var(--ink-2); }
+.cf-empty { color: var(--ink-2); text-align: center; padding: 18px 0; }
+.cf-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.cf-list li, .cf-row { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 14px; padding: 8px 10px; }
+.cf-list li > div, .cf-row > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.cf-list small, .cf-row small, .cf-plothead small { color: var(--ink-2); font-size: 13px; }
+.cf-list li.locked { background: #f6eef2; }
+.cf-lockart { position: relative; filter: grayscale(0.9); opacity: 0.6; }
+.cf-lockart svg + svg { position: absolute; right: -4px; bottom: -2px; }
+.cf-count { font-weight: 700; color: var(--ink-2); }
+.cf-list button, .cf-row button { flex: none; display: flex; align-items: center; gap: 3px; background: var(--pink); color: #fff; font-weight: 700; font-size: 14px; padding: 8px 10px; border-radius: 12px; min-height: 40px; box-shadow: 0 3px 0 var(--pink-d); }
+.cf-list button:disabled, .cf-row button:disabled, .cf-wide:disabled { background: #eadfe5; color: var(--ink-2); box-shadow: none; opacity: 1; }
+.cf-grid { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.cf-grid li { background: #fff; border-radius: 14px; padding: 8px; display: flex; flex-direction: column; align-items: center; }
+.cf-grid b { font-size: 20px; }
+.cf-plothead { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.cf-plothead h2 { margin: 0; }
+.cf-wide { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 6px; background: #fff; border-radius: 14px; font-weight: 700; margin-top: 8px; box-shadow: 0 3px 0 rgba(59, 35, 64, 0.15); }
+.cf-primary { background: var(--pink); color: #fff; box-shadow: 0 3px 0 var(--pink-d); }
+.cf-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.cf-chips button { display: flex; align-items: center; gap: 4px; background: #fff; border-radius: 999px; padding: 4px 12px 4px 6px; font-weight: 600; min-height: 40px; box-shadow: 0 2px 0 rgba(59, 35, 64, 0.12); }
+.cf-chips button.on { box-shadow: 0 0 0 3px var(--pink); }
+
+@media (prefers-reduced-motion: reduce) {
+  .cf *, .cf *::before { animation: none !important; transition: none !important; }
+}

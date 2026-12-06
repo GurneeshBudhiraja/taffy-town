@@ -1,0 +1,368 @@
+// The farm's rules as one pure reducer. The client runs it straight away (so taps feel instant);
+// the server runs the same actions on its own copy and that copy is the truth.
+import { makeRng } from '../core';
+import {
+  BASKET_FADE,
+  BASKET_FLOOR,
+  CANDY,
+  CANDY_IDS,
+  FERTILISER_PRICE,
+  TIP_MAX,
+  TRUCK_MARKUP,
+  levelFor,
+  meltAfter,
+  plotPrice,
+  truckRules,
+  type CandyId,
+} from './candies';
+
+export type Plot = {
+  x: number;
+  y: number;
+  candy: CandyId;
+  /** empty: nothing planted. dry: seed in, needs water. growing: watered; ripe once now >= readyAt. */
+  stage: 'empty' | 'dry' | 'growing';
+  readyAt?: number;
+  /** Seconds of play left before a ripe crop melts. Starts when the crop is first seen ripe. */
+  melt?: number;
+  /** Fertilised: grows twice as fast and gives two crates. */
+  fert?: boolean;
+};
+
+/** A crate in the harvest basket. f = freshness, 1 down to BASKET_FLOOR. */
+export type Crate = { c: CandyId; f: number };
+
+export type Truck = {
+  id: number;
+  items: { c: CandyId; q: number }[];
+  /** Coins for the order with fresh candy, before the tip. */
+  pay: number;
+  /** Seconds of play left before it drives off, and what it started with. */
+  wait: number;
+  waitMax: number;
+};
+
+export type Farm = {
+  v: 1;
+  seed: string;
+  coins: number;
+  xp: number;
+  seeds: Partial<Record<CandyId, number>>;
+  pantry: Partial<Record<CandyId, number>>;
+  basket: Crate[];
+  fert: number;
+  unlocked: CandyId[];
+  plots: Plot[];
+  trucks: Truck[];
+  truckSeq: number;
+  nextTruckAt: number;
+  /** Time of the last action applied (ms). */
+  lastAt: number;
+  stats: { delivered: number; harvested: number; trucks: number; missed: number; melted: number };
+};
+
+export type Action =
+  | { t: 'tick'; dt: number }
+  | { t: 'plant'; i: number }
+  | { t: 'water'; i: number }
+  | { t: 'harvest'; i: number }
+  | { t: 'store' }
+  | { t: 'away' }
+  | { t: 'deliver'; id: number }
+  | { t: 'dismiss'; id: number }
+  | { t: 'buySeeds'; c: CandyId; n: number }
+  | { t: 'unlock'; c: CandyId }
+  | { t: 'buyPlot'; x: number; y: number; c: CandyId }
+  | { t: 'setCandy'; i: number; c: CandyId }
+  | { t: 'buyFert'; n: number }
+  | { t: 'fert'; i: number };
+
+/** Every action is stamped with the time it happened (ms since epoch, server-aligned). */
+export type Stamped = Action & { at: number };
+
+export type FarmEvent =
+  | { e: 'truckIn'; id: number }
+  | { e: 'truckLeft'; id: number }
+  | { e: 'delivered'; id: number; coins: number; tip: number }
+  | { e: 'melted'; i: number }
+  | { e: 'harvested'; i: number; c: CandyId; n: number }
+  | { e: 'levelUp'; level: number }
+  | { e: 'stored'; n: number; auto: boolean }
+  | { e: 'rejected'; t: Action['t']; why: string };
+
+/** A new farm: two lollipop and two gumdrop plots, a few seeds, and a truck already waiting. */
+export const newFarm = (seed: string, now: number): Farm => {
+  const f: Farm = {
+    v: 1,
+    seed,
+    coins: 20,
+    xp: 0,
+    seeds: { lollipop: 6, gumdrop: 6 },
+    pantry: {},
+    basket: [],
+    fert: 1,
+    unlocked: ['lollipop', 'gumdrop'],
+    plots: [
+      { x: 0, y: 0, candy: 'lollipop', stage: 'empty' },
+      { x: 1, y: 0, candy: 'lollipop', stage: 'empty' },
+      { x: 0, y: 1, candy: 'gumdrop', stage: 'empty' },
+      { x: 1, y: 1, candy: 'gumdrop', stage: 'empty' },
+    ],
+    trucks: [],
+    truckSeq: 0,
+    nextTruckAt: now,
+    lastAt: now,
+    stats: { delivered: 0, harvested: 0, trucks: 0, missed: 0, melted: 0 },
+  };
+  // The first truck asks for two lollipops: the very first thing a newcomer can grow.
+  f.trucks.push(makeTruck(f, [{ c: 'lollipop', q: 2 }]));
+  f.nextTruckAt = now + truckRules(1).every * 1000;
+  return f;
+};
+
+export const level = (f: Farm): number => levelFor(f.xp);
+
+export const isRipe = (p: Plot, now: number): boolean => p.stage === 'growing' && p.readyAt !== undefined && now >= p.readyAt;
+
+/** Crates of a candy you could hand over right now (pantry plus basket). */
+export const have = (f: Farm, c: CandyId): number => (f.pantry[c] ?? 0) + f.basket.filter((x) => x.c === c).length;
+
+export const canFill = (f: Farm, t: Truck): boolean => t.items.every((it) => have(f, it.c) >= it.q);
+
+/** The speed tip a truck would add if filled now. */
+export const tipFor = (t: Truck): number => Math.round(t.pay * TIP_MAX * Math.max(0, t.wait / t.waitMax));
+
+const makeTruck = (f: Farm, fixed?: { c: CandyId; q: number }[]): Truck => {
+  const lv = level(f);
+  const r = truckRules(lv);
+  const rng = makeRng(`${f.seed}:truck:${f.truckSeq}`);
+  let items = fixed;
+  if (!items) {
+    // Ask for candy this farm can actually grow: unlocked, and planted in at least one plot.
+    const grown = [...new Set(f.plots.map((p) => p.candy))].filter((c) => f.unlocked.includes(c));
+    const pool = grown.length ? grown : f.unlocked;
+    const kinds = Math.min(r.kinds, pool.length);
+    const chosen: CandyId[] = [];
+    while (chosen.length < kinds) {
+      const c = rng.pick(pool);
+      if (!chosen.includes(c)) chosen.push(c);
+    }
+    const total = rng.int(Math.max(r.min, kinds), r.max);
+    const q = chosen.map(() => 1);
+    for (let k = kinds; k < total; k++) q[rng.int(0, kinds - 1)]! += 1;
+    items = chosen.map((c, i) => ({ c, q: q[i]! }));
+  }
+  const pay = Math.round(items.reduce((s, it) => s + it.q * CANDY[it.c].price * TRUCK_MARKUP, 0));
+  const slowest = Math.max(...items.map((it) => CANDY[it.c].grow));
+  const qty = items.reduce((s, it) => s + it.q, 0);
+  // The very first truck waits a long time: a newcomer is still learning to plant and water.
+  const waitMax = fixed ? 240 : Math.max(60, Math.round(r.slack * (slowest + 6 * qty)));
+  f.truckSeq += 1;
+  f.stats.trucks += 1;
+  return { id: f.truckSeq, items, pay, wait: waitMax, waitMax };
+};
+
+/** Trucks arrive on their own rhythm in real time, even while you are away, until the gate is full. */
+const arrive = (f: Farm, now: number, ev: FarmEvent[]): void => {
+  const every = truckRules(level(f)).every * 1000;
+  if (now < f.nextTruckAt) return;
+  const due = Math.floor((now - f.nextTruckAt) / every) + 1;
+  const gate = truckRules(level(f)).gate;
+  for (let k = 0; k < due && f.trucks.length < gate; k++) {
+    const t = makeTruck(f);
+    f.trucks.push(t);
+    ev.push({ e: 'truckIn', id: t.id });
+  }
+  f.nextTruckAt += due * every;
+};
+
+const reject = (ev: FarmEvent[], t: Action['t'], why: string): void => {
+  ev.push({ e: 'rejected', t, why });
+};
+
+const storeBasket = (f: Farm, ev: FarmEvent[], auto: boolean): void => {
+  if (!f.basket.length) return;
+  for (const x of f.basket) f.pantry[x.c] = (f.pantry[x.c] ?? 0) + 1;
+  ev.push({ e: 'stored', n: f.basket.length, auto });
+  f.basket = [];
+};
+
+/** Applies one action at time `now`, changing `f` in place. Invalid actions are skipped with a 'rejected' event. */
+export const step = (f: Farm, a: Action, now: number, ev: FarmEvent[]): void => {
+  arrive(f, now, ev);
+  const lvBefore = level(f);
+  switch (a.t) {
+    case 'tick': {
+      // Only time spent playing counts here: trucks' patience, ripe crops melting, basket fading.
+      const dt = Math.max(0, Math.min(10, a.dt));
+      for (const t of f.trucks) t.wait -= dt;
+      for (const t of f.trucks.filter((x) => x.wait <= 0)) {
+        ev.push({ e: 'truckLeft', id: t.id });
+        f.stats.missed += 1;
+      }
+      f.trucks = f.trucks.filter((x) => x.wait > 0);
+      f.plots.forEach((p, i) => {
+        if (!isRipe(p, now)) return;
+        if (p.melt === undefined) p.melt = meltAfter(lvBefore, CANDY[p.candy].grow);
+        else p.melt -= dt;
+        if (p.melt <= 0) {
+          p.stage = 'empty';
+          delete p.readyAt;
+          delete p.melt;
+          delete p.fert;
+          f.stats.melted += 1;
+          ev.push({ e: 'melted', i });
+        }
+      });
+      const drop = (dt / BASKET_FADE) * (1 - BASKET_FLOOR);
+      for (const x of f.basket) x.f = Math.max(BASKET_FLOOR, x.f - drop);
+      break;
+    }
+    case 'plant': {
+      const p = f.plots[a.i];
+      if (!p || p.stage !== 'empty') return reject(ev, a.t, 'not empty');
+      if ((f.seeds[p.candy] ?? 0) < 1) return reject(ev, a.t, 'no seeds');
+      f.seeds[p.candy] = (f.seeds[p.candy] ?? 0) - 1;
+      p.stage = 'dry';
+      break;
+    }
+    case 'water': {
+      const p = f.plots[a.i];
+      if (!p || p.stage !== 'dry') return reject(ev, a.t, 'not dry');
+      p.stage = 'growing';
+      p.readyAt = now + CANDY[p.candy].grow * 1000 * (p.fert ? 0.5 : 1);
+      break;
+    }
+    case 'harvest': {
+      const p = f.plots[a.i];
+      if (!p || !isRipe(p, now)) return reject(ev, a.t, 'not ripe');
+      const n = p.fert ? 2 : 1;
+      for (let k = 0; k < n; k++) f.basket.push({ c: p.candy, f: 1 });
+      f.stats.harvested += n;
+      ev.push({ e: 'harvested', i: a.i, c: p.candy, n });
+      p.stage = 'empty';
+      delete p.readyAt;
+      delete p.melt;
+      delete p.fert;
+      break;
+    }
+    case 'store':
+      storeBasket(f, ev, false);
+      break;
+    case 'away':
+      storeBasket(f, ev, true);
+      break;
+    case 'deliver': {
+      const t = f.trucks.find((x) => x.id === a.id);
+      if (!t) return reject(ev, a.t, 'no truck');
+      if (!canFill(f, t)) return reject(ev, a.t, 'short');
+      let value = 0;
+      for (const it of t.items) {
+        let need = it.q;
+        // Pantry candy is always fresh, so it goes first; then the freshest basket crates.
+        const fromPantry = Math.min(need, f.pantry[it.c] ?? 0);
+        f.pantry[it.c] = (f.pantry[it.c] ?? 0) - fromPantry;
+        value += fromPantry * CANDY[it.c].price * TRUCK_MARKUP;
+        need -= fromPantry;
+        if (need > 0) {
+          const mine = f.basket.filter((x) => x.c === it.c).sort((p, q) => q.f - p.f).slice(0, need);
+          for (const x of mine) {
+            value += CANDY[it.c].price * TRUCK_MARKUP * x.f;
+            f.basket.splice(f.basket.indexOf(x), 1);
+          }
+        }
+      }
+      const tip = tipFor(t);
+      const coins = Math.round(value) + tip;
+      f.coins += coins;
+      const qty = t.items.reduce((s, it) => s + it.q, 0);
+      f.xp += qty;
+      f.stats.delivered += 1;
+      f.trucks = f.trucks.filter((x) => x.id !== t.id);
+      ev.push({ e: 'delivered', id: t.id, coins, tip });
+      break;
+    }
+    case 'dismiss':
+      if (!f.trucks.some((x) => x.id === a.id)) return reject(ev, a.t, 'no truck');
+      f.trucks = f.trucks.filter((x) => x.id !== a.id);
+      break;
+    case 'buySeeds': {
+      if (!f.unlocked.includes(a.c)) return reject(ev, a.t, 'locked');
+      const n = Math.max(1, Math.min(50, Math.floor(a.n)));
+      const cost = n * CANDY[a.c].seed;
+      if (f.coins < cost) return reject(ev, a.t, 'coins');
+      f.coins -= cost;
+      f.seeds[a.c] = (f.seeds[a.c] ?? 0) + n;
+      break;
+    }
+    case 'unlock': {
+      const c = CANDY[a.c];
+      if (!c || f.unlocked.includes(a.c)) return reject(ev, a.t, 'already');
+      if (lvBefore < c.level) return reject(ev, a.t, 'level');
+      if (f.coins < c.unlock) return reject(ev, a.t, 'coins');
+      f.coins -= c.unlock;
+      f.unlocked.push(a.c);
+      f.seeds[a.c] = (f.seeds[a.c] ?? 0) + 3;
+      break;
+    }
+    case 'buyPlot': {
+      if (!f.unlocked.includes(a.c)) return reject(ev, a.t, 'locked');
+      if (f.plots.some((p) => p.x === a.x && p.y === a.y)) return reject(ev, a.t, 'taken');
+      const next = f.plots.some((p) => Math.abs(p.x - a.x) + Math.abs(p.y - a.y) === 1);
+      if (!next) return reject(ev, a.t, 'not next to your land');
+      const price = plotPrice(f.plots.length + 1);
+      if (f.coins < price) return reject(ev, a.t, 'coins');
+      f.coins -= price;
+      f.plots.push({ x: Math.round(a.x), y: Math.round(a.y), candy: a.c, stage: 'empty' });
+      break;
+    }
+    case 'setCandy': {
+      const p = f.plots[a.i];
+      if (!p || p.stage !== 'empty') return reject(ev, a.t, 'not empty');
+      if (!f.unlocked.includes(a.c)) return reject(ev, a.t, 'locked');
+      p.candy = a.c;
+      break;
+    }
+    case 'buyFert': {
+      const n = Math.max(1, Math.min(20, Math.floor(a.n)));
+      if (f.coins < n * FERTILISER_PRICE) return reject(ev, a.t, 'coins');
+      f.coins -= n * FERTILISER_PRICE;
+      f.fert += n;
+      break;
+    }
+    case 'fert': {
+      const p = f.plots[a.i];
+      if (!p || p.fert || (p.stage !== 'dry' && p.stage !== 'growing') || isRipe(p, now)) return reject(ev, a.t, 'cannot');
+      if (f.fert < 1) return reject(ev, a.t, 'none');
+      f.fert -= 1;
+      p.fert = true;
+      if (p.stage === 'growing' && p.readyAt !== undefined) p.readyAt = now + (p.readyAt - now) / 2;
+      break;
+    }
+  }
+  const lvAfter = level(f);
+  if (lvAfter > lvBefore) ev.push({ e: 'levelUp', level: lvAfter });
+  f.lastAt = Math.max(f.lastAt, now);
+};
+
+/** Applies a list of stamped actions to a copy of the farm. */
+export const applyAll = (farm: Farm, actions: Stamped[]): { farm: Farm; events: FarmEvent[] } => {
+  const f = structuredClone(farm);
+  const ev: FarmEvent[] = [];
+  for (const a of actions) step(f, a, a.at, ev);
+  return { farm: f, events: ev };
+};
+
+/** What the farm looks like at `now` without changing it (trucks that have arrived since). */
+export const catchUp = (farm: Farm, now: number): { farm: Farm; events: FarmEvent[] } => {
+  const f = structuredClone(farm);
+  const ev: FarmEvent[] = [];
+  arrive(f, now, ev);
+  return { farm: f, events: ev };
+};
+
+/** Simple shape check for anything read back from storage. */
+export const isFarm = (x: unknown): x is Farm =>
+  !!x && typeof x === 'object' && (x as Farm).v === 1 && Array.isArray((x as Farm).plots) && Array.isArray((x as Farm).trucks);
+
+export { CANDY_IDS };

@@ -1,0 +1,6 @@
+html, body, #root { margin: 0; height: 100%; }
+body { font-family: 'Fredoka', ui-rounded, system-ui, sans-serif; background: linear-gradient(#ffe6ef, #bfe8c9); color: #3b2340; }
+.sp { height: 100%; display: grid; place-content: center; justify-items: center; gap: 8px; text-align: center; }
+.sp h1 { margin: 0; font-size: 36px; }
+.sp p { margin: 0; }
+.sp button { font: inherit; font-size: 22px; font-weight: 600; color: #fff; background: #ff5c8a; border: 0; border-radius: 16px; padding: 10px 44px; box-shadow: 0 4px 0 #c23562; cursor: pointer; }
