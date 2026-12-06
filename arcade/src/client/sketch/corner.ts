@@ -24,6 +24,10 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 const t0 = performance.now();
 const params = new URLSearchParams(location.search);
 const THEME = params.get('theme') === 'sun' ? 'sun' : 'rain';
+// Line wobble: off, subtle (default) or strong. Phones set to reduce motion always get none.
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const BOIL_MODE = reduceMotion ? 'off' : (params.get('boil') ?? 'subtle');
+const BOIL = { off: { amp: 0, ms: 0 }, subtle: { amp: 0.9, ms: 250 }, strong: { amp: 2.2, ms: 125 } }[BOIL_MODE] ?? { amp: 0.9, ms: 250 };
 
 // Sketch pens. Each day's theme can tint the set; rainy days lean cool, sunny days warm.
 const PEN: Record<string, string> = {
@@ -114,11 +118,12 @@ const post = new ShaderMaterial({
     seed: { value: 0 },
     dpr: { value: dpr },
     light: { value: new Vector4() },
+    boil: { value: BOIL.amp },
   },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
   fragmentShader: /* glsl */ `
     uniform sampler2D tN; uniform sampler2D tD; uniform sampler2D tC;
-    uniform vec2 res; uniform float seed; uniform float dpr; uniform vec4 light;
+    uniform vec2 res; uniform float seed; uniform float dpr; uniform vec4 light; uniform float boil;
     varying vec2 vUv;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float noise(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); vec2 u = f*f*(3.0-2.0*f);
@@ -161,7 +166,7 @@ const post = new ShaderMaterial({
       col *= 1.0 - shade * 0.07;
       float hatch = shade * lines * 0.3;
       // Wobbly ink lines that redraw a few times a second.
-      vec2 w = (vec2(noise(q / 30.0 + seed * 13.1), noise(q / 30.0 + seed * 7.7 + 31.0)) - 0.5) * 2.2 * dpr / res;
+      vec2 w = (vec2(noise(q / 30.0 + seed * 13.1), noise(q / 30.0 + seed * 7.7 + 31.0)) - 0.5) * (0.6 + boil) * dpr / res;
       float r = (1.15 + 0.5 * noise(q / 45.0 + seed * 3.0)) * dpr;
       float ink = edgeAt(vUv + w, r) * (0.78 + 0.22 * noise(q / 6.0));
       col = mix(col, vec3(0.13, 0.12, 0.11), clamp(max(ink, hatch), 0.0, 1.0));
@@ -240,7 +245,7 @@ const draw = (time: number) => {
   const dt = Math.min(0.05, (time - last) / 1000);
   last = time;
   if (RAIN) stepRain(dt);
-  post.uniforms.seed!.value = Math.floor(time / 125) % 3; // line boil: redrawn every 1/8 s
+  post.uniforms.seed!.value = BOIL.ms ? Math.floor(time / BOIL.ms) % 3 : 0; // the lines are redrawn a few times a second
   // Normals and depth.
   for (const p of parts) {
     p.mesh.visible = p.show;
@@ -291,7 +296,7 @@ svg.innerHTML = `<filter id="wob"><feTurbulence type="fractalNoise" baseFrequenc
 document.body.appendChild(svg);
 const hud = document.createElement('div');
 hud.className = 'hud';
-hud.innerHTML = `<div><div class="eyebrow">#6 · ${THEME === 'rain' ? 'rainy' : 'sunny'} tuesday</div><div class="title">Lunch <b>Bunch</b></div></div>
+hud.innerHTML = `<div><div class="eyebrow">#6 · ${THEME === 'rain' ? 'rainy' : 'sunny'} tuesday · wobble ${BOIL_MODE}</div><div class="title">Lunch <b>Bunch</b></div></div>
   <div class="tag"><span class="box"></span>${THEME === 'rain' ? '☂ rainy day' : '☀ sunny day'}</div>`;
 document.body.appendChild(hud);
 
