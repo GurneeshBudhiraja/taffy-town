@@ -276,3 +276,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   .cc-result *, .cc-result .cc-stars .on { animation-delay: 0s !important; animation-duration: 0.01s !important; }
 }
+
+/* Line icons inside links and the 'Results' button on the won ticket */
+.cc-ilink { display: inline-flex; align-items: center; gap: 6px; }
+.cc-ilink .cc-pi { width: 18px; height: 18px; opacity: 1; }
+.cc-wonline { align-items: center; }
+.cc-seeres { flex: none; padding: 9px 16px; font-size: 15px; }
