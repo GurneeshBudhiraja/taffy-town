@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { EPOCH, addDays, dayNumber, msToNextDay } from '../../shared/core';
 import type { CommentResponse, Crowd, GuestResponse, Result, SolveResponse, StateResponse, Streak } from '../../shared/cafe/api';
 import { ACCS, NAME_MAX, TINTS, TRAIT_TEXT, cleanGuestName } from '../../shared/cafe/cast';
-import { DIFFICULTY_LABEL, generatePuzzle } from '../../shared/cafe/generate';
+import { DIFFICULTY_LABEL, generatePuzzle, planFor } from '../../shared/cafe/generate';
 import { LESSONS } from '../../shared/cafe/lessons';
 import { RATING, applyMove, formatTime, hintMove, newPlay, starsFor, type Play } from '../../shared/cafe/play';
 import { SPECIES, type Cameo, type Look, type Puzzle, type Species, type Trait } from '../../shared/cafe/types';
@@ -33,6 +33,23 @@ const markLessonsDone = (): void => {
     localStorage.setItem(LESSON_KEY, '1');
   } catch {
     /* private mode: they will see the lessons again, which is fine */
+  }
+};
+// "More lunches": a ladder of levels from 5 to 9 guests, remembered on this device.
+const LEVEL_KEY = 'lunchbunch:level';
+const LADDER = [5, 6, 7, 8, 9];
+const levelNow = (): number => {
+  try {
+    return Math.max(1, Number(localStorage.getItem(LEVEL_KEY) ?? 1) || 1);
+  } catch {
+    return 1;
+  }
+};
+const saveLevel = (n: number): void => {
+  try {
+    localStorage.setItem(LEVEL_KEY, String(n));
+  } catch {
+    /* fine */
   }
 };
 const PLACE: Record<string, string> = { cafe: 'at the cafe', tram: 'on the tram', picnic: 'in the park', cinema: 'at the movies' };
@@ -204,6 +221,7 @@ const App = () => {
   const modeRef = useRef<'daily' | 'replay' | 'bonus' | 'lesson'>('daily');
   const [lesson, setLesson] = useState(0);
   const [streakNow, setStreakNow] = useState(0);
+  const [, tick] = useState(0);
   const modRef = useRef<typeof import('./stage') | null>(null);
   const assetsRef = useRef<Assets | null>(null);
   const cameosRef = useRef<Cameo[]>([]);
@@ -339,8 +357,11 @@ const App = () => {
   /** A fresh, unranked puzzle. Built from a date before the game began, so it never gives away a future daily. */
   const bonusTable = () => {
     sfx.pop();
-    const back = 1 + Math.floor(Math.random() * 3650);
-    const p = generatePuzzle(addDays(EPOCH, -back), cameosRef.current);
+    // A past date (never a future daily) whose puzzle has this level's number of guests.
+    const want = LADDER[Math.min(LADDER.length - 1, levelNow() - 1)]!;
+    let date = addDays(EPOCH, -1 - Math.floor(Math.random() * 3650));
+    for (let i = 0; i < 60 && planFor(date).guests !== want; i++) date = addDays(EPOCH, -1 - Math.floor(Math.random() * 3650));
+    const p = generatePuzzle(date, cameosRef.current);
     setRoundMode('bonus');
     setBonusCount((n) => n + 1);
     setTouched(true);
@@ -393,6 +414,7 @@ const App = () => {
       window.setTimeout(() => setSheet('lesson-done'), 1200);
       return;
     }
+    if (modeRef.current === 'bonus') saveLevel(levelNow() + 1);
     if (modeRef.current !== 'daily') {
       setFinish(local);
       window.setTimeout(() => setSheet('result'), 2300);
@@ -411,6 +433,14 @@ const App = () => {
     if (dailyRef.current) dailyRef.current.finish = fin;
     window.setTimeout(() => setSheet('result'), 2300);
   };
+
+  // The quiet timer in the header ticks once a second while a round is being played.
+  useEffect(() => {
+    if (won || mode === 'lesson') return;
+    const id = window.setInterval(() => startRef.current && tick((n) => n + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [won, mode]);
+  const elapsed = startRef.current ? Math.max(0, Math.round((performance.now() - startRef.current) / 1000)) : 0;
 
   // Keep the diorama clear of the bars above and below it.
   useEffect(() => {
@@ -510,7 +540,9 @@ const App = () => {
       {puzzle && (
         <>
           <div ref={hudRef} className="cc-hud">
-            {mode === 'lesson' ? (
+            {sheet === 'start' ? (
+              <div className="cc-title" />
+            ) : mode === 'lesson' ? (
               <div className="cc-title">
                 <span className="cc-eyebrow">How to play</span>
                 <strong>{LESSONS[lesson]?.title}</strong>
@@ -519,13 +551,9 @@ const App = () => {
             <div className="cc-title">
               <span className="cc-eyebrow">
                 {LUNCH ? `${BRAND.a} ${BRAND.b} · ` : ''}
-                {mode === 'bonus' ? 'Just for fun' : mode === 'replay' ? `#${dayNumber(day)} · replay` : `#${dayNumber(day)}`}
+                {mode === 'bonus' ? `Level ${levelNow()}` : mode === 'replay' ? `#${dayNumber(day)} · replay` : `#${dayNumber(day)}`}
               </span>
               <strong>{puzzle.scene.title}</strong>
-              <span className="cc-chips">
-                <em className="cc-chip-s">{PLACE[puzzle.scene.template]}</em>
-                <em className="cc-chip-s">{DIFFICULTY_LABEL[puzzle.difficulty].toLowerCase()}</em>
-              </span>
             </div>
             )}
             <div className="cc-hud-right">
@@ -534,13 +562,14 @@ const App = () => {
                   Skip
                 </button>
               )}
-              {mode !== 'lesson' && (
+              {mode !== 'lesson' && sheet !== 'start' && (
               <div className="cc-pill" title="Moves so far. One move per guest gets three stars.">
+                {startRef.current > 0 && !won && <i className="cc-clock">{formatTime(elapsed)}</i>}
                 <b>{play?.moves ?? 0}</b>
                 <span>aim {n}</span>
               </div>
               )}
-              {!won && mode !== 'lesson' && (
+              {!won && mode !== 'lesson' && sheet !== 'start' && (
                 <button className="cc-icon" type="button" onClick={hint} aria-label="Ask the waiter for a hint (costs 3 moves)" title="Ask the waiter (+3 moves)">
                   <Svg html={UI.bell} />
                 </button>
@@ -703,7 +732,7 @@ const App = () => {
                 <Stars n={finish.result.stars} />
                 <h2>{RATING[finish.result.stars]}</h2>
                 <p className="cc-sub">
-                  {mode === 'bonus' ? `Bonus table ${bonusCount} done. Just for fun: it doesn’t touch your score.` : 'Replay done. Your first finish today is the one that counts.'}
+                  {mode === 'bonus' ? `Level ${levelNow() - 1} done! Just for fun: it doesn’t touch today’s score.` : 'Replay done. Your first finish today is the one that counts.'}
                 </p>
                 <div className="cc-stats">
                   <div>
@@ -716,11 +745,11 @@ const App = () => {
                   </div>
                 </div>
                 <button className="cc-btn cc-primary" type="button" onClick={bonusTable}>
-                  {mode === 'bonus' ? 'Another bonus table' : 'Try a bonus table'}
+                  {`Level ${levelNow()}: ${LADDER[Math.min(LADDER.length - 1, levelNow() - 1)]} guests`}
                 </button>
                 <div className="cc-row">
                   <button className="cc-btn cc-ghost" type="button" onClick={replayToday}>
-                    Replay today’s cafe
+                    {`Replay today’s ${BRAND.meal}`}
                   </button>
                   <button className="cc-btn cc-ghost" type="button" onClick={backToToday}>
                     Today’s result
@@ -807,7 +836,7 @@ const App = () => {
                 )}
                 <div className="cc-row">
                   <button className="cc-btn cc-ghost" type="button" onClick={bonusTable}>
-                    Bonus table
+                    More lunches
                   </button>
                   <button className="cc-btn cc-ghost" type="button" onClick={replayToday}>
                     Replay today’s

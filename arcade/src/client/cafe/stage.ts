@@ -27,7 +27,7 @@ import {
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { TINTS, accNode } from '../../shared/cafe/cast';
 import type { Look, Puzzle, Species, Status, Tag } from '../../shared/cafe/types';
-import { WAIT_LINES, wishLine } from '../../shared/cafe/wishes';
+import { WAIT_LINES, evaluate, wishLine } from '../../shared/cafe/wishes';
 import { sfx } from './audio';
 import { tagIcon, wishTile } from './icons';
 import { MOODS, SEAT_TOP, buildProp, buildQueueStrip, buildSeat, buildShell, cyl, mat, paletteFor, put, rbox, wallHeight } from './props3d';
@@ -401,7 +401,7 @@ export class Stage {
     this.camera.top = cy + sy / this.ppu;
     this.camera.bottom = this.camera.top - H / this.ppu;
     this.camera.updateProjectionMatrix();
-    this.overlay.style.setProperty('--tile', `${Math.round(Math.max(19, Math.min(34, this.ppu * 0.4)))}px`);
+    this.overlay.style.setProperty('--tile', `${Math.round(Math.max(18, Math.min(28, this.ppu * 0.32)))}px`);
     this.placeSeatTags();
   };
 
@@ -552,12 +552,24 @@ export class Stage {
     if (g !== null && g !== undefined) for (const w of this.puzzle.guests[g]!.wishes) if (w.t === 'tag' || w.t === 'notag') tags.add(w.tag);
     for (const t of this.seatTags) t.el.classList.toggle('cc-on', tags.has(t.tag));
     const active = this.interactive && g !== null && g !== undefined;
+    // Preview: the seat under the guest you are holding turns green if they would be happy there,
+    // red if a wish would break, gold if it depends on who sits next to them later.
+    let preview = '#ffd23f';
+    const t = this.drag?.target ?? -1;
+    if (this.drag && t >= 0) {
+      const hyp = this.seatOf.slice();
+      const other = hyp.indexOf(t);
+      if (other >= 0) hyp[other] = hyp[this.drag.g]!;
+      hyp[this.drag.g] = t;
+      const st = evaluate(this.puzzle, hyp).guest[this.drag.g];
+      preview = st === 'ok' ? '#6fd07f' : st === 'bad' ? '#ff7a66' : '#ffd23f';
+    }
     this.rings.forEach((ring, s) => {
       const m = ring.material as MeshBasicMaterial;
       const target = this.drag?.target === s;
       const taken = this.seatOf.includes(s);
       m.opacity = !active ? 0 : target ? 0.95 : taken ? 0.18 : 0.55;
-      m.color.set(target ? '#ffd23f' : '#ffffff');
+      m.color.set(target ? preview : '#ffffff');
       ring.userData.target = target;
     });
   }

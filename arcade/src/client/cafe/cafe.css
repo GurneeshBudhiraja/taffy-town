@@ -201,3 +201,5 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .cc-chip-hot { background: #fff1d6; }
 .cc-big { font-size: 22px; padding: 14px; }
 .cc-skip { font-size: 13px; font-weight: 900; padding: 6px 12px; }
+
+.cc-clock { font-style: normal; font-size: 12px; font-weight: 800; opacity: 0.55; font-variant-numeric: tabular-nums; margin-right: 2px; }
