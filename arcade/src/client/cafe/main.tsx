@@ -368,11 +368,11 @@ const App = () => {
       const bottom = (dockRef.current?.offsetHeight ?? 120) + 4;
       stage.setInsets(top, bottom);
     };
+    // Measure once per sheet (play, help, result...). The guest ticket has a fixed height, so the
+    // room never jumps while you play.
     measure();
-    const ro = new ResizeObserver(measure);
-    if (dockRef.current) ro.observe(dockRef.current);
-    if (hudRef.current) ro.observe(hudRef.current);
-    return () => ro.disconnect();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
   }, [stage, sheet]);
 
   // First-time hint: a hand drags the first guest to a seat. Gone on the first touch.

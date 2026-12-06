@@ -13,6 +13,7 @@ import {
   PCFSoftShadowMap,
   Plane,
   PointLight,
+  Quaternion,
   Raycaster,
   RingGeometry,
   SRGBColorSpace,
@@ -63,6 +64,8 @@ class Actor {
   private standing: Object3D;
   private seated: Object3D;
   private clip = '';
+  /** Every bone and face part at rest, so a new animation never inherits a leftover pose. */
+  private rest: { o: Object3D; p: Vector3; q: Quaternion; s: Vector3 }[] = [];
   private tween: { from: Vector3; to: Vector3; t: number; dur: number; hop: number; done?: () => void } | null = null;
   private squash = 0;
   private squashV = 0;
@@ -108,6 +111,7 @@ class Actor {
         at.add(c);
       }
     }
+    this.model.traverse((o) => this.rest.push({ o, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() }));
     this.mixer = new AnimationMixer(this.model);
     for (const clip of src.animations as AnimationClip[]) this.actions.set(clip.name, this.mixer.clipAction(clip));
     this.setPose(false);
@@ -125,6 +129,11 @@ class Actor {
     const a = this.actions.get(name);
     if (!a) return;
     this.mixer.stopAllAction();
+    for (const r of this.rest) {
+      r.o.position.copy(r.p);
+      r.o.quaternion.copy(r.q);
+      r.o.scale.copy(r.s);
+    }
     a.reset();
     a.time = offset;
     a.play();
@@ -455,7 +464,7 @@ export class Stage {
       return;
     }
     a.setPose(false);
-    a.play('Lifted');
+    a.play('Idle');
     a.moveTo(to, Math.min(0.42, 0.16 + dist * 0.06), Math.min(0.9, 0.25 + dist * 0.12), arrive);
   }
 
@@ -654,7 +663,7 @@ export class Stage {
     if (c.actor) c.group.remove(c.actor.holder);
     c.actor = new Actor(look, this.assets);
     c.actor.holder.rotation.y = c.actor.yaw = CAM_YAW;
-    c.actor.play('Lifted');
+    c.actor.play('Idle');
     c.actor.bounce(3);
     const actor = c.actor;
     window.setTimeout(() => actor.play('Idle'), 700);
@@ -739,7 +748,7 @@ export class Stage {
       const a = this.actors[this.press.g]!;
       this.drag = { g: this.press.g, target: -1, x: a.holder.position.x, z: a.holder.position.z, vx: 0 };
       a.setPose(false);
-      a.play('Lifted');
+      a.play('Idle');
       a.yaw = CAM_YAW;
       a.bounce(3);
       sfx.pick();
