@@ -1,5 +1,7 @@
 // Request and response shapes for the farm's API.
 import type { Farm, Stamped } from './rules';
+import type { CandyId } from './candies';
+import type { Listing } from './market';
 
 export type FarmResponse = {
   user: string;
@@ -13,3 +15,8 @@ export type FarmResponse = {
 };
 
 export type ActRequest = { actions: Stamped[] };
+
+
+export type MarketList = { c: CandyId; today: number; listings: Listing[] };
+export type MyStall = { listings: Listing[] };
+export type MarketOp = FarmResponse & { ok: boolean; msg: string };

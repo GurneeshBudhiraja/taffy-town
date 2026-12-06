@@ -199,3 +199,12 @@ export const Jar = ({ size = 22 }: P) => (
     <circle cx="33" cy="30" r="5" fill="#8a5cf6" />
   </Svg>
 );
+
+export const Stall = ({ size = 22 }: P) => (
+  <Svg size={size}>
+    <rect x="12" y="30" width="40" height="24" rx="3" fill="#ffe9c2" stroke="#b8466e" strokeWidth="2.5" />
+    <path d="M8 30 L14 12 H50 L56 30 Z" fill="#ff8fb1" stroke="#b8466e" strokeWidth="2.5" strokeLinejoin="round" />
+    <path d="M20 12 L18 30 M32 12 V30 M44 12 L46 30" stroke="#fff" strokeWidth="4" />
+    <rect x="22" y="38" width="20" height="10" rx="2" fill="#ff5c8a" />
+  </Svg>
+);

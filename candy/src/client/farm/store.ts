@@ -1,7 +1,7 @@
 // Keeps the farm in step with the server. Taps change the farm at once (the same rules run here);
 // actions are sent in small batches and the server's copy replaces ours when it answers.
 import { applyAll, newFarm, step, type Action, type Farm, type FarmEvent, type Stamped } from '../../shared/farm/rules';
-import type { FarmResponse } from '../../shared/farm/api';
+import type { FarmResponse, MarketOp } from '../../shared/farm/api';
 
 type Listener = () => void;
 type EventListener = (ev: FarmEvent[]) => void;
@@ -25,6 +25,8 @@ export class FarmStore {
   private eventListeners = new Set<EventListener>();
   private flushTimer: number | null = null;
   private lastTick = 0;
+  /** True while a market request runs; batches wait so the two never overwrite each other. */
+  private busy = false;
 
   now = (): number => Date.now() + this.offset;
 
@@ -133,7 +135,7 @@ export class FarmStore {
       }
       return;
     }
-    if (this.inflight.length || !this.pending.length) return;
+    if (this.busy || this.inflight.length || !this.pending.length) return;
     this.inflight = this.pending;
     this.pending = [];
     try {
@@ -156,6 +158,34 @@ export class FarmStore {
     this.cache = null;
     this.emit();
     if (this.pending.length) this.scheduleFlush();
+  }
+
+  /**
+   * A market request. Sends everything not yet confirmed first, then runs the request on its own,
+   * and takes the farm the server answers with.
+   */
+  async market(path: string, body: unknown): Promise<MarketOp | null> {
+    if (this.offline) return null;
+    while (this.inflight.length || this.busy) await new Promise((r) => setTimeout(r, 60));
+    await this.flush();
+    while (this.inflight.length) await new Promise((r) => setTimeout(r, 60));
+    this.busy = true;
+    try {
+      const res = await fetch(`/api/market/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      if (!res.ok) throw new Error(`${path} ${res.status}`);
+      const data = (await res.json()) as MarketOp;
+      this.confirmed = data.farm;
+      this.offset = data.now - Date.now();
+      this.cache = null;
+      this.emit();
+      return data;
+    } catch (e) {
+      console.error('market request failed', e);
+      return null;
+    } finally {
+      this.busy = false;
+      if (this.pending.length) this.scheduleFlush();
+    }
   }
 
   private emit(): void {

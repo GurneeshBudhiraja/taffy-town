@@ -14,6 +14,7 @@ export type KV = {
   hGetAll(key: string): Promise<Record<string, string>>;
   hIncrBy(key: string, field: string, n: number): Promise<number>;
   hLen(key: string): Promise<number>;
+  hDel(key: string, fields: string[]): Promise<void>;
   zAdd(key: string, ...members: ZMember[]): Promise<void>;
   zScore(key: string, member: string): Promise<number | undefined>;
   /** Rank with the highest score first (0 = top). */
@@ -24,6 +25,9 @@ export type KV = {
   /** Count of members with score in [min, max]. */
   zCount(key: string, min: number, max: number): Promise<number>;
   zIncrBy(key: string, member: string, n: number): Promise<number>;
+  /** Members by rank, lowest score first. */
+  zLow(key: string, start: number, stop: number): Promise<ZMember[]>;
+  zRem(key: string, members: string[]): Promise<void>;
 };
 
 export type User = { id: string | null; name: string | null };

@@ -19,6 +19,9 @@ const kv: KV = {
   hGetAll: async (k) => (await redis.hGetAll(k)) ?? {},
   hIncrBy: (k, f, n) => redis.hIncrBy(k, f, n),
   hLen: async (k) => (await redis.hLen(k)) ?? 0,
+  hDel: async (k, fields) => {
+    if (fields.length) await redis.hDel(k, fields);
+  },
   zAdd: async (k, ...members) => {
     await redis.zAdd(k, ...members);
   },
@@ -31,6 +34,10 @@ const kv: KV = {
   zTop: (k, start, stop) => redis.zRange(k, start, stop, { by: 'rank', reverse: true }),
   zCount: async (k, min, max) => (await redis.zRange(k, min, max, { by: 'score' })).length,
   zIncrBy: (k, m, n) => redis.zIncrBy(k, m, n),
+  zLow: (k, start, stop) => redis.zRange(k, start, stop, { by: 'rank' }),
+  zRem: async (k, members) => {
+    if (members.length) await redis.zRem(k, members);
+  },
 };
 
 export const devvitServices: Services = {

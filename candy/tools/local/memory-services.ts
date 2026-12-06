@@ -28,6 +28,7 @@ export const makeMemoryKV = (): KV => {
       return v;
     },
     hLen: async (k) => h(k).size,
+    hDel: async (k, fields) => void fields.forEach((f) => h(k).delete(f)),
     zAdd: async (k, ...members) => void members.forEach((m) => z(k).set(m.member, m.score)),
     zScore: async (k, m) => z(k).get(m),
     zRevRank: async (k, m) => {
@@ -38,6 +39,8 @@ export const makeMemoryKV = (): KV => {
     zCard: async (k) => z(k).size,
     zTop: async (k, start, stop) => sorted(k).reverse().slice(start, stop < 0 ? undefined : stop + 1),
     zCount: async (k, min, max) => sorted(k).filter((x) => x.score >= min && x.score <= max).length,
+    zLow: async (k, start, stop) => sorted(k).slice(start, stop < 0 ? undefined : stop + 1),
+    zRem: async (k, members) => void members.forEach((m) => z(k).delete(m)),
     zIncrBy: async (k, m, n) => {
       const v = (z(k).get(m) ?? 0) + n;
       z(k).set(m, v);

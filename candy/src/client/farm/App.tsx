@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent, type WheelEvent } from 'react';
 import { CANDY, CANDIES, FERTILISER_PRICE, LEVEL_XP, plotPrice, truckRules, type CandyId } from '../../shared/farm/candies';
 import { canFill, have, isRipe, level, tipFor, type Farm, type FarmEvent, type Plot } from '../../shared/farm/rules';
-import { Bottle, CandyArt, Coin, Drop, Jar, Lock, Sack, SeedMound, Sprout, TruckArt } from './art';
+import { Bottle, CandyArt, Coin, Drop, Jar, Lock, Sack, SeedMound, Sprout, Stall, TruckArt } from './art';
+import { MarketSheet, StallSheet } from './market';
 import { store } from './store';
 
 const CELL = 92;
@@ -12,7 +13,7 @@ const secs = (ms: number): string => {
   return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s}s`;
 };
 
-type Sheet = null | { k: 'seeds' } | { k: 'pantry' } | { k: 'plot'; i: number } | { k: 'buy'; x: number; y: number };
+type Sheet = null | { k: 'seeds' } | { k: 'pantry' } | { k: 'market'; c?: CandyId } | { k: 'stall' } | { k: 'plot'; i: number } | { k: 'buy'; x: number; y: number };
 type Toast = { id: number; text: string; tone?: 'good' | 'bad' };
 type Pop = { id: number; i: number; text: string };
 
@@ -116,8 +117,8 @@ export const App = () => {
       <Hint farm={farm} now={now} />
 
       <div className="cf-bottom">
-        <Basket farm={farm} />
-        <Trucks farm={farm} now={now} />
+        <Basket farm={farm} onSell={() => setSheet({ k: 'stall' })} />
+        <Trucks farm={farm} now={now} onShop={(c) => setSheet({ k: 'market', c })} />
         <nav className="cf-bar">
           <button type="button" onClick={() => setSheet({ k: 'seeds' })}>
             <Sack size={26} />
@@ -127,9 +128,14 @@ export const App = () => {
             <Jar size={26} />
             <span>Pantry</span>
           </button>
-          <button type="button" onClick={() => setSheet({ k: 'pantry' })}>
-            <Bottle size={26} />
-            <span>Boost ×{farm.fert}</span>
+          <button type="button" onClick={() => setSheet({ k: 'market' })}>
+            <Coin size={24} />
+            <span>Market</span>
+          </button>
+          <button type="button" onClick={() => setSheet({ k: 'stall' })}>
+            <Stall size={26} />
+            <span>Stall</span>
+            {farm.unread > 0 && <i className="cf-badge">{farm.unread}</i>}
           </button>
         </nav>
       </div>
@@ -149,6 +155,8 @@ export const App = () => {
             <i className="cf-grab" />
             {sheet.k === 'seeds' && <SeedsSheet farm={farm} />}
             {sheet.k === 'pantry' && <PantrySheet farm={farm} />}
+            {sheet.k === 'market' && <MarketSheet farm={farm} start={sheet.c} toast={toast} />}
+            {sheet.k === 'stall' && <StallSheet farm={farm} toast={toast} />}
             {sheet.k === 'plot' && <PlotSheet farm={farm} i={sheet.i} now={now} close={() => setSheet(null)} />}
             {sheet.k === 'buy' && <BuySheet farm={farm} x={sheet.x} y={sheet.y} close={() => setSheet(null)} />}
           </div>
@@ -413,7 +421,7 @@ const PlotView = ({ farm, p, i, now, style, pops }: { farm: Farm; p: Plot; i: nu
 
 /* ---------------------------------------------------------------- basket, trucks */
 
-const Basket = ({ farm }: { farm: Farm }) => {
+const Basket = ({ farm, onSell }: { farm: Farm; onSell: () => void }) => {
   if (!farm.basket.length) return null;
   const low = Math.min(...farm.basket.map((x) => x.f));
   const counts = new Map<CandyId, number>();
@@ -434,13 +442,25 @@ const Basket = ({ farm }: { farm: Farm }) => {
       <button type="button" onClick={() => store.act({ t: 'store' })}>
         Store
       </button>
+      {!store.offline && (
+        <button
+          type="button"
+          className="sell"
+          onClick={() => {
+            store.act({ t: 'store' });
+            onSell();
+          }}
+        >
+          Sell
+        </button>
+      )}
     </div>
   );
 };
 
 const TINTS = ['#ff8fb1', '#8fd3ff', '#ffd36b', '#b7f0a0', '#c9b3ff', '#ffb38f'];
 
-const Trucks = ({ farm, now }: { farm: Farm; now: number }) => {
+const Trucks = ({ farm, now, onShop }: { farm: Farm; now: number; onShop: (c: CandyId) => void }) => {
   const gate = truckRules(level(farm)).gate;
   const next = farm.trucks.length < gate ? farm.nextTruckAt - now : null;
   return (
@@ -458,7 +478,7 @@ const Trucks = ({ farm, now }: { farm: Farm; now: number }) => {
               {t.items.map((it) => {
                 const h = have(farm, it.c);
                 return (
-                  <span key={it.c} className={h >= it.q ? 'got' : ''}>
+                  <span key={it.c} className={h >= it.q ? 'got' : ''} onClick={() => h < it.q && onShop(it.c)}>
                     <CandyArt c={it.c} size={22} />
                     {Math.min(h, it.q)}/{it.q}
                   </span>
@@ -488,14 +508,14 @@ const Trucks = ({ farm, now }: { farm: Farm; now: number }) => {
 
 const Hint = ({ farm, now }: { farm: Farm; now: number }) => {
   let text: string | null = null;
-  if (farm.stats.harvested === 0) {
+  if (farm.stats.delivered === 0 && farm.trucks.some((t) => canFill(farm, t))) text = 'The truck is ready: tap Load';
+  else if (farm.stats.harvested === 0) {
     const p = farm.plots[0]!;
     if (p.stage === 'empty') text = 'Tap a plot to plant a lollipop';
     else if (p.stage === 'dry') text = 'Tap it again to water it';
     else if (!isRipe(p, now)) text = 'Growing… plant and water the others too';
     else text = 'Ripe! Swipe across the plots to harvest';
-  } else if (farm.stats.delivered === 0 && farm.trucks.some((t) => canFill(farm, t))) text = 'Tap the coin button on the truck to load it';
-  else if (farm.stats.delivered === 0 && farm.basket.length) text = 'Grow one more, or tap Store to keep candy fresh';
+  } else if (farm.stats.delivered === 0 && farm.basket.length) text = 'Grow one more, or tap Store to keep candy fresh';
   if (!text) return null;
   return <div className="cf-hint">{text}</div>;
 };

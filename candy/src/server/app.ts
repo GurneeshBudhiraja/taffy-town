@@ -2,6 +2,7 @@
 // test server run exactly the same routes.
 import { Hono } from 'hono';
 import { farmRoutes } from './farm';
+import { marketRoutes } from './market';
 import { createDailyPost } from './posts';
 import type { Services } from './services';
 
@@ -9,6 +10,7 @@ export const buildApp = (svc: Services) => {
   const app = new Hono();
 
   app.route('/api/farm', farmRoutes(svc));
+  app.route('/api/market', marketRoutes(svc));
 
   app.get('/api/whoami', async (c) => {
     const user = await svc.user();

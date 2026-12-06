@@ -1,7 +1,10 @@
 // The farm's server routes. The server keeps the true copy of each player's farm and replays the
 // actions the client sends through the same rules the client already ran.
 import { Hono } from 'hono';
-import { applyAll, catchUp, isFarm, newFarm, type Farm, type Stamped } from '../shared/farm/rules';
+import { addDays, todayUTC } from '../shared/core';
+import type { CandyId } from '../shared/farm/candies';
+import { dailyMult, type Sale } from '../shared/farm/market';
+import { applyAll, catchUp, isFarm, newFarm, normalize, type Farm, type Stamped } from '../shared/farm/rules';
 import type { ActRequest, FarmResponse } from '../shared/farm/api';
 import type { Services } from './services';
 
@@ -9,18 +12,64 @@ const key = (user: string) => `farm:${user}`;
 /** After this long without any action, anything left in the basket is put away for the player. */
 const AWAY_MS = 90_000;
 const MAX_ACTIONS = 300;
+const SALES_KEEP = 30;
 
-export const loadFarm = async (svc: Services, user: string, now: number): Promise<Farm> => {
+export const soldKey = (day: string) => `sold:${day}`;
+export const inboxKey = (user: string) => `inbox:${user}`;
+export const salesKey = (user: string) => `sales:${user}`;
+
+/** Today's price multipliers, worked out once a day from what the town delivered yesterday. */
+export const pricesFor = async (svc: Services, day: string): Promise<Partial<Record<CandyId, number>>> => {
+  const cached = await svc.kv.get(`prices:${day}`);
+  if (cached) return JSON.parse(cached) as Partial<Record<CandyId, number>>;
+  const raw = await svc.kv.hGetAll(soldKey(addDays(day, -1)));
+  const sold = Object.fromEntries(Object.entries(raw).map(([c, n]) => [c, Number(n)])) as Partial<Record<CandyId, number>>;
+  const mult = dailyMult(day, sold);
+  await svc.kv.set(`prices:${day}`, JSON.stringify(mult));
+  return mult;
+};
+
+/** Moves coins and sales news that buyers left for this player into their farm. */
+const collect = async (svc: Services, user: string, f: Farm): Promise<void> => {
+  const coins = Number((await svc.kv.hGet(inboxKey(user), 'coins')) ?? 0);
+  if (coins > 0) {
+    await svc.kv.hIncrBy(inboxKey(user), 'coins', -coins);
+    f.coins += coins;
+  }
+  const news = await svc.kv.hGetAll(salesKey(user));
+  const fields = Object.keys(news);
+  if (fields.length) {
+    await svc.kv.hDel(salesKey(user), fields);
+    const sales = fields.map((k) => JSON.parse(news[k]!) as Sale).sort((a, b) => b.at - a.at);
+    f.sales = [...sales, ...f.sales].slice(0, SALES_KEEP);
+    f.unread += sales.length;
+  }
+};
+
+/** Loads a player's farm and brings it up to date: today's prices, money from sales, arrived trucks. */
+export const prepareFarm = async (svc: Services, user: string, now: number): Promise<Farm> => {
+  let f: Farm | null = null;
   const raw = await svc.kv.get(key(user));
   if (raw) {
     try {
-      const f: unknown = JSON.parse(raw);
-      if (isFarm(f)) return f;
+      const x: unknown = JSON.parse(raw);
+      if (isFarm(x)) f = normalize(x);
     } catch {
-      /* fall through to a new farm */
+      f = null;
     }
   }
-  return newFarm(user, now);
+  const day = todayUTC(new Date(now));
+  if (!f) {
+    f = newFarm(user, now);
+    f.mult = await pricesFor(svc, day);
+    f.priceDay = day;
+  }
+  if (f.priceDay !== day) {
+    f.mult = await pricesFor(svc, day);
+    f.priceDay = day;
+  }
+  await collect(svc, user, f);
+  return f;
 };
 
 export const saveFarm = (svc: Services, user: string, f: Farm): Promise<void> => svc.kv.set(key(user), JSON.stringify(f));
@@ -32,7 +81,7 @@ export const farmRoutes = (svc: Services) => {
     const { name } = await svc.user();
     if (!name) return c.json({ offline: true }, 401);
     const now = svc.now().getTime();
-    let farm = await loadFarm(svc, name, now);
+    let farm = await prepareFarm(svc, name, now);
     let away = false;
     if (farm.basket.length && now - farm.lastAt > AWAY_MS) {
       farm = applyAll(farm, [{ t: 'away', at: now }]).farm;
@@ -50,7 +99,7 @@ export const farmRoutes = (svc: Services) => {
     const now = svc.now().getTime();
     const body = (await c.req.json().catch(() => null)) as ActRequest | null;
     const list = Array.isArray(body?.actions) ? body.actions.slice(0, MAX_ACTIONS) : [];
-    const farm = await loadFarm(svc, name, now);
+    const farm = await prepareFarm(svc, name, now);
     // Trust the client's clock only within limits: never before the last action, never in the future.
     let floor = farm.lastAt;
     const actions: Stamped[] = [];
@@ -61,6 +110,13 @@ export const farmRoutes = (svc: Services) => {
       actions.push({ ...a, at });
     }
     const { farm: next, events } = applyAll(farm, actions);
+    // Count what the town delivered today; tomorrow's prices lean on it.
+    const day = todayUTC(new Date(now));
+    for (const e of events) {
+      if (e.e !== 'delivered') continue;
+      const t = farm.trucks.find((x) => x.id === e.id) ?? catchUp(farm, now).farm.trucks.find((x) => x.id === e.id);
+      for (const it of t?.items ?? []) await svc.kv.hIncrBy(soldKey(day), it.c, it.q);
+    }
     await saveFarm(svc, name, next);
     const out: FarmResponse = { user: name, now, farm: next, rejected: events.filter((e) => e.e === 'rejected').length };
     return c.json(out);

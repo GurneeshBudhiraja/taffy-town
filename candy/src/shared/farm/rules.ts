@@ -1,6 +1,7 @@
 // The farm's rules as one pure reducer. The client runs it straight away (so taps feel instant);
 // the server runs the same actions on its own copy and that copy is the truth.
 import { makeRng } from '../core';
+import { STALL_MAX, STALL_START, slotPrice, todayPrice, type Sale } from './market';
 import {
   BASKET_FADE,
   BASKET_FLOOR,
@@ -59,6 +60,12 @@ export type Farm = {
   /** Time of the last action applied (ms). */
   lastAt: number;
   stats: { delivered: number; harvested: number; trucks: number; missed: number; melted: number };
+  /** Market: stall size, today's price multipliers (set by the server each day), and sales news. */
+  stallSlots: number;
+  priceDay: string;
+  mult: Partial<Record<CandyId, number>>;
+  sales: Sale[];
+  unread: number;
 };
 
 export type Action =
@@ -75,7 +82,9 @@ export type Action =
   | { t: 'buyPlot'; x: number; y: number; c: CandyId }
   | { t: 'setCandy'; i: number; c: CandyId }
   | { t: 'buyFert'; n: number }
-  | { t: 'fert'; i: number };
+  | { t: 'fert'; i: number }
+  | { t: 'buySlot' }
+  | { t: 'seen' };
 
 /** Every action is stamped with the time it happened (ms since epoch, server-aligned). */
 export type Stamped = Action & { at: number };
@@ -113,6 +122,11 @@ export const newFarm = (seed: string, now: number): Farm => {
     nextTruckAt: now,
     lastAt: now,
     stats: { delivered: 0, harvested: 0, trucks: 0, missed: 0, melted: 0 },
+    stallSlots: STALL_START,
+    priceDay: '',
+    mult: {},
+    sales: [],
+    unread: 0,
   };
   // The first truck asks for two lollipops: the very first thing a newcomer can grow.
   f.trucks.push(makeTruck(f, [{ c: 'lollipop', q: 2 }]));
@@ -152,7 +166,7 @@ const makeTruck = (f: Farm, fixed?: { c: CandyId; q: number }[]): Truck => {
     for (let k = kinds; k < total; k++) q[rng.int(0, kinds - 1)]! += 1;
     items = chosen.map((c, i) => ({ c, q: q[i]! }));
   }
-  const pay = Math.round(items.reduce((s, it) => s + it.q * CANDY[it.c].price * TRUCK_MARKUP, 0));
+  const pay = Math.round(items.reduce((s, it) => s + it.q * todayPrice(f.mult, it.c) * TRUCK_MARKUP, 0));
   const slowest = Math.max(...items.map((it) => CANDY[it.c].grow));
   const qty = items.reduce((s, it) => s + it.q, 0);
   // The very first truck waits a long time: a newcomer is still learning to plant and water.
@@ -262,12 +276,13 @@ export const step = (f: Farm, a: Action, now: number, ev: FarmEvent[]): void => 
         // Pantry candy is always fresh, so it goes first; then the freshest basket crates.
         const fromPantry = Math.min(need, f.pantry[it.c] ?? 0);
         f.pantry[it.c] = (f.pantry[it.c] ?? 0) - fromPantry;
-        value += fromPantry * CANDY[it.c].price * TRUCK_MARKUP;
+        const unit = todayPrice(f.mult, it.c) * TRUCK_MARKUP;
+        value += fromPantry * unit;
         need -= fromPantry;
         if (need > 0) {
           const mine = f.basket.filter((x) => x.c === it.c).sort((p, q) => q.f - p.f).slice(0, need);
           for (const x of mine) {
-            value += CANDY[it.c].price * TRUCK_MARKUP * x.f;
+            value += unit * x.f;
             f.basket.splice(f.basket.indexOf(x), 1);
           }
         }
@@ -339,6 +354,17 @@ export const step = (f: Farm, a: Action, now: number, ev: FarmEvent[]): void => 
       if (p.stage === 'growing' && p.readyAt !== undefined) p.readyAt = now + (p.readyAt - now) / 2;
       break;
     }
+    case 'buySlot': {
+      if (f.stallSlots >= STALL_MAX) return reject(ev, a.t, 'max');
+      const cost = slotPrice(f.stallSlots);
+      if (f.coins < cost) return reject(ev, a.t, 'coins');
+      f.coins -= cost;
+      f.stallSlots += 1;
+      break;
+    }
+    case 'seen':
+      f.unread = 0;
+      break;
   }
   const lvAfter = level(f);
   if (lvAfter > lvBefore) ev.push({ e: 'levelUp', level: lvAfter });
@@ -364,5 +390,15 @@ export const catchUp = (farm: Farm, now: number): { farm: Farm; events: FarmEven
 /** Simple shape check for anything read back from storage. */
 export const isFarm = (x: unknown): x is Farm =>
   !!x && typeof x === 'object' && (x as Farm).v === 1 && Array.isArray((x as Farm).plots) && Array.isArray((x as Farm).trucks);
+
+/** Fills in fields added after a farm was first saved. */
+export const normalize = (f: Farm): Farm => {
+  f.stallSlots ??= STALL_START;
+  f.priceDay ??= '';
+  f.mult ??= {};
+  f.sales ??= [];
+  f.unread ??= 0;
+  return f;
+};
 
 export { CANDY_IDS };

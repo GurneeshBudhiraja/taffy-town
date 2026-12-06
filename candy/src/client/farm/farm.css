@@ -141,3 +141,40 @@ button:disabled { cursor: default; opacity: 0.45; }
 @media (prefers-reduced-motion: reduce) {
   .cf *, .cf *::before { animation: none !important; transition: none !important; }
 }
+
+/* Market and stall */
+.cf-bar button { position: relative; flex-direction: column; gap: 0; font-size: 13px; min-height: 54px; }
+.cf-badge { position: absolute; top: 4px; right: 12px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--pink); color: #fff; font-style: normal; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+.cf-basket button.sell { background: var(--pink); box-shadow: 0 3px 0 var(--pink-d); }
+.cf-order span { cursor: pointer; }
+.cf-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 8px; margin: 0 -4px 6px; scrollbar-width: none; }
+.cf-tabs::-webkit-scrollbar { display: none; }
+.cf-tabs button { position: relative; flex: none; width: 48px; height: 48px; border-radius: 14px; background: #fff; display: grid; place-items: center; box-shadow: 0 2px 0 rgba(59, 35, 64, 0.12); }
+.cf-tabs button.on { box-shadow: 0 0 0 3px var(--pink); }
+.cf-tabs button svg + svg { position: absolute; right: 2px; bottom: 2px; }
+.cf-dim { filter: grayscale(1); opacity: 0.45; }
+.cf-locked { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 12px 0; }
+.cf-mhead { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; color: var(--ink-2); margin-bottom: 8px; }
+.cf-mhead b { color: var(--ink); }
+.cf-avatar { flex: none; width: 36px; height: 36px; border-radius: 50%; background: #ffd6e5; color: var(--pink-d); display: grid; place-items: center; font-weight: 700; }
+.cf-list li.house .cf-avatar { background: #d9f3e1; color: var(--mint-d); font-size: 13px; }
+.cf-list li.own { background: #fff5d6; }
+.cf-price { display: flex; align-items: center; gap: 3px; font-weight: 700; font-size: 17px; }
+.cf-form { display: flex; flex-direction: column; gap: 10px; margin: 12px 0 4px; }
+.cf-form label { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #fff; border-radius: 14px; padding: 8px 10px; font-weight: 600; }
+.cf-form small { color: var(--ink-2); font-weight: 400; }
+.cf-step { display: flex; align-items: center; gap: 10px; }
+.cf-step button { width: 40px; height: 40px; border-radius: 12px; background: #f6e9ef; font-size: 22px; font-weight: 700; }
+.cf-step b { min-width: 46px; display: flex; align-items: center; justify-content: center; gap: 3px; font-size: 18px; }
+.cf-slots { list-style: none; margin: 0 0 4px; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cf-slots li { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; align-items: center; column-gap: 6px; row-gap: 6px; background: #fff; border-radius: 14px; padding: 8px; min-height: 64px; }
+.cf-slots li > div { display: flex; flex-direction: column; min-width: 0; }
+.cf-slots li > button { grid-column: 1 / -1; }
+.cf-slots small { display: flex; align-items: center; gap: 2px; color: var(--ink-2); }
+.cf-slots li > button { font-size: 12px; font-weight: 700; color: var(--ink-2); background: #f6e9ef; border-radius: 10px; padding: 6px 8px; }
+.cf-slots li.free { background: transparent; border: 2px dashed rgba(59, 35, 64, 0.2); padding: 0; }
+.cf-slots li.free button { width: 100%; height: 100%; min-height: 60px; font-weight: 700; color: var(--pink-d); }
+.cf-sales { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.cf-sales li { display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 12px; padding: 6px 10px; font-size: 14px; }
+.cf-sales li span { flex: 1; }
+.cf-sales small { color: var(--ink-2); }
