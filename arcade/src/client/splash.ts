@@ -11,12 +11,13 @@ import { mountSplashArt as clueArt } from './clue/splash';
 import { mountSplashArt as paintArt } from './paint/splash';
 import { mountSplashArt as signalArt } from './signal/splash';
 
-const art: Partial<Record<GameId, (el: HTMLElement, day: string) => void>> = { signal: signalArt, cafe: cafeArt, clue: clueArt, paint: paintArt };
+const art: Partial<Record<GameId, (el: HTMLElement, day: string) => void>> = { signal: signalArt, cafe: cafeArt, clue: clueArt, paint: paintArt, lunch: cafeArt };
 const { game, day } = postData;
 const meta = GAME_META[game] ?? GAME_META.signal;
 
 const root = document.getElementById('root')!;
-root.className = `card card-${game}`;
+// Lunch Bunch wears the Cafe Chaos card style.
+root.className = `card card-${game === 'lunch' ? 'cafe' : game}`;
 root.innerHTML = `
   <div class="art" id="art"></div>
   <div class="copy">

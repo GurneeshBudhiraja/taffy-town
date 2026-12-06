@@ -194,6 +194,7 @@ export class Stage {
   private time = 0;
   private zoom = 1;
   private zoomTo = 1;
+  private food: Group[] = [];
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -304,7 +305,7 @@ export class Stage {
       this.actors.push(a);
       const b = document.createElement('div');
       b.className = 'cc-bub';
-      b.innerHTML = `<div class="cc-tiles">${g.wishes.map((w) => `<span class="cc-tile">${wishTile(p, w)}</span>`).join('')}</div>`;
+      b.innerHTML = `<div class="cc-tiles">${g.wishes.map((w) => `<span class="cc-tile">${wishTile(p, w)}</span>`).join('')}</div><span class="cc-okmark" aria-hidden="true">✓</span>`;
       overlay.appendChild(b);
       this.bubbles.push(b);
     });
@@ -346,7 +347,8 @@ export class Stage {
     const W = this.canvas.clientWidth || window.innerWidth;
     const H = this.canvas.clientHeight || window.innerHeight;
     this.renderer.setSize(W, H, false);
-    const dir = new Vector3(Math.sin(CAM_YAW) * Math.cos(CAM_PITCH), Math.sin(CAM_PITCH), Math.cos(CAM_YAW) * Math.cos(CAM_PITCH));
+    const pitch = this.creator ? (18 * Math.PI) / 180 : CAM_PITCH;
+    const dir = new Vector3(Math.sin(CAM_YAW) * Math.cos(pitch), Math.sin(pitch), Math.cos(CAM_YAW) * Math.cos(pitch));
     this.camera.position.copy(dir.multiplyScalar(30));
     this.camera.up.set(0, 1, 0);
     this.camera.lookAt(0, 0, 0);
@@ -560,8 +562,41 @@ export class Stage {
     this.refreshHints();
   }
 
+  /** Lunch is served: a little plate pops up in front of a seated guest. */
+  private serve(g: number, delayMs: number): void {
+    const s = this.seatOf[g]!;
+    if (s < 0) return;
+    const yaw = this.seatYaw(s);
+    const base = this.seatPos(s);
+    const food = new Group();
+    food.position.set(base.x + Math.sin(yaw) * 0.42, base.y + 0.16, base.z + Math.cos(yaw) * 0.42);
+    const kind = this.puzzle.scene.template === 'cinema' ? 3 : (g * 7 + s) % 3;
+    if (kind === 3) {
+      put(food, cyl(0.08, 0.06, 0.16, 14), mat('#e8553f'), 0, 0.08, 0);
+      for (let i = 0; i < 6; i++) put(food, cyl(0.028, 0.028, 0.03, 6), mat('#fff3d6'), Math.cos(i * 1.2) * 0.04, 0.18, Math.sin(i * 1.2) * 0.04);
+    } else {
+      put(food, cyl(0.13, 0.1, 0.02, 20), mat('#fffaf0'), 0, 0.01, 0);
+      if (kind === 0) {
+        put(food, rbox(0.14, 0.03, 0.1, 0.012), mat('#f2c46b'), 0, 0.04, 0, { ry: 0.4 });
+        put(food, rbox(0.15, 0.012, 0.11, 0.004), mat('#7fbf5a'), 0, 0.06, 0, { ry: 0.42 });
+        put(food, rbox(0.14, 0.03, 0.1, 0.012), mat('#f2c46b'), 0, 0.08, 0, { ry: 0.4 });
+      } else if (kind === 1) {
+        put(food, cyl(0.09, 0.06, 0.07, 16), mat('#d8543c'), 0, 0.05, 0);
+        put(food, cyl(0.08, 0.08, 0.01, 16), mat('#f7c873'), 0, 0.085, 0);
+      } else {
+        put(food, cyl(0.07, 0.07, 0.07, 3), mat('#f4a9bb'), 0, 0.055, 0);
+        put(food, cyl(0.02, 0.02, 0.02, 8), mat('#e8553f'), 0, 0.1, 0);
+      }
+    }
+    food.scale.setScalar(0.001);
+    food.userData.popAt = this.time + delayMs / 1000;
+    this.world.add(food);
+    this.food.push(food);
+  }
+
   /** Everyone is seated and happy. */
   celebrate(): void {
+    this.actors.forEach((_a, g) => this.serve(g, 900 + g * 160));
     this.setInteractive(false);
     this.select(null);
     this.actors.forEach((a, i) => {
@@ -583,6 +618,7 @@ export class Stage {
 
   /** Solved earlier: show the finished room, everyone eating. */
   showFinished(): void {
+    this.actors.forEach((_a, g) => this.serve(g, 0));
     this.setInteractive(false);
     this.queueGroup.visible = false;
     this.fit();
@@ -811,6 +847,12 @@ export class Stage {
     for (const ring of this.rings) {
       const k = ring.userData.target ? 1.18 + Math.sin(this.time * 12) * 0.08 : 1;
       ring.scale.setScalar(k);
+    }
+    for (const f of this.food) {
+      const t = this.time - (f.userData.popAt as number);
+      if (t < 0) continue;
+      const k = t >= 0.5 ? 1 : 1 + Math.sin(t * 9) * Math.exp(-t * 6) * 0.6 - Math.exp(-t * 12);
+      f.scale.setScalar(Math.max(0.001, k) * 1.6);
     }
     if (this.flicker) this.flicker.intensity = 13 + Math.sin(this.time * 3.1) * 3 + Math.sin(this.time * 7.7) * 2;
     this.renderer.render(this.scene, this.camera);

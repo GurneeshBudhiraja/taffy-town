@@ -14,6 +14,11 @@ import { UI, tokenSvg, wishTile } from './icons';
 import type { Assets, Stage } from './stage';
 
 const day = postData.day;
+/** The same seating game runs as Cafe Chaos or as Lunch Bunch, with separate saves. */
+const LUNCH = postData.game === 'lunch';
+const API = LUNCH ? '/api/lunch' : '/api/cafe';
+const BRAND = LUNCH ? { a: 'Lunch', b: 'Bunch', meal: 'lunch' } : { a: 'Cafe', b: 'Chaos', meal: 'cafe' };
+const PLACE: Record<string, string> = { cafe: 'at the cafe', tram: 'on the tram', picnic: 'in the park', cinema: 'at the movies' };
 const Svg = ({ html, className }: { html: string; className?: string }) => <span className={className} dangerouslySetInnerHTML={{ __html: html }} />;
 
 const emptyCrowd: Crowd = { started: 0, solved: 0, flawless: 0, avgMoves: 0, grumbles: [], beat: null };
@@ -92,12 +97,12 @@ const Creator = ({ stage, initial, onClose, onSaved }: { stage: Stage | null; in
     setBusy(true);
     setError('');
     try {
-      const res = await fetch('/api/cafe/guest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...look, name: clean, trait }) });
+      const res = await fetch(`${API}/guest`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...look, name: clean, trait }) });
       const body = (await res.json()) as GuestResponse;
       if (!body.ok) setError(body.error);
       else onSaved(body.guest, body.arrives);
     } catch {
-      setError('Could not reach the cafe. Try again.');
+      setError(`Could not reach the ${BRAND.meal}. Try again.`);
     }
     setBusy(false);
   };
@@ -144,7 +149,7 @@ const Creator = ({ stage, initial, onClose, onSaved }: { stage: Stage | null; in
       </p>
       {error && <p className="cc-error">{error}</p>}
       <button className="cc-btn cc-primary" type="button" disabled={busy} onClick={() => void save()}>
-        {busy ? 'Sending…' : 'Send them to tomorrow’s cafe'}
+        {busy ? 'Sending…' : `Send them to tomorrow’s ${BRAND.meal}`}
       </button>
     </div>
   );
@@ -196,7 +201,7 @@ const App = () => {
     void (async () => {
       try {
         const [state, mod] = await Promise.all([
-          api<StateResponse>('/api/cafe/state').catch((): StateResponse => ({ user: username, day, cameos: [], result: null, streak: { current: 0, best: 0, total: 0 }, crowd: emptyCrowd, myGuest: null })),
+          api<StateResponse>(`${API}/state`).catch((): StateResponse => ({ user: username, day, cameos: [], result: null, streak: { current: 0, best: 0, total: 0 }, crowd: emptyCrowd, myGuest: null })),
           import('./stage'),
         ]);
         const assets = await mod.loadAssets();
@@ -216,7 +221,7 @@ const App = () => {
         if (mine) window.setTimeout(() => toast(`Your guest ${mine.name} is in today’s queue!`), 800);
       } catch (e) {
         console.error(e);
-        if (!dead) setFailed('The cafe could not open. Please reload the post.');
+        if (!dead) setFailed(`The ${BRAND.meal} could not open. Please reload the post.`);
       }
     })();
     return () => {
@@ -343,7 +348,7 @@ const App = () => {
     }
     let fin = local;
     try {
-      const res = await fetch('/api/cafe/solve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ log: pl.log, seconds }) });
+      const res = await fetch(`${API}/solve`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ log: pl.log, seconds }) });
       const body = (await res.json()) as SolveResponse;
       if (body.ok) fin = { result: body.result, crowd: body.crowd, streak: body.streak, recorded: body.recorded };
       else console.error('solve rejected', body.error);
@@ -394,7 +399,7 @@ const App = () => {
 
   const postComment = async () => {
     try {
-      const res = await fetch('/api/cafe/comment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note }) });
+      const res = await fetch(`${API}/comment`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note }) });
       const body = (await res.json()) as CommentResponse;
       if (body.ok) {
         setCommented(true);
@@ -437,7 +442,7 @@ const App = () => {
       {!puzzle && (
         <div className="cc-loading">
           <div className="cc-logo">
-            Cafe <b>Chaos</b>
+            {BRAND.a} <b>{BRAND.b}</b>
           </div>
           <div className="cc-load-row">
             {(['mochi', 'onigiri', 'tofu'] as Species[]).map((s, i) => (
@@ -453,14 +458,19 @@ const App = () => {
           <div ref={hudRef} className="cc-hud">
             <div className="cc-title">
               <span className="cc-eyebrow">
-                {mode === 'bonus' ? 'Just for fun' : mode === 'replay' ? `#${dayNumber(day)} · replay` : `#${dayNumber(day)}`} · {DIFFICULTY_LABEL[puzzle.difficulty]}
+                {LUNCH ? `${BRAND.a} ${BRAND.b} · ` : ''}
+                {mode === 'bonus' ? 'Just for fun' : mode === 'replay' ? `#${dayNumber(day)} · replay` : `#${dayNumber(day)}`}
               </span>
               <strong>{puzzle.scene.title}</strong>
+              <span className="cc-chips">
+                <em className="cc-chip-s">{PLACE[puzzle.scene.template]}</em>
+                <em className="cc-chip-s">{DIFFICULTY_LABEL[puzzle.difficulty].toLowerCase()}</em>
+              </span>
             </div>
             <div className="cc-hud-right">
-              <div className="cc-pill" title="Moves so far. Par is one move per guest.">
+              <div className="cc-pill" title="Moves so far. One move per guest gets three stars.">
                 <b>{play?.moves ?? 0}</b>
-                <span>moves · par {n}</span>
+                <span>aim {n}</span>
               </div>
               {!won && (
                 <button className="cc-icon" type="button" onClick={hint} aria-label="Ask the waiter for a hint (costs 3 moves)" title="Ask the waiter (+3 moves)">
@@ -518,9 +528,9 @@ const App = () => {
                   </>
                 ) : (
                   <div className="cc-ticket-body cc-intro">
-                    <div className="cc-name">Drag each guest to a seat</div>
+                    <div className="cc-name">Drag a guest to a seat</div>
                     <div className="cc-wish">
-                      <span>Every guest holds up what they want. Make them all happy in as few moves as you can.</span>
+                      <span>Their signs show what they want. Make everyone happy!</span>
                     </div>
                   </div>
                 )}
@@ -536,7 +546,7 @@ const App = () => {
                 <div className="cc-ticket-body cc-intro">
                   <div className="cc-name">Everyone’s happy!</div>
                   <div className="cc-wish">
-                    <span>Tea is served…</span>
+                    <span>{LUNCH ? 'Lunch is served!' : 'Tea is served…'}</span>
                   </div>
                 </div>
               </div>
@@ -550,10 +560,10 @@ const App = () => {
                 <h2>How to play</h2>
                 <ul className="cc-help">
                   <li>
-                    <b>Drag</b> a guest onto a seat (or tap a guest, then a seat). Drop on a taken seat to swap.
+                    <b>Drag</b> a guest to a seat. Drop them on someone to swap.
                   </li>
                   <li>
-                    The little signs are their <b>wishes</b>. Tap a guest to read them. Green is met, red is broken.
+                    Their <b>signs</b> show what they want. Tap a guest to read it. <b className="cc-okword">✓</b> happy, <b className="cc-badword">✗</b> grumpy.
                   </li>
                   <li>
                     <span className="cc-tile" dangerouslySetInnerHTML={{ __html: wishTile(puzzle, { t: 'next', g: 0 }) }} /> next to them ·{' '}
@@ -562,7 +572,7 @@ const App = () => {
                     <span className="cc-tile" dangerouslySetInnerHTML={{ __html: wishTile(puzzle, { t: 'notag', tag: puzzle.scene.tags[0]! }) }} /> not that spot
                   </li>
                   <li>
-                    Seat <b>everyone happily</b> to win. Par is one move each: think first for three stars. The bell asks the waiter for help (+3 moves).
+                    Make <b>everyone</b> happy! One move per guest gets ★★★. Stuck? Ring the bell for a hint (+3 moves).
                   </li>
                 </ul>
               </div>
@@ -578,7 +588,7 @@ const App = () => {
                 <div className="cc-stats">
                   <div>
                     <b>{finish.result.moves}</b>
-                    <span>moves · par {n}</span>
+                    <span>moves · aim for {n}</span>
                   </div>
                   <div>
                     <b>{formatTime(finish.result.seconds)}</b>
@@ -609,7 +619,7 @@ const App = () => {
                 <div className="cc-stats">
                   <div>
                     <b>{finish.result.moves}</b>
-                    <span>moves · par {n}</span>
+                    <span>moves · aim for {n}</span>
                   </div>
                   <div>
                     <b>{formatTime(finish.result.seconds)}</b>
@@ -624,17 +634,17 @@ const App = () => {
                   </div>
                 </div>
                 <div className="cc-crowd">
-                  {finish.crowd.beat !== null ? (
+                  {finish.crowd.beat !== null && finish.crowd.beat > 0 ? (
                     <>
                       <div className="cc-bar">
                         <i style={{ width: `${Math.max(4, finish.crowd.beat)}%` }} />
                       </div>
                       <p>
-                        You beat <b>{finish.crowd.beat}%</b> of today’s {finish.crowd.solved} hosts · {Math.round((finish.crowd.flawless / Math.max(1, finish.crowd.solved)) * 100)}% were flawless · average {finish.crowd.avgMoves} moves
+                        You beat <b>{finish.crowd.beat}%</b> of today’s {finish.crowd.solved} players · {Math.round((finish.crowd.flawless / Math.max(1, finish.crowd.solved)) * 100)}% were flawless · average {finish.crowd.avgMoves} moves
                       </p>
                     </>
                   ) : (
-                    <p>{finish.recorded || finish.crowd.solved <= 1 ? 'You are the first host to seat everyone today. The bar is set!' : `${finish.crowd.solved} hosts have seated everyone today.`}</p>
+                    <p>{finish.crowd.solved <= 1 ? 'You’re the first to seat everyone today. The bar is set!' : `Everyone fed! ${finish.crowd.solved} players have seated the whole bunch today.`}</p>
                   )}
                   {fussiest && (
                     <p className="cc-fussy">
@@ -645,7 +655,7 @@ const App = () => {
                         </span>
                       ) : (
                         <span>
-                          Fussiest guest today: <b>{fussiest.guest.name}</b>, who grumbled at {fussiest.share}% of hosts.
+                          Fussiest guest today: <b>{fussiest.guest.name}</b>, who grumbled at {fussiest.share}% of players.
                         </span>
                       )}
                     </p>
@@ -655,7 +665,7 @@ const App = () => {
                 {userName ? (
                   <>
                     <button className="cc-btn cc-primary" type="button" onClick={() => (sfx.pop(), setSheet('creator'))}>
-                      {myGuest ? `Change your guest (${myGuest.name})` : 'Send a guest to tomorrow’s cafe'}
+                      {myGuest ? `Change your guest (${myGuest.name})` : `Invite a guest to tomorrow’s ${BRAND.meal}`}
                     </button>
                     {!commented && !commentOpen && (
                       <button className="cc-btn cc-ghost" type="button" onClick={() => setCommentOpen(true)}>
@@ -673,7 +683,7 @@ const App = () => {
                     {commented && <p className="cc-sent">Your result is in the comments.</p>}
                   </>
                 ) : (
-                  <p className="cc-sent">Log in to Reddit to keep a streak and send your own guest to tomorrow’s cafe.</p>
+                  <p className="cc-sent">Log in to Reddit to keep a streak and invite your own guest to tomorrow’s {BRAND.meal}.</p>
                 )}
                 <div className="cc-row">
                   <button className="cc-btn cc-ghost" type="button" onClick={bonusTable}>
@@ -683,7 +693,7 @@ const App = () => {
                     Replay today’s
                   </button>
                 </div>
-                <p className="cc-next">Next cafe opens in {nextIn}</p>
+                <p className="cc-next">Next {BRAND.meal} in {nextIn}</p>
               </div>
             )}
 
