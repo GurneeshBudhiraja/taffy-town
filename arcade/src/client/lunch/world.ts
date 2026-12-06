@@ -276,6 +276,16 @@ export const buildWorld = (scene: Scene, weather: Weather): Built => {
   } else if (template === 'cinema') {
     put(root, box(w, 1.7, 0.08), 0, 0.85, -d / 2 - 0.04);
     put(root, box(0.08, 0.5, d), -w / 2 - 0.04, 0.25, 0);
+    // A "now showing" marquee with little bulbs, so it reads as a cinema at a glance.
+    const m = at(-0.6, -d / 2 + 0.01);
+    root.add(m);
+    put(m, box(1.7, 0.42, 0.05, 0.02), 0, 1.42, 0, { pen: PEN.rose });
+    put(m, box(1.4, 0.2, 0.02, 0.01), 0, 1.42, 0.03, { pen: '#fff3d6' });
+    for (let i = 0; i < 12; i++) {
+      const t = i / 11;
+      put(m, sph(0.028, 8), -0.82 + t * 1.64, 1.62, 0.04, { pen: PEN.honey, lines: false });
+      put(m, sph(0.028, 8), -0.82 + t * 1.64, 1.22, 0.04, { pen: PEN.honey, lines: false });
+    }
   }
 
   for (const pr of scene.props) {

@@ -267,7 +267,9 @@ export class Stage {
     const W = this.canvas.clientWidth || window.innerWidth;
     const H = this.canvas.clientHeight || window.innerHeight;
     this.pen.setSize(W, H);
-    const dir = new Vector3(Math.sin(CAM_YAW) * Math.cos(CAM_PITCH), Math.sin(CAM_PITCH), Math.cos(CAM_YAW) * Math.cos(CAM_PITCH));
+    // The guest maker looks at the guest's face; the room is seen from above.
+    const pitch = this.creator ? (16 * Math.PI) / 180 : CAM_PITCH;
+    const dir = new Vector3(Math.sin(CAM_YAW) * Math.cos(pitch), Math.sin(pitch), Math.cos(CAM_YAW) * Math.cos(pitch));
     this.camera.position.copy(dir.multiplyScalar(30));
     this.camera.up.set(0, 1, 0);
     this.camera.lookAt(0, 0, 0);
@@ -276,7 +278,7 @@ export class Stage {
     const up = new Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
     const pts: Vector3[] = [];
     if (this.creator) {
-      for (const [x, y, z] of [[-0.7, 0, 0.5], [0.7, 0, 0.5], [-0.7, 1.1, 0], [0.7, 1.1, 0]] as const) pts.push(new Vector3(x, y, z));
+      for (const [x, y, z] of [[-0.75, -0.05, 0.6], [0.75, -0.05, 0.6], [-0.75, 0.75, 0], [0.75, 0.75, 0]] as const) pts.push(new Vector3(x, y, z));
     } else {
       // Frame what matters: every seat (with a guest and sign on it), the queue, and a little of the
       // back wall. Far corners of the room may be cropped on narrow phones.
@@ -563,7 +565,7 @@ export class Stage {
     }
     if (!this.creator) {
       const group = new Group();
-      put(group, cyl(0.6, 0.6, 0.03, 40), 0, -0.015, 0, { pen: PEN.rose });
+      put(group, cyl(0.6, 0.6, 0.03, 40), 0, -0.015, 0, { pen: '#f3e3c3' });
       this.scene.add(group);
       this.creator = { group, actor: null };
       this.world.visible = false;

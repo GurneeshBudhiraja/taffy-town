@@ -209,3 +209,5 @@ button { font-family: inherit; color: inherit; cursor: pointer; }
   .lb-brand { font-size: 34px; }
   .lb-eyebrow { font-size: 16px; }
 }
+
+.lb-okword { color: var(--ok); } .lb-badword { color: var(--bad); }

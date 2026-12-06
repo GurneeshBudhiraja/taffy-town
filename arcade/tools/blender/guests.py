@@ -51,15 +51,16 @@ def rice_body(parent):
     return finish(o, 'guest-body', smooth=True, parent=parent)
 
 
-def face(parent, front_y, eye_z, eye_dx=0.066, cheek_dx=0.115):
+def face(parent, front_y, eye_z, eye_dx=0.066, cheek_dx=0.115, mouth_y=None):
     for i, s in enumerate([-1, 1]):
-        ball(f'eye{i}', (s * eye_dx, front_y, eye_z), (0.021, 0.012, 0.03), 'dark', segs=10, parent=parent)
+        ball(f'eye{i}', (s * eye_dx, front_y, eye_z), (0.024, 0.014, 0.034), 'dark', segs=10, parent=parent)
         ball(f'shine{i}', (s * eye_dx - 0.006, front_y - 0.011, eye_z + 0.012), (0.006, 0.003, 0.007), 'ink', segs=6, parent=parent)
         ball(f'blush{i}', (s * cheek_dx, front_y + 0.004, eye_z - 0.045), (0.03, 0.006, 0.017), 'pen-pink', segs=10, parent=parent)
     mz = eye_z - 0.055
-    ring('mouth-happy', (0, front_y - 0.002, mz + 0.012), 0.024, 0.0065, 'dark', rot=(math.pi / 2, 0, 0), half='bottom', parent=parent, segs=20)
-    ring('mouth-sad', (0, front_y - 0.002, mz - 0.012), 0.022, 0.0065, 'dark', rot=(math.pi / 2, 0, 0), half='top', parent=parent, segs=20)
-    box('mouth-flat', (0, front_y - 0.002, mz), (0.04, 0.008, 0.009), 'dark', bevel=0.003, parent=parent)
+    my = front_y if mouth_y is None else mouth_y
+    ring('mouth-happy', (0, my - 0.004, mz + 0.014), 0.028, 0.011, 'dark', rot=(math.pi / 2, 0, 0), half='bottom', parent=parent, segs=20)
+    ring('mouth-sad', (0, my - 0.004, mz - 0.014), 0.026, 0.011, 'dark', rot=(math.pi / 2, 0, 0), half='top', parent=parent, segs=20)
+    box('mouth-flat', (0, my - 0.004, mz), (0.044, 0.012, 0.014), 'dark', bevel=0.004, parent=parent)
 
 
 def limbs(parent, half_w, arm_z, foot_dx=0.075):
@@ -78,7 +79,7 @@ limbs(r, 0.2, 0.15)
 # Mochi: a soft squashed ball.
 m = root('guest-mochi', 0)
 ball('body', (0, 0, 0.19), (0.25, 0.23, 0.19), 'guest-body', segs=28, parent=m)
-face(m, -0.203, 0.27, eye_dx=0.07, cheek_dx=0.122)
+face(m, -0.203, 0.27, eye_dx=0.07, cheek_dx=0.122, mouth_y=-0.226)
 limbs(m, 0.235, 0.14)
 
 # Tofu: a soft-cornered cube.

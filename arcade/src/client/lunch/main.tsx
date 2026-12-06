@@ -466,9 +466,9 @@ const App = () => {
               </span>
             </div>
             <div className="lb-hud-right">
-              <div className="lb-pill" title="Moves so far. Par is one move per guest.">
+              <div className="lb-pill" title="Moves so far. One move per guest gets three stars.">
                 <b>{play?.moves ?? 0}</b>
-                <span>moves · par {n}</span>
+                <span>aim {n}</span>
               </div>
               {!won && (
                 <button className="lb-icon" type="button" onClick={hint} aria-label="Ask the waiter for a hint (costs 3 moves)" title="Ask the waiter (+3 moves)">
@@ -558,10 +558,10 @@ const App = () => {
                 <h2>How to play</h2>
                 <ul className="lb-help">
                   <li>
-                    <b>Drag</b> a guest onto a seat (or tap a guest, then a seat). Drop on a taken seat to swap.
+                    <b>Drag</b> a guest to a seat. Drop them on someone to swap.
                   </li>
                   <li>
-                    The little signs are their <b>wishes</b>. Tap a guest to read them. Green is met, red is broken.
+                    Their <b>signs</b> show what they want. Tap a guest to read it. <b className="lb-okword">✓</b> happy, <b className="lb-badword">✗</b> grumpy.
                   </li>
                   <li>
                     <span className="lb-tile" dangerouslySetInnerHTML={{ __html: wishTile(puzzle, { t: 'next', g: 0 }) }} /> next to them ·{' '}
@@ -570,7 +570,7 @@ const App = () => {
                     <span className="lb-tile" dangerouslySetInnerHTML={{ __html: wishTile(puzzle, { t: 'notag', tag: puzzle.scene.tags[0]! }) }} /> not that spot
                   </li>
                   <li>
-                    Seat <b>everyone happily</b> to win. Par is one move each: think first for three stars. The bell asks the waiter for help (+3 moves).
+                    Make <b>everyone</b> happy! One move per guest gets ★★★. Stuck? Ring the bell for a hint (+3 moves).
                   </li>
                 </ul>
               </div>
@@ -586,7 +586,7 @@ const App = () => {
                 <div className="lb-stats">
                   <div>
                     <b>{finish.result.moves}</b>
-                    <span>moves · par {n}</span>
+                    <span>moves · aim for {n}</span>
                   </div>
                   <div>
                     <b>{formatTime(finish.result.seconds)}</b>
@@ -617,7 +617,7 @@ const App = () => {
                 <div className="lb-stats">
                   <div>
                     <b>{finish.result.moves}</b>
-                    <span>moves · par {n}</span>
+                    <span>moves · aim for {n}</span>
                   </div>
                   <div>
                     <b>{formatTime(finish.result.seconds)}</b>
