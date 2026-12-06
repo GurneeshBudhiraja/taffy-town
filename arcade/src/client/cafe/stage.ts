@@ -67,14 +67,17 @@ const HL = (() => {
 })();
 
 /** A soft band around a shape: the back faces pushed out along their normals, drawn in one colour. */
-const outlineMat = (color: string, width: number): ShaderMaterial =>
+const outlineMat = (color: string, width: number, alpha = 1): ShaderMaterial =>
   new ShaderMaterial({
-    uniforms: { c: { value: new Color(color) }, w: { value: width } },
+    uniforms: { c: { value: new Color(color) }, w: { value: width }, a: { value: alpha } },
     vertexShader: 'uniform float w; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vec3 n = normalize(normalMatrix * normal); mv.xyz += n * w; gl_Position = projectionMatrix * mv; }',
-    fragmentShader: 'uniform vec3 c; void main(){ gl_FragColor = vec4(c, 1.0); }',
+    fragmentShader: 'uniform vec3 c; uniform float a; void main(){ gl_FragColor = vec4(c, a); }',
     side: BackSide,
+    transparent: true,
+    depthWrite: false,
   });
-const SEAT_LINE = outlineMat(HL.seatLine, 0.09);
+/** A soft halo: a bright thin band close to the seat and a fainter, wider one around it. */
+const SEAT_HALO = [outlineMat(HL.seatLine, 0.035, 0.85), outlineMat(HL.seatLine, 0.085, 0.32)];
 
 /** Adds hidden outline copies to the meshes under `root` that pass `keep`. */
 const addOutline = (root: Object3D, mat: ShaderMaterial, keep: (m: Mesh) => boolean): Mesh[] => {
@@ -220,9 +223,13 @@ export class Stage {
   private world = new Group();
   private actors: Actor[] = [];
   /** Each seat's own materials, so the seat under a held guest can glow. */
-  private seatGlow: { mats: MeshStandardMaterial[]; base: { c: Color; i: number }[]; lines: Mesh[] }[] = [];
+  private seatGlow: { mats: MeshStandardMaterial[]; base: { c: Color; i: number }[]; lines: Mesh[]; group?: Object3D }[] = [];
   private glowSeat = -1;
   private bubbles: HTMLElement[] = [];
+  private bubLift: number[] = [];
+  private speaker = -1;
+  private speakKind: Status = 'wait';
+  private speakAt = 0;
   private seatTags: { el: HTMLElement; seat: number; tag: Tag }[] = [];
   private clock = new Clock();
   private ray = new Raycaster();
@@ -307,7 +314,7 @@ export class Stage {
       const seat = buildSeat(s.kind, s.face, pal, scene.template, s.group >= 0 && s.group % 2 === 1);
       seat.position.set(s.x, s.y, s.z);
       this.world.add(seat);
-      const glow: { mats: MeshStandardMaterial[]; base: { c: Color; i: number }[]; lines: Mesh[] } = { mats: [], base: [], lines: [] };
+      const glow: { mats: MeshStandardMaterial[]; base: { c: Color; i: number }[]; lines: Mesh[]; group?: Object3D } = { mats: [], base: [], lines: [] };
       seat.traverse((o) => {
         const mesh = o as Mesh;
         if (!mesh.isMesh || !(mesh.material as MeshStandardMaterial).isMeshStandardMaterial) return;
@@ -316,7 +323,8 @@ export class Stage {
         glow.mats.push(m);
         glow.base.push({ c: m.emissive.clone(), i: m.emissiveIntensity });
       });
-      glow.lines = addOutline(seat, SEAT_LINE, () => true);
+      glow.lines = SEAT_HALO.flatMap((m) => addOutline(seat, m, () => true));
+      glow.group = seat;
       this.seatGlow.push(glow);
     }
 
@@ -451,7 +459,10 @@ export class Stage {
 
   private seatPos(s: number): Vector3 {
     const seat = this.puzzle.scene.seats[s]!;
-    return new Vector3(seat.x, seat.y + SEAT_TOP[seat.kind], seat.z);
+    // On chairs, sit a little back from the table so nobody sinks into its edge.
+    const back = seat.kind === 'chair' ? 0.08 : 0;
+    const a = (seat.face * Math.PI) / 2;
+    return new Vector3(seat.x - Math.sin(a) * back, seat.y + SEAT_TOP[seat.kind], seat.z - Math.cos(a) * back);
   }
 
   /** Screen position of a guest's middle, for the tutorial hand. */
@@ -563,8 +574,13 @@ export class Stage {
   }
 
   say(g: number, text: string, kind: Status): void {
+    // One speech bubble at a time, so lines never pile up. A complaint is not talked over by a happy line.
+    if (this.speaker >= 0 && this.speaker !== g && this.speakKind === 'bad' && kind !== 'bad' && this.time - this.speakAt < 0.6) return;
+    this.overlay.querySelectorAll('.cc-say').forEach((e) => e.remove());
+    this.speaker = g;
+    this.speakKind = kind;
+    this.speakAt = this.time;
     const b = this.bubbles[g]!;
-    b.querySelector('.cc-say')?.remove();
     const el = document.createElement('div');
     el.className = `cc-say cc-say-${kind}`;
     el.textContent = text;
@@ -574,7 +590,10 @@ export class Stage {
     const W = this.canvas.clientWidth;
     if (r.right > W - 6) el.style.translate = `${W - 6 - r.right}px 0`;
     else if (r.left < 6) el.style.translate = `${6 - r.left}px 0`;
-    window.setTimeout(() => el.remove(), 2100);
+    window.setTimeout(() => {
+      el.remove();
+      if (this.speaker === g && !b.querySelector('.cc-say')) this.speaker = -1;
+    }, 2100);
   }
 
   select(g: number | null): void {
@@ -895,9 +914,16 @@ export class Stage {
       if (o.userData.pulse) o.scale.setScalar(1 + Math.max(0, Math.sin(this.time * 9)) * 0.05);
     }
     if (this.glowSeat >= 0) {
-      const k = 0.6 + Math.sin(this.time * 7) * 0.25;
+      const k = 0.22 + Math.sin(this.time * 6) * 0.08;
       for (const m of this.seatGlow[this.glowSeat]!.mats) m.emissiveIntensity = k;
     }
+    // The hovered seat pops up a touch; others settle back.
+    this.seatGlow.forEach((g, i) => {
+      if (!g.group) return;
+      const want = i === this.glowSeat ? 1.08 : 1;
+      const cur = g.group.scale.x;
+      if (Math.abs(cur - want) > 0.001) g.group.scale.setScalar(cur + (want - cur) * Math.min(1, dt * 16));
+    });
     for (const f of this.food) {
       const t = this.time - (f.userData.popAt as number);
       if (t < 0) continue;
@@ -907,13 +933,30 @@ export class Stage {
     if (this.flicker) this.flicker.intensity = 13 + Math.sin(this.time * 3.1) * 3 + Math.sin(this.time * 7.7) * 2;
     this.renderer.render(this.scene, this.camera);
 
-    // Wish bubbles follow their guests.
-    this.actors.forEach((a, g) => {
+    // Wish bubbles follow their guests. Front guests keep theirs in place; a bubble behind that would
+    // overlap one already placed is lifted just above it, and eases there so nothing jumps.
+    const anchors = this.actors.map((a, g) => ({ g, pt: this.toScreen(a.holder.position.clone().add(new Vector3(0, a.sitting ? 1.0 : 1.32, 0))) }));
+    anchors.sort((p, q) => q.pt.y - p.pt.y);
+    const placed: { x0: number; x1: number; y0: number; y1: number }[] = [];
+    for (const { g, pt } of anchors) {
       const b = this.bubbles[g]!;
-      const pt = this.toScreen(a.holder.position.clone().add(new Vector3(0, a.sitting ? 1.0 : 1.32, 0)));
-      b.style.transform = `translate(${pt.x.toFixed(1)}px, ${pt.y.toFixed(1)}px) translate(-50%, -100%)`;
-      b.style.zIndex = String(this.drag?.g === g || this.selected === g ? 9000 : Math.round(pt.y));
-    });
+      const held = this.drag?.g === g;
+      let y = pt.y;
+      const w = b.offsetWidth;
+      const h = b.offsetHeight;
+      if (!held && w > 0) {
+        for (let k = 0; k < 10; k++) {
+          const hit = placed.find((o) => pt.x - w / 2 - 3 < o.x1 && pt.x + w / 2 + 3 > o.x0 && y - h - 3 < o.y1 && y > o.y0);
+          if (!hit) break;
+          y = hit.y0 - 2;
+        }
+        placed.push({ x0: pt.x - w / 2, x1: pt.x + w / 2, y0: y - h, y1: y });
+      }
+      const lift = (this.bubLift[g] ?? 0) + (pt.y - y - (this.bubLift[g] ?? 0)) * (held ? 1 : 0.25);
+      this.bubLift[g] = lift;
+      b.style.transform = `translate(${pt.x.toFixed(1)}px, ${(pt.y - lift).toFixed(1)}px) translate(-50%, -100%)`;
+      b.style.zIndex = String(held || this.selected === g ? 9000 : this.speaker === g ? 8000 : Math.round(pt.y));
+    }
   };
 
   dispose(): void {

@@ -231,3 +231,48 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .cc-pips { display: flex; gap: 4px; margin-top: 4px; }
 .cc-pips i { width: 14px; height: 6px; border-radius: 3px; background: rgba(59, 42, 32, 0.15); }
 .cc-pips i[data-on='1'] { background: #5aa469; }
+
+/* Counter: the clock gets its own small chip; moves read "1 / 6 moves". */
+.cc-clockpill b { font-size: 15px; }
+.cc-clockpill span { font-size: 12px; opacity: 0.8; }
+/* Speech bubbles: small but readable on any wall. */
+.cc-say { background: #ffffff; color: var(--ink); font-size: 12.5px; font-weight: 800; padding: 3px 9px 4px; border-radius: 11px; border: 2px solid rgba(59, 42, 32, 0.55); box-shadow: 0 2px 0 rgba(59, 42, 32, 0.25); }
+.cc-say-ok { color: #23643a; border-color: var(--ok); }
+.cc-say-bad { color: #a3301f; border-color: var(--bad); }
+
+/* Long room names wrap to two lines instead of being cut off. */
+.cc-card-title strong { white-space: normal; text-overflow: clip; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: normal; }
+@media (max-width: 420px) { .cc-card-title { max-width: 40vw; padding: 12px 10px 5px; } .cc-card-title strong { font-size: 15px; } }
+
+/* Result card: a lunch receipt that prints line by line, then one big button and three small ones. */
+.cc-result { gap: 8px; }
+.cc-result .cc-stars .on { animation-duration: 0.45s; }
+.cc-result .cc-stars .on:nth-child(1) { animation-delay: 0.18s; }
+.cc-result .cc-stars .on:nth-child(2) { animation-delay: 0.44s; }
+.cc-result .cc-stars .on:nth-child(3) { animation-delay: 0.7s; }
+.cc-rate { animation: cc-rate 0.4s 0.85s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+.cc-rsub { margin: -4px 0 0; text-align: center; animation: cc-fade 0.3s 1s both; }
+@keyframes cc-rate { from { opacity: 0; scale: 0.6; } to { opacity: 1; scale: 1; } }
+@keyframes cc-fade { from { opacity: 0; } to { opacity: 1; } }
+.cc-receipt { background: #fffdf7; border: 2px dashed rgba(59, 42, 32, 0.3); border-radius: 12px; padding: 8px 14px 7px; display: flex; flex-direction: column; gap: 4px; }
+.cc-rline { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 800; animation: cc-print 0.32s ease-out both; animation-delay: calc(1.15s + var(--i) * 0.2s); }
+.cc-rline > span { opacity: 0.7; }
+.cc-dots { flex: 1; align-self: flex-end; margin-bottom: 5px; border-bottom: 2px dotted rgba(59, 42, 32, 0.28); }
+.cc-rline b { display: flex; align-items: center; gap: 3px; font-size: 17px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.cc-rline b small { font-size: 12px; opacity: 0.55; font-weight: 800; }
+.cc-rline .cc-flame { width: 16px; height: 16px; }
+.cc-rline .cc-token-s { width: 20px; height: 20px; }
+.cc-perfect { font-style: normal; font-size: 10.5px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.04em; color: #fff; background: var(--ok); border-radius: 999px; padding: 2px 7px; animation: cc-pop 0.4s calc(1.4s) cubic-bezier(0.3, 1.8, 0.5, 1) both; }
+.cc-thanks { margin: 3px 0 0; padding-top: 6px; border-top: 2px dashed rgba(59, 42, 32, 0.18); text-align: center; font-size: 13px; font-weight: 800; color: #2f7a43; animation: cc-fade 0.3s 1.9s both; }
+@keyframes cc-print { from { opacity: 0; transform: translateY(-5px); clip-path: inset(0 0 100% 0); } to { opacity: 1; transform: none; clip-path: inset(0 0 0 0); } }
+.cc-late { display: flex; flex-direction: column; gap: 9px; animation: cc-fade 0.35s 2.1s both; }
+.cc-acts { display: flex; justify-content: center; gap: 22px; }
+.cc-act { display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: 0; padding: 0; font: inherit; font-size: 12px; font-weight: 800; color: var(--ink); }
+.cc-act i { width: 46px; height: 46px; border-radius: 50%; border: 2.5px solid var(--ink); background: var(--paper); box-shadow: 0 3px 0 var(--ink); display: grid; place-items: center; font-style: normal; font-size: 20px; transition: transform 0.06s, box-shadow 0.06s; }
+.cc-act:active i { transform: translateY(3px); box-shadow: none; }
+.cc-act:disabled { opacity: 0.7; }
+.cc-act:disabled i { background: #cdeccf; }
+.cc-inline { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .cc-result *, .cc-result .cc-stars .on { animation-delay: 0s !important; animation-duration: 0.01s !important; }
+}

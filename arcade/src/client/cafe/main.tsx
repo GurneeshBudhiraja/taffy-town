@@ -81,13 +81,21 @@ const Confetti = () => {
   );
 };
 
-const Stars = ({ n }: { n: number }) => (
-  <div className="cc-stars" aria-label={`${n} of 3 stars`}>
-    {[1, 2, 3].map((i) => (
-      <Svg key={i} html={UI.star} className={i <= n ? 'on' : 'off'} />
-    ))}
-  </div>
-);
+const Stars = ({ n, sing }: { n: number; sing?: boolean }) => {
+  // On the result card each star lands with its own rising note.
+  useEffect(() => {
+    if (!sing) return;
+    const ids = Array.from({ length: n }, (_, i) => window.setTimeout(() => sfx.happy(i), 180 + i * 260));
+    return () => ids.forEach((id) => window.clearTimeout(id));
+  }, [n, sing]);
+  return (
+    <div className="cc-stars" aria-label={`${n} of 3 stars`}>
+      {[1, 2, 3].map((i) => (
+        <Svg key={i} html={UI.star} className={i <= n ? 'on' : 'off'} />
+      ))}
+    </div>
+  );
+};
 
 // ---------------------------------------------------------------------------------------------
 // Make-a-guest sheet
@@ -516,6 +524,9 @@ const App = () => {
     return own !== undefined ? { guest: puzzle.guests[own]!, share: 0, mine: true } : null;
   }, [puzzle, finish]);
 
+  // A finished bonus level has already moved the ladder on; keep showing the one just played.
+  const shownLevel = mode === 'bonus' && won ? levelNow() - 1 : levelNow();
+
   const nextIn = (() => {
     const m = Math.floor(msToNextDay() / 60000);
     return `${Math.floor(m / 60)}h ${m % 60}m`;
@@ -548,13 +559,13 @@ const App = () => {
             ) : (
               <div className={`cc-card-title cc-k-${mode}`}>
                 <span className="cc-kind">
-                  {mode === 'lesson' ? `Lesson ${lesson + 1} of ${LESSONS.length}` : mode === 'bonus' ? `Level ${levelNow()}` : mode === 'replay' ? `Daily #${dayNumber(day)} · replay` : `Daily #${dayNumber(day)}`}
+                  {mode === 'lesson' ? `Lesson ${lesson + 1} of ${LESSONS.length}` : mode === 'bonus' ? `Level ${shownLevel}` : mode === 'replay' ? `Daily #${dayNumber(day)} · replay` : `Daily #${dayNumber(day)}`}
                 </span>
                 <strong>{mode === 'lesson' ? 'How to play' : puzzle.scene.title}</strong>
                 {mode === 'bonus' && (
-                  <span className="cc-pips" aria-label={`Level ${levelNow()}`}>
+                  <span className="cc-pips" aria-label={`Level ${shownLevel}`}>
                     {LADDER.map((g, i) => (
-                      <i key={g} data-on={i < Math.min(levelNow(), LADDER.length) ? '1' : '0'} />
+                      <i key={g} data-on={i < Math.min(shownLevel, LADDER.length) ? '1' : '0'} />
                     ))}
                   </span>
                 )}
@@ -566,12 +577,17 @@ const App = () => {
                   Skip
                 </button>
               )}
+              {mode !== 'lesson' && sheet !== 'start' && startRef.current > 0 && !won && (
+                <div className="cc-pill cc-clockpill" title="Time">
+                  <span aria-hidden="true">⏱</span>
+                  <b>{formatTime(elapsed)}</b>
+                </div>
+              )}
               {mode !== 'lesson' && sheet !== 'start' && (
-              <div className="cc-pill" title="Moves so far. One move per guest gets three stars.">
-                {startRef.current > 0 && !won && <i className="cc-clock">{formatTime(elapsed)}</i>}
-                <b>{play?.moves ?? 0}</b>
-                <span>aim {n}</span>
-              </div>
+                <div className="cc-pill" title="Moves so far. One move per guest gets three stars.">
+                  <b>{play?.moves ?? 0}</b>
+                  <span>/ {n} moves</span>
+                </div>
               )}
               <button
                 className="cc-icon"
@@ -769,125 +785,112 @@ const App = () => {
               </div>
             )}
 
-            {sheet === 'result' && finish && mode !== 'daily' && (
+            {sheet === 'result' && finish && (
               <div className="cc-sheet cc-result">
-                <Stars n={finish.result.stars} />
-                <h2>{RATING[finish.result.stars]}</h2>
-                <p className="cc-sub">
-                  {mode === 'bonus' ? `Level ${levelNow() - 1} done! Just for fun: it doesn’t touch today’s score.` : 'Replay done. Your first finish today is the one that counts.'}
+                <Stars n={finish.result.stars} sing />
+                <h2 className="cc-rate">{RATING[finish.result.stars]}</h2>
+                <p className="cc-sub cc-rsub">
+                  {mode === 'daily' ? `${puzzle.scene.title} · all ${n} fed` : mode === 'bonus' ? `Level ${levelNow() - 1} done!` : 'Replay done'}
                 </p>
-                <div className="cc-stats">
-                  <div>
-                    <b>{finish.result.moves}</b>
-                    <span>moves · aim for {n}</span>
-                  </div>
-                  <div>
-                    <b>{formatTime(finish.result.seconds)}</b>
-                    <span>time</span>
-                  </div>
-                </div>
-                <button className="cc-btn cc-primary" type="button" onClick={bonusTable}>
-                  {`Level ${levelNow()}: ${LADDER[Math.min(LADDER.length - 1, levelNow() - 1)]} guests`}
-                </button>
-                <div className="cc-row">
-                  <button className="cc-btn cc-ghost" type="button" onClick={replayToday}>
-                    {`Replay today’s ${BRAND.meal}`}
-                  </button>
-                  <button className="cc-btn cc-ghost" type="button" onClick={backToToday}>
-                    Today’s result
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {sheet === 'result' && finish && mode === 'daily' && (
-              <div className="cc-sheet cc-result">
-                <Stars n={finish.result.stars} />
-                <h2>{RATING[finish.result.stars]}</h2>
-                <p className="cc-sub">
-                  All {n} guests seated at {puzzle.scene.title}.
-                </p>
-                <div className="cc-stats">
-                  <div>
-                    <b>{finish.result.moves}</b>
-                    <span>moves · aim for {n}</span>
-                  </div>
-                  <div>
-                    <b>{formatTime(finish.result.seconds)}</b>
-                    <span>time</span>
-                  </div>
-                  <div>
+                <div className="cc-receipt" aria-label="Your lunch receipt">
+                  <div className="cc-rline" style={{ ['--i' as string]: 0 }}>
+                    <span>Moves</span>
+                    <i className="cc-dots" />
                     <b>
-                      <Svg html={UI.flame} className="cc-flame" />
-                      {finish.streak.current}
+                      {finish.result.moves}
+                      <small> / {n}</small>
                     </b>
-                    <span>day streak</span>
+                    {finish.result.moves <= n && <em className="cc-perfect">perfect</em>}
                   </div>
-                </div>
-                <div className="cc-crowd">
-                  {finish.crowd.beat !== null && finish.crowd.beat > 0 ? (
-                    <>
-                      <div className="cc-bar">
-                        <i style={{ width: `${Math.max(4, finish.crowd.beat)}%` }} />
-                      </div>
-                      <p>
-                        You beat <b>{finish.crowd.beat}%</b> of today’s {finish.crowd.solved} players · {Math.round((finish.crowd.flawless / Math.max(1, finish.crowd.solved)) * 100)}% were flawless · average {finish.crowd.avgMoves} moves
-                      </p>
-                    </>
-                  ) : (
-                    <p>{finish.crowd.solved <= 1 ? 'You’re the first to seat everyone today. The bar is set!' : `Everyone fed! ${finish.crowd.solved} players have seated the whole bunch today.`}</p>
+                  <div className="cc-rline" style={{ ['--i' as string]: 1 }}>
+                    <span>Time</span>
+                    <i className="cc-dots" />
+                    <b>{formatTime(finish.result.seconds)}</b>
+                  </div>
+                  {mode === 'daily' && finish.streak.current > 0 && (
+                    <div className="cc-rline" style={{ ['--i' as string]: 2 }}>
+                      <span>Streak</span>
+                      <i className="cc-dots" />
+                      <b>
+                        <Svg html={UI.flame} className="cc-flame" />
+                        {finish.streak.current} {finish.streak.current === 1 ? 'day' : 'days'}
+                      </b>
+                    </div>
                   )}
-                  {fussiest && (
-                    <p className="cc-fussy">
-                      <Svg className="cc-token-s" html={tokenSvg(fussiest.guest)} />
-                      {fussiest.mine ? (
-                        <span>
-                          <b>{fussiest.guest.name}</b> gave you the most trouble today.
-                        </span>
-                      ) : (
-                        <span>
-                          Fussiest guest today: <b>{fussiest.guest.name}</b>, who grumbled at {fussiest.share}% of players.
-                        </span>
-                      )}
+                  {mode === 'daily' && fussiest && (
+                    <div className="cc-rline" style={{ ['--i' as string]: 3 }}>
+                      <span>Fussiest</span>
+                      <i className="cc-dots" />
+                      <b>
+                        <Svg className="cc-token-s" html={tokenSvg(fussiest.guest)} />
+                        {fussiest.guest.name}
+                      </b>
+                    </div>
+                  )}
+                  {mode === 'daily' && (
+                    <p className="cc-thanks">
+                      {finish.crowd.beat !== null && finish.crowd.beat > 0
+                        ? `You beat ${finish.crowd.beat}% of today’s ${finish.crowd.solved} players`
+                        : finish.crowd.solved <= 1
+                          ? 'First to seat everyone today!'
+                          : `${finish.crowd.solved} players fed the bunch today`}
                     </p>
                   )}
                 </div>
-                {sentNote && <p className="cc-sent">{sentNote}</p>}
-                {userName ? (
-                  <>
-                    <button className="cc-btn cc-primary" type="button" onClick={() => (sfx.pop(), setSheet('creator'))}>
-                      {myGuest ? `Change your guest (${myGuest.name})` : `Invite a guest to tomorrow’s ${BRAND.meal}`}
-                    </button>
-                    {!commented && !commentOpen && (
-                      <button className="cc-btn cc-ghost" type="button" onClick={() => setCommentOpen(true)}>
-                        Share my result as a comment…
+
+                <div className="cc-late">
+                  {mode !== 'daily' ? (
+                    <>
+                      <button className="cc-btn cc-primary" type="button" onClick={bonusTable}>
+                        {`Next: Level ${levelNow()} · ${LADDER[Math.min(LADDER.length - 1, levelNow() - 1)]} guests`}
                       </button>
-                    )}
-                    {commentOpen && (
-                      <div className="cc-comment">
-                        <input className="cc-input" value={note} maxLength={200} placeholder="Add a tip or a grumble (optional)" onChange={(e) => setNote(e.target.value)} aria-label="Comment note" />
-                        <button className="cc-btn" type="button" onClick={() => void postComment()}>
-                          Post as a comment
+                      <button className="cc-link" type="button" onClick={backToToday}>
+                        Back to today’s {BRAND.meal}
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      {sentNote && <p className="cc-sent">{sentNote}</p>}
+                      {userName ? (
+                        <button className="cc-btn cc-primary" type="button" onClick={() => (sfx.pop(), setSheet('creator'))}>
+                          {myGuest ? `Change your guest (${myGuest.name})` : `Invite a guest to tomorrow’s ${BRAND.meal}`}
+                        </button>
+                      ) : (
+                        <p className="cc-sent">Log in to Reddit to keep a streak and invite your own guest.</p>
+                      )}
+                      {commentOpen && !commented && (
+                        <div className="cc-comment">
+                          <input className="cc-input" value={note} maxLength={200} placeholder="Add a tip or a grumble (optional)" onChange={(e) => setNote(e.target.value)} aria-label="Comment note" />
+                          <button className="cc-btn" type="button" onClick={() => void postComment()}>
+                            Post
+                          </button>
+                        </div>
+                      )}
+                      <div className="cc-acts">
+                        {userName && (
+                          <button className="cc-act" type="button" disabled={commented} onClick={() => (sfx.tap(), setCommentOpen(!commentOpen))}>
+                            <i aria-hidden="true">{commented ? '✓' : '💬'}</i>
+                            {commented ? 'Shared' : 'Share'}
+                          </button>
+                        )}
+                        <button className="cc-act" type="button" onClick={() => (sfx.tap(), openBoard('result'))}>
+                          <i aria-hidden="true">🏆</i>
+                          Leaderboard
+                        </button>
+                        <button className="cc-act" type="button" onClick={bonusTable}>
+                          <i aria-hidden="true">🍱</i>
+                          More lunches
                         </button>
                       </div>
-                    )}
-                    {commented && <p className="cc-sent">Your result is in the comments.</p>}
-                  </>
-                ) : (
-                  <p className="cc-sent">Log in to Reddit to keep a streak and invite your own guest to tomorrow’s {BRAND.meal}.</p>
-                )}
-                <div className="cc-row">
-                  <button className="cc-btn cc-ghost" type="button" onClick={bonusTable}>
-                    More lunches
-                  </button>
-                  <button className="cc-btn cc-ghost" type="button" onClick={replayToday}>
-                    Replay today’s
-                  </button>
+                      <p className="cc-next">
+                        Next {BRAND.meal} in {nextIn} ·{' '}
+                        <button className="cc-inline" type="button" onClick={replayToday}>
+                          replay
+                        </button>
+                      </p>
+                    </>
+                  )}
                 </div>
-                <button className="cc-link" type="button" onClick={() => openBoard('result')}>
-                  🏆 Today’s leaderboard
-                </button>
-                <p className="cc-next">Next {BRAND.meal} in {nextIn}</p>
               </div>
             )}
 
