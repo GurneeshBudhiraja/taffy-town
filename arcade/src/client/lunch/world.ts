@@ -131,14 +131,14 @@ const windowOnBackWall = (parent: Object3D, x: number, z: number, w: number, h: 
   const g = new Group();
   g.position.set(x, 0, z);
   parent.add(g);
+  // One clean frame around the view, and a thin sill. No cross bars: they hid the weather.
   put(g, plane(w, h), 0, y, 0.005, { pen: sky, lines: false });
-  const f = 0.035;
-  put(g, box(w + f, f, 0.05), 0, y + h / 2, 0.02);
-  put(g, box(w + f, f, 0.05), 0, y - h / 2, 0.02);
-  put(g, box(f, h, 0.05), -w / 2, y, 0.02);
-  put(g, box(f, h, 0.05), w / 2, y, 0.02);
-  put(g, box(0.018, h, 0.03), 0, y, 0.02);
-  put(g, box(w + 0.12, 0.03, 0.1), 0, y - h / 2 - 0.02, 0.05);
+  const f = 0.022;
+  put(g, box(w + f, f, 0.02), 0, y + h / 2, 0.012);
+  put(g, box(w + f, f, 0.02), 0, y - h / 2, 0.012);
+  put(g, box(f, h, 0.02), -w / 2, y, 0.012);
+  put(g, box(f, h, 0.02), w / 2, y, 0.012);
+  put(g, box(w + 0.1, 0.025, 0.08), 0, y - h / 2 - 0.02, 0.04);
   wins.push({ x0: x - w / 2, x1: x + w / 2, y0: y - h / 2, y1: y + h / 2, z: z + 0.012 });
 };
 
@@ -148,8 +148,8 @@ export class Rain {
   private drops: { w: number; x: number; y: number; v: number }[] = [];
   private m4 = new Matrix4();
   constructor(private wins: Win[]) {
-    const per = 7;
-    this.mesh = new InstancedMesh(box(0.008, 0.11, 0.004), MAT, Math.max(1, wins.length * per));
+    const per = 9;
+    this.mesh = new InstancedMesh(box(0.014, 0.12, 0.004), MAT, Math.max(1, wins.length * per));
     this.mesh.userData.pen = PEN.rain;
     this.mesh.userData.lines = false;
     wins.forEach((_, w) => {
@@ -303,10 +303,10 @@ export const buildWorld = (scene: Scene, weather: Weather): Built => {
     }
     switch (k) {
       case 'window':
-        windowOnBackWall(root, pr.x, -d / 2, 0.66, 0.62, 0.84, sky, wins);
+        windowOnBackWall(root, pr.x, -d / 2, 0.74, 0.66, 0.84, sky, wins);
         break;
       case 'tramwindow':
-        windowOnBackWall(root, pr.x, -d / 2, 0.7, 0.5, 0.85, sky, wins);
+        windowOnBackWall(root, pr.x, -d / 2, 0.74, 0.56, 0.84, sky, wins);
         break;
       case 'tramdoor': {
         const g = at(pr.x, -d / 2 + 0.01);

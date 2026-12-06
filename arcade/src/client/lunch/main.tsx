@@ -461,8 +461,11 @@ const App = () => {
                 Lunch <b>Bunch</b>
               </div>
               <span className="lb-eyebrow">
-                {mode === 'bonus' ? 'bonus lunch' : mode === 'replay' ? `#${dayNumber(day)} replay` : `#${dayNumber(day)}`} · {PLACE[puzzle.scene.template]} · {DIFFICULTY_LABEL[puzzle.difficulty].toLowerCase()}
-                {rainy && <em className="lb-weather">☂ rainy</em>}
+                {mode === 'bonus' ? 'bonus lunch' : mode === 'replay' ? `#${dayNumber(day)} replay` : `#${dayNumber(day)}`} · {PLACE[puzzle.scene.template]}
+              </span>
+              <span className="lb-chips">
+                <em className="lb-chip-s">{DIFFICULTY_LABEL[puzzle.difficulty].toLowerCase()}</em>
+                {rainy && <em className="lb-chip-s lb-rain">☂ rainy</em>}
               </span>
             </div>
             <div className="lb-hud-right">
