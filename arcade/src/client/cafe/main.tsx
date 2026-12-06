@@ -1,7 +1,7 @@
 import './cafe.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { dayNumber, msToNextDay } from '../../shared/core';
+import { EPOCH, addDays, dayNumber, msToNextDay } from '../../shared/core';
 import type { CommentResponse, Crowd, GuestResponse, Result, SolveResponse, StateResponse, Streak } from '../../shared/cafe/api';
 import { ACCS, NAME_MAX, TINTS, TRAIT_TEXT, cleanGuestName } from '../../shared/cafe/cast';
 import { DIFFICULTY_LABEL, generatePuzzle } from '../../shared/cafe/generate';
@@ -11,7 +11,7 @@ import { evaluate, wishText } from '../../shared/cafe/wishes';
 import { api, onReddit, postData, toast, username } from '../lib/platform';
 import { isMuted, setMuted, sfx, unlockAudio } from './audio';
 import { UI, tokenSvg, wishTile } from './icons';
-import type { Stage } from './stage';
+import type { Assets, Stage } from './stage';
 
 const day = postData.day;
 const Svg = ({ html, className }: { html: string; className?: string }) => <span className={className} dangerouslySetInnerHTML={{ __html: html }} />;
@@ -177,6 +177,14 @@ const App = () => {
   const [note, setNote] = useState('');
   const [commented, setCommented] = useState(false);
   const [userName, setUserName] = useState<string | null>(username);
+  // 'daily' is today's scored puzzle; 'replay' is today's again just for fun; 'bonus' is an endless unranked table.
+  const [mode, setMode] = useState<'daily' | 'replay' | 'bonus'>('daily');
+  const modeRef = useRef<'daily' | 'replay' | 'bonus'>('daily');
+  const modRef = useRef<typeof import('./stage') | null>(null);
+  const assetsRef = useRef<Assets | null>(null);
+  const cameosRef = useRef<Cameo[]>([]);
+  const dailyRef = useRef<{ puzzle: Puzzle; finish: Finish | null } | null>(null);
+  const [bonusCount, setBonusCount] = useState(0);
 
   const play = playRef.current;
   const ev = useMemo(() => (puzzle && play ? evaluate(puzzle, play.seatOf) : null), [puzzle, play, play?.log.length, finish]);
@@ -193,40 +201,17 @@ const App = () => {
         ]);
         const assets = await mod.loadAssets();
         if (dead) return;
+        modRef.current = mod;
+        assetsRef.current = assets;
+        cameosRef.current = state.cameos;
         const p = generatePuzzle(day, state.cameos);
-        const pl = newPlay(p);
-        playRef.current = pl;
         setUserName(state.user);
         setMyGuest(state.myGuest);
-        const st = new mod.Stage(canvasRef.current!, overlayRef.current!, p, assets, {
-          onPlace: (g, s) => move(g, s),
-          onUnseat: (g) => move(g, -1),
-          onSelect: (g) => {
-            st.select(g);
-            if (g !== null) setFocus(g);
-          },
-          onTouch: () => {
-            unlockAudio();
-            setTouched(true);
-          },
-        });
-        made = st;
-        stageRef.current = st;
-        if (state.result && state.result.seatOf.length === p.guests.length) {
-          pl.seatOf = state.result.seatOf.slice();
-          pl.moves = state.result.moves;
-          pl.solved = true;
-          st.sync(pl.seatOf, evaluate(p, pl.seatOf), { instant: true });
-          st.showFinished();
-          setFinish({ result: state.result, crowd: state.crowd, streak: state.streak, recorded: true });
-          setCommented(!!state.result.commented);
-          setWon(true);
-          setSheet('result');
-        }
-        setPuzzle(p);
-        setStage(st);
-        // Local test hook: lets a script find guests and seats on screen. Not present on Reddit.
-        if (!onReddit) Object.assign(window, { __cafe: { puzzle: p, play: pl, stage: st } });
+        const done = state.result && state.result.seatOf.length === p.guests.length ? state.result : null;
+        const fin: Finish | null = done ? { result: done, crowd: state.crowd, streak: state.streak, recorded: true } : null;
+        dailyRef.current = { puzzle: p, finish: fin };
+        made = mountRound(p, fin);
+        if (done) setCommented(!!done.commented);
         const mine = p.guests.find((g) => g.by && g.by === state.user);
         if (mine) window.setTimeout(() => toast(`Your guest ${mine.name} is in today’s queue!`), 800);
       } catch (e) {
@@ -240,6 +225,83 @@ const App = () => {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  /** Builds the 3D room for a puzzle. With a finished result, shows it solved with the result card. */
+  const mountRound = (p: Puzzle, fin: Finish | null): Stage => {
+    const mod = modRef.current!;
+    stageRef.current?.dispose();
+    const pl = newPlay(p);
+    playRef.current = pl;
+    startRef.current = 0;
+    const st = new mod.Stage(canvasRef.current!, overlayRef.current!, p, assetsRef.current!, {
+      onPlace: (g, s) => move(g, s),
+      onUnseat: (g) => move(g, -1),
+      onSelect: (g) => {
+        st.select(g);
+        if (g !== null) setFocus(g);
+      },
+      onTouch: () => {
+        unlockAudio();
+        setTouched(true);
+      },
+    });
+    stageRef.current = st;
+    setFocus(null);
+    if (fin) {
+      pl.seatOf = fin.result.seatOf.slice();
+      pl.moves = fin.result.moves;
+      pl.solved = true;
+      st.sync(pl.seatOf, evaluate(p, pl.seatOf), { instant: true });
+      st.showFinished();
+      setFinish(fin);
+      setWon(true);
+      setSheet('result');
+    } else {
+      setFinish(null);
+      setWon(false);
+      setSheet('none');
+    }
+    setPuzzle(p);
+    setStage(st);
+    // Local test hook: lets a script find guests and seats on screen. Not present on Reddit.
+    if (!onReddit) Object.assign(window, { __cafe: { puzzle: p, play: pl, stage: st } });
+    return st;
+  };
+
+  const setRoundMode = (m: 'daily' | 'replay' | 'bonus') => {
+    modeRef.current = m;
+    setMode(m);
+  };
+
+  /** Today's puzzle again from scratch. Only the first finish counts, so nothing is sent to the server. */
+  const replayToday = () => {
+    const d = dailyRef.current;
+    if (!d) return;
+    sfx.pop();
+    setRoundMode('replay');
+    setTouched(true);
+    mountRound(d.puzzle, null);
+  };
+
+  /** A fresh, unranked puzzle. Built from a date before the game began, so it never gives away a future daily. */
+  const bonusTable = () => {
+    sfx.pop();
+    const back = 1 + Math.floor(Math.random() * 3650);
+    const p = generatePuzzle(addDays(EPOCH, -back), cameosRef.current);
+    setRoundMode('bonus');
+    setBonusCount((n) => n + 1);
+    setTouched(true);
+    mountRound(p, null);
+  };
+
+  /** Back to today's finished room and the real result card. */
+  const backToToday = () => {
+    const d = dailyRef.current;
+    if (!d) return;
+    sfx.pop();
+    setRoundMode('daily');
+    mountRound(d.puzzle, d.finish);
+  };
 
   const move = useCallback((g: number, s: number, hint = false) => {
     const st = stageRef.current;
@@ -274,6 +336,11 @@ const App = () => {
       streak: { current: 0, best: 0, total: 0 },
       recorded: false,
     };
+    if (modeRef.current !== 'daily') {
+      setFinish(local);
+      window.setTimeout(() => setSheet('result'), 2300);
+      return;
+    }
     let fin = local;
     try {
       const res = await fetch('/api/cafe/solve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ log: pl.log, seconds }) });
@@ -284,6 +351,7 @@ const App = () => {
       console.error(e);
     }
     setFinish(fin);
+    if (dailyRef.current) dailyRef.current.finish = fin;
     window.setTimeout(() => setSheet('result'), 2300);
   };
 
@@ -385,7 +453,7 @@ const App = () => {
           <div ref={hudRef} className="cc-hud">
             <div className="cc-title">
               <span className="cc-eyebrow">
-                #{dayNumber(day)} · {DIFFICULTY_LABEL[puzzle.difficulty]}
+                {mode === 'bonus' ? 'Just for fun' : mode === 'replay' ? `#${dayNumber(day)} · replay` : `#${dayNumber(day)}`} · {DIFFICULTY_LABEL[puzzle.difficulty]}
               </span>
               <strong>{puzzle.scene.title}</strong>
             </div>
@@ -500,7 +568,38 @@ const App = () => {
               </div>
             )}
 
-            {sheet === 'result' && finish && (
+            {sheet === 'result' && finish && mode !== 'daily' && (
+              <div className="cc-sheet cc-result">
+                <Stars n={finish.result.stars} />
+                <h2>{RATING[finish.result.stars]}</h2>
+                <p className="cc-sub">
+                  {mode === 'bonus' ? `Bonus table ${bonusCount} done. Just for fun: it doesn’t touch your score.` : 'Replay done. Your first finish today is the one that counts.'}
+                </p>
+                <div className="cc-stats">
+                  <div>
+                    <b>{finish.result.moves}</b>
+                    <span>moves · par {n}</span>
+                  </div>
+                  <div>
+                    <b>{formatTime(finish.result.seconds)}</b>
+                    <span>time</span>
+                  </div>
+                </div>
+                <button className="cc-btn cc-primary" type="button" onClick={bonusTable}>
+                  {mode === 'bonus' ? 'Another bonus table' : 'Try a bonus table'}
+                </button>
+                <div className="cc-row">
+                  <button className="cc-btn cc-ghost" type="button" onClick={replayToday}>
+                    Replay today’s cafe
+                  </button>
+                  <button className="cc-btn cc-ghost" type="button" onClick={backToToday}>
+                    Today’s result
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {sheet === 'result' && finish && mode === 'daily' && (
               <div className="cc-sheet cc-result">
                 <Stars n={finish.result.stars} />
                 <h2>{RATING[finish.result.stars]}</h2>
@@ -576,6 +675,14 @@ const App = () => {
                 ) : (
                   <p className="cc-sent">Log in to Reddit to keep a streak and send your own guest to tomorrow’s cafe.</p>
                 )}
+                <div className="cc-row">
+                  <button className="cc-btn cc-ghost" type="button" onClick={bonusTable}>
+                    Bonus table
+                  </button>
+                  <button className="cc-btn cc-ghost" type="button" onClick={replayToday}>
+                    Replay today’s
+                  </button>
+                </div>
                 <p className="cc-next">Next cafe opens in {nextIn}</p>
               </div>
             )}

@@ -174,3 +174,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @media (max-height: 560px) {
   .cc-sheet { max-height: 76vh; }
 }
+
+.cc-row { display: flex; gap: 8px; }
+.cc-row > .cc-btn { flex: 1; }
