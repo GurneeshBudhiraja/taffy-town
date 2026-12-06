@@ -5,6 +5,7 @@ import { EPOCH, addDays, dayNumber, msToNextDay } from '../../shared/core';
 import type { CommentResponse, Crowd, GuestResponse, Result, SolveResponse, StateResponse, Streak } from '../../shared/cafe/api';
 import { ACCS, NAME_MAX, TINTS, TRAIT_TEXT, cleanGuestName } from '../../shared/cafe/cast';
 import { DIFFICULTY_LABEL, generatePuzzle } from '../../shared/cafe/generate';
+import { LESSONS } from '../../shared/cafe/lessons';
 import { RATING, applyMove, formatTime, hintMove, newPlay, starsFor, type Play } from '../../shared/cafe/play';
 import { SPECIES, type Cameo, type Look, type Puzzle, type Species, type Trait } from '../../shared/cafe/types';
 import { evaluate, wishText } from '../../shared/cafe/wishes';
@@ -18,6 +19,22 @@ const day = postData.day;
 const LUNCH = postData.game === 'lunch';
 const API = LUNCH ? '/api/lunch' : '/api/cafe';
 const BRAND = LUNCH ? { a: 'Lunch', b: 'Bunch', meal: 'lunch' } : { a: 'Cafe', b: 'Chaos', meal: 'cafe' };
+// First-time lessons are remembered on this device.
+const LESSON_KEY = 'lunchbunch:lessons:v1';
+const lessonsDone = (): boolean => {
+  try {
+    return localStorage.getItem(LESSON_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+const markLessonsDone = (): void => {
+  try {
+    localStorage.setItem(LESSON_KEY, '1');
+  } catch {
+    /* private mode: they will see the lessons again, which is fine */
+  }
+};
 const PLACE: Record<string, string> = { cafe: 'at the cafe', tram: 'on the tram', picnic: 'in the park', cinema: 'at the movies' };
 const Svg = ({ html, className }: { html: string; className?: string }) => <span className={className} dangerouslySetInnerHTML={{ __html: html }} />;
 
@@ -172,7 +189,7 @@ const App = () => {
   const [focus, setFocus] = useState<number | null>(null);
   const [finish, setFinish] = useState<Finish | null>(null);
   const [won, setWon] = useState(false);
-  const [sheet, setSheet] = useState<'none' | 'result' | 'help' | 'creator'>('none');
+  const [sheet, setSheet] = useState<'none' | 'result' | 'help' | 'creator' | 'start' | 'lesson-done'>('none');
   const [muted, setMutedState] = useState(isMuted());
   const [touched, setTouched] = useState(false);
   const [hand, setHand] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
@@ -183,8 +200,10 @@ const App = () => {
   const [commented, setCommented] = useState(false);
   const [userName, setUserName] = useState<string | null>(username);
   // 'daily' is today's scored puzzle; 'replay' is today's again just for fun; 'bonus' is an endless unranked table.
-  const [mode, setMode] = useState<'daily' | 'replay' | 'bonus'>('daily');
-  const modeRef = useRef<'daily' | 'replay' | 'bonus'>('daily');
+  const [mode, setMode] = useState<'daily' | 'replay' | 'bonus' | 'lesson'>('daily');
+  const modeRef = useRef<'daily' | 'replay' | 'bonus' | 'lesson'>('daily');
+  const [lesson, setLesson] = useState(0);
+  const [streakNow, setStreakNow] = useState(0);
   const modRef = useRef<typeof import('./stage') | null>(null);
   const assetsRef = useRef<Assets | null>(null);
   const cameosRef = useRef<Cameo[]>([]);
@@ -216,7 +235,10 @@ const App = () => {
         const fin: Finish | null = done ? { result: done, crowd: state.crowd, streak: state.streak, recorded: true } : null;
         dailyRef.current = { puzzle: p, finish: fin };
         made = mountRound(p, fin);
+        setStreakNow(state.streak.current);
         if (done) setCommented(!!done.commented);
+        else if (!lessonsDone()) startLesson(0);
+        else setSheet('start');
         const mine = p.guests.find((g) => g.by && g.by === state.user);
         if (mine) window.setTimeout(() => toast(`Your guest ${mine.name} is in today’s queue!`), 800);
       } catch (e) {
@@ -227,12 +249,13 @@ const App = () => {
     return () => {
       dead = true;
       made?.dispose();
+      stageRef.current?.dispose();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   /** Builds the 3D room for a puzzle. With a finished result, shows it solved with the result card. */
-  const mountRound = (p: Puzzle, fin: Finish | null): Stage => {
+  const mountRound = (p: Puzzle, fin: Finish | null, pre?: number[]): Stage => {
     const mod = modRef.current!;
     stageRef.current?.dispose();
     const pl = newPlay(p);
@@ -262,6 +285,10 @@ const App = () => {
       setWon(true);
       setSheet('result');
     } else {
+      if (pre) {
+        pl.seatOf = pre.slice();
+        st.sync(pl.seatOf, evaluate(p, pl.seatOf), { instant: true });
+      }
       setFinish(null);
       setWon(false);
       setSheet('none');
@@ -273,9 +300,30 @@ const App = () => {
     return st;
   };
 
-  const setRoundMode = (m: 'daily' | 'replay' | 'bonus') => {
+  const setRoundMode = (m: 'daily' | 'replay' | 'bonus' | 'lesson') => {
     modeRef.current = m;
     setMode(m);
+  };
+
+  /** A first-time lesson: a tiny scene that teaches one idea by playing it. */
+  const startLesson = (i: number) => {
+    const l = LESSONS[i];
+    if (!l) return;
+    setRoundMode('lesson');
+    setLesson(i);
+    setTouched(false);
+    mountRound(l.puzzle, null, l.pre);
+  };
+
+  /** Lessons done: on to today's lunch. */
+  const finishLessons = () => {
+    markLessonsDone();
+    const d = dailyRef.current;
+    if (!d) return;
+    sfx.pop();
+    setRoundMode('daily');
+    mountRound(d.puzzle, d.finish);
+    setTouched(false);
   };
 
   /** Today's puzzle again from scratch. Only the first finish counts, so nothing is sent to the server. */
@@ -341,6 +389,10 @@ const App = () => {
       streak: { current: 0, best: 0, total: 0 },
       recorded: false,
     };
+    if (modeRef.current === 'lesson') {
+      window.setTimeout(() => setSheet('lesson-done'), 1200);
+      return;
+    }
     if (modeRef.current !== 'daily') {
       setFinish(local);
       window.setTimeout(() => setSheet('result'), 2300);
@@ -377,14 +429,16 @@ const App = () => {
 
   // First-time hint: a hand drags the first guest to a seat. Gone on the first touch.
   useEffect(() => {
-    if (!stage || !puzzle || touched || won) return setHand(null);
+    if (!stage || !puzzle || touched || won || sheet !== 'none') return setHand(null);
     const t = window.setTimeout(() => {
-      const a = stage.guestScreen(0);
-      const b = stage.seatScreen(puzzle.solution[0]!);
+      const seatOf = playRef.current?.seatOf ?? [];
+      const g = Math.max(0, puzzle.guests.findIndex((_, i) => seatOf[i] !== puzzle.solution[i] && (seatOf[i] ?? -1) < 0));
+      const a = stage.guestScreen(g);
+      const b = stage.seatScreen(puzzle.solution[g]!);
       setHand({ x0: a.x, y0: a.y, x1: b.x, y1: b.y });
-    }, 900);
+    }, 700);
     return () => window.clearTimeout(t);
-  }, [stage, puzzle, touched, won]);
+  }, [stage, puzzle, touched, won, sheet]);
 
   const hint = () => {
     if (!puzzle || !play || play.solved) return;
@@ -456,6 +510,12 @@ const App = () => {
       {puzzle && (
         <>
           <div ref={hudRef} className="cc-hud">
+            {mode === 'lesson' ? (
+              <div className="cc-title">
+                <span className="cc-eyebrow">How to play</span>
+                <strong>{LESSONS[lesson]?.title}</strong>
+              </div>
+            ) : (
             <div className="cc-title">
               <span className="cc-eyebrow">
                 {LUNCH ? `${BRAND.a} ${BRAND.b} · ` : ''}
@@ -467,12 +527,20 @@ const App = () => {
                 <em className="cc-chip-s">{DIFFICULTY_LABEL[puzzle.difficulty].toLowerCase()}</em>
               </span>
             </div>
+            )}
             <div className="cc-hud-right">
+              {mode === 'lesson' && lessonsDone() && (
+                <button className="cc-pill cc-skip" type="button" onClick={finishLessons}>
+                  Skip
+                </button>
+              )}
+              {mode !== 'lesson' && (
               <div className="cc-pill" title="Moves so far. One move per guest gets three stars.">
                 <b>{play?.moves ?? 0}</b>
                 <span>aim {n}</span>
               </div>
-              {!won && (
+              )}
+              {!won && mode !== 'lesson' && (
                 <button className="cc-icon" type="button" onClick={hint} aria-label="Ask the waiter for a hint (costs 3 moves)" title="Ask the waiter (+3 moves)">
                   <Svg html={UI.bell} />
                 </button>
@@ -504,7 +572,56 @@ const App = () => {
           {won && sheet === 'result' && finish && finish.result.stars === 3 && <Confetti />}
 
           <div ref={dockRef} className="cc-dock">
-            {sheet === 'none' && !won && (
+            {sheet === 'none' && !won && mode === 'lesson' && (
+              <div className="cc-ticket cc-lesson">
+                <div className="cc-ticket-body cc-intro">
+                  <div className="cc-name">{LESSONS[lesson]?.line}</div>
+                  <div className="cc-wish">
+                    <span>Drag a guest. Their sign shows what they want.</span>
+                  </div>
+                </div>
+                <div className="cc-lessondots" aria-label={`Lesson ${lesson + 1} of ${LESSONS.length}`}>
+                  {LESSONS.map((_, i) => (
+                    <i key={i} data-on={i <= lesson ? '1' : '0'} />
+                  ))}
+                </div>
+              </div>
+            )}
+            {sheet === 'lesson-done' && (
+              <div className="cc-sheet cc-lessondone">
+                <h2>{lesson + 1 < LESSONS.length ? 'Nice!' : 'You’re ready!'}</h2>
+                <p className="cc-sub">{lesson === 0 ? 'Happy guests smile. Grumpy ones frown.' : lesson === 1 ? 'Seated guests can move too.' : `Now seat today’s whole bunch.`}</p>
+                <button className="cc-btn cc-primary" type="button" onClick={() => (lesson + 1 < LESSONS.length ? startLesson(lesson + 1) : finishLessons())}>
+                  {lesson + 1 < LESSONS.length ? 'Next' : `Play today’s ${BRAND.meal}`}
+                </button>
+              </div>
+            )}
+            {sheet === 'start' && (
+              <div className="cc-sheet cc-start">
+                <span className="cc-start-eyebrow">
+                  {BRAND.a} {BRAND.b} · #{dayNumber(day)}
+                </span>
+                <h2>{puzzle.scene.title}</h2>
+                <div className="cc-chips cc-chips-c">
+                  <em className="cc-chip-s">{PLACE[puzzle.scene.template]}</em>
+                  <em className="cc-chip-s">{n} guests</em>
+                  <em className="cc-chip-s">{DIFFICULTY_LABEL[puzzle.difficulty].toLowerCase()}</em>
+                  {streakNow > 0 && <em className="cc-chip-s cc-chip-hot">🔥 {streakNow} day streak</em>}
+                </div>
+                <button className="cc-btn cc-primary cc-big" type="button" onClick={() => (unlockAudio(), sfx.pop(), setTouched(false), setSheet('none'))}>
+                  Play
+                </button>
+                <div className="cc-row">
+                  <button className="cc-btn cc-ghost" type="button" onClick={() => startLesson(0)}>
+                    How to play
+                  </button>
+                  <button className="cc-btn cc-ghost" type="button" onClick={bonusTable}>
+                    More lunches
+                  </button>
+                </div>
+              </div>
+            )}
+            {sheet === 'none' && !won && mode !== 'lesson' && (
               <div className="cc-ticket">
                 {fg ? (
                   <>
@@ -558,6 +675,9 @@ const App = () => {
                   ×
                 </button>
                 <h2>How to play</h2>
+                <button className="cc-btn cc-primary" type="button" onClick={() => startLesson(0)}>
+                  Play the 3 quick lessons
+                </button>
                 <ul className="cc-help">
                   <li>
                     <b>Drag</b> a guest to a seat. Drop them on someone to swap.
