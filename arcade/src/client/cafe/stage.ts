@@ -74,7 +74,6 @@ const outlineMat = (color: string, width: number): ShaderMaterial =>
     fragmentShader: 'uniform vec3 c; void main(){ gl_FragColor = vec4(c, 1.0); }',
     side: BackSide,
   });
-const GUEST_LINE = outlineMat(HL.guest, 0.085);
 const SEAT_LINE = outlineMat(HL.seatLine, 0.09);
 
 /** Adds hidden outline copies to the meshes under `root` that pass `keep`. */
@@ -97,7 +96,6 @@ const addOutline = (root: Object3D, mat: ShaderMaterial, keep: (m: Mesh) => bool
 
 class Actor {
   holder = new Group();
-  lines: Mesh[] = [];
   private model: Object3D;
   private mixer: AnimationMixer;
   private actions = new Map<string, AnimationAction>();
@@ -151,7 +149,6 @@ class Actor {
         at.add(c);
       }
     }
-    this.lines = addOutline(this.model, GUEST_LINE, (m) => /Body|Arm|Leg|Shin|^(?!S[te]-)/.test(m.name) && !/Eye|Mouth|Blush|Pupil/.test(m.name));
     this.model.traverse((o) => {
       if (!o.userData.outline) this.rest.push({ o, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() });
     });
@@ -589,8 +586,6 @@ export class Stage {
 
   /** The seat under the guest you are holding glows. No hints: it says where, not whether. */
   private refreshHints(): void {
-    const held = this.interactive ? (this.drag?.g ?? this.selected) : null;
-    this.actors.forEach((a, g) => a.lines.forEach((l) => (l.visible = g === held)));
     const t = this.interactive && this.drag ? this.drag.target : -1;
     if (t === this.glowSeat) return;
     if (this.glowSeat >= 0) {
