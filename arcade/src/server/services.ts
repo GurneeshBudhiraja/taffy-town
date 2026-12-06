@@ -45,4 +45,6 @@ export type Services = {
    */
   commentAsUser(text: string, opts?: { scoreOnly?: boolean }): Promise<boolean>;
   setFlair?(username: string, text: string): Promise<void>;
+  /** The app comments on a post (optionally pinned). Used for the daily recap. */
+  commentAsApp?(postId: string, text: string, opts?: { pin?: boolean }): Promise<void>;
 };

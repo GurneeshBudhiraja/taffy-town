@@ -69,5 +69,6 @@ export const makeLocalServices = (kv: KV, ctx: () => LocalRequestCtx, log: (m: s
       return true;
     },
     setFlair: async (username, text) => log(`[flair] ${username}: ${text}`),
+    commentAsApp: async (postId, text, opts) => log(`[app comment${opts?.pin ? ', pinned' : ''} on ${postId}]\n${text}`),
   };
 };

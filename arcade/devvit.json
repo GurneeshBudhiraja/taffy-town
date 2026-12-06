@@ -94,7 +94,7 @@
     "tasks": {
       "daily-posts": {
         "endpoint": "/internal/scheduler/daily-posts",
-        "cron": "5 8 * * *"
+        "cron": "5 0 * * *"
       }
     }
   },

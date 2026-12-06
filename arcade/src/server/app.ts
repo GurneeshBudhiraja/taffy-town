@@ -1,8 +1,8 @@
 // Builds the whole HTTP app from a Services implementation, so Reddit and the local
 // test server run exactly the same routes.
 import { Hono } from 'hono';
-import { GAME_IDS, type GameId } from '../shared/core';
-import { cafeRoutes } from './games/cafe';
+import { GAME_IDS, addDays, todayUTC, type GameId } from '../shared/core';
+import { cafeRoutes, seatingRecap } from './games/cafe';
 import { clueRoutes } from './games/clue';
 import { paintRoutes } from './games/paint';
 import { signalRoutes } from './games/signal';
@@ -50,6 +50,26 @@ export const buildApp = (svc: Services) => {
     });
   }
 
+  /** Pins yesterday's Lunch Bunch winners on today's post and gives them their role as flair. */
+  const postRecap = async (postId: string): Promise<void> => {
+    try {
+      const day = addDays(todayUTC(svc.now()), -1);
+      const recap = await seatingRecap(svc, 'lunch', 'Lunch Bunch', day);
+      if (!recap) return;
+      await svc.commentAsApp?.(postId, recap.text, { pin: true });
+      for (const w of recap.winners) {
+        try {
+          await svc.setFlair?.(w.name, w.role);
+        } catch (e) {
+          console.error('flair failed', w.name, e);
+        }
+      }
+      console.log(`recap: posted ${day} with ${recap.winners.length} roles`);
+    } catch (e) {
+      console.error('recap failed', e);
+    }
+  };
+
   app.post('/internal/triggers/on-app-install', async (c) => {
     try {
       const made = await createDailyPosts(svc);
@@ -65,6 +85,7 @@ export const buildApp = (svc: Services) => {
     try {
       const made = await createDailyPosts(svc);
       console.log(`daily: created posts for ${Object.keys(made).join(', ') || 'nothing (already existed)'}`);
+      if (made.lunch) await postRecap(made.lunch);
     } catch (e) {
       console.error('daily-posts failed', e);
     }

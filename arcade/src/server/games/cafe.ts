@@ -2,7 +2,8 @@ import { Hono } from 'hono';
 import { addDays, dayNumber, makeRng, todayUTC } from '../../shared/core';
 import type { Cameo } from '../../shared/cafe/types';
 import { SPECIES, TRAITS } from '../../shared/cafe/types';
-import type { CommentResponse, Crowd, GuestResponse, Result, SolveResponse, StateResponse, Streak } from '../../shared/cafe/api';
+import { ROLES } from '../../shared/cafe/api';
+import type { BoardCat, BoardCatId, BoardEntry, BoardResponse, CommentResponse, Crowd, GuestResponse, Result, SolveResponse, StateResponse, Streak } from '../../shared/cafe/api';
 import { cleanGuestName } from '../../shared/cafe/cast';
 import { generatePuzzle, validCameo } from '../../shared/cafe/generate';
 import { formatTime, replay, scoreOf, starsFor } from '../../shared/cafe/play';
@@ -180,9 +181,60 @@ export const cafeRoutes = (svc: Services, opts: { ns?: string; title?: string } 
     }
     const best = Math.max(Number(h.best ?? 0), streak);
     await svc.kv.hSet(userKey, { streak: String(streak), best: String(best), last, total: String(Number(h.total ?? 0) + 1) });
+    await recordBoards(day, user.name, result, streak);
 
     const crowd = await crowdOf(day, n, { score: scoreOf(result.moves, result.seconds), recorded: true });
     return c.json<SolveResponse>({ ok: true, recorded: true, result, streak: await streakOf(user.name), crowd });
+  });
+
+  // -------------------------------------------------------------------------------------------
+  // Leaderboards. Sorted sets keep the highest score first, so "lower is better" is stored negated.
+  //   {NS}:{day}:lb:time    -(seconds + 10 per hint)
+  //   {NS}:{day}:lb:moves   -(moves * 10000 + seconds)
+  //   {NS}:{day}:lb:first   -(finish time in ms)
+  //   {NS}:streaks          current streak (checked for staleness when read)
+  //   {NS}:{day}:milestones hash user -> streak reached that day (3, 7, 14, 30, 50, 100)
+  const MILESTONES = [3, 7, 14, 30, 50, 100];
+  const recordBoards = async (day: string, name: string, result: Result, streak: number): Promise<void> => {
+    await svc.kv.zAdd(`${NS}:${day}:lb:time`, { member: name, score: -(result.seconds + result.hints * 10) });
+    await svc.kv.zAdd(`${NS}:${day}:lb:moves`, { member: name, score: -(result.moves * 10000 + result.seconds) });
+    await svc.kv.zAdd(`${NS}:${day}:lb:first`, { member: name, score: -svc.now().getTime() });
+    await svc.kv.zAdd(`${NS}:streaks`, { member: name, score: streak });
+    if (MILESTONES.includes(streak)) await svc.kv.hSet(`${NS}:${day}:milestones`, { [name]: String(streak) });
+  };
+
+  const boardFor = async (day: string, me: string | null, size = 5): Promise<BoardResponse> => {
+    const cats: BoardCat[] = [];
+    for (const id of ['time', 'moves', 'first'] as BoardCatId[]) {
+      const key = `${NS}:${day}:lb:${id}`;
+      const top = (await svc.kv.zTop(key, 0, size - 1)).map((m) => ({ name: m.member, value: id === 'moves' ? Math.floor(-m.score / 10000) : id === 'first' ? -m.score : -m.score }));
+      let mine: BoardCat['mine'] = null;
+      if (me) {
+        const [rank, score] = await Promise.all([svc.kv.zRevRank(key, me), svc.kv.zScore(key, me)]);
+        if (rank !== undefined && score !== undefined) mine = { rank: rank + 1, value: id === 'moves' ? Math.floor(-score / 10000) : -score };
+      }
+      cats.push({ id, top, mine });
+    }
+    // Streaks: only streaks still alive count.
+    const streakTop: BoardEntry[] = [];
+    for (const m of await svc.kv.zTop(`${NS}:streaks`, 0, 30)) {
+      const st = await streakOf(m.member);
+      if (st.current > 0) streakTop.push({ name: m.member, value: st.current });
+      if (streakTop.length >= size) break;
+    }
+    streakTop.sort((a, b) => b.value - a.value);
+    const myStreak = me ? (await streakOf(me)).current : 0;
+    cats.push({ id: 'streak', top: streakTop, mine: me && myStreak > 0 ? { rank: streakTop.findIndex((e) => e.name === me) + 1 || 0, value: myStreak } : null });
+    const ms = await svc.kv.hGetAll(`${NS}:${day}:milestones`);
+    const milestones = Object.entries(ms).map(([name, v]) => ({ name, value: Number(v) })).sort((a, b) => b.value - a.value);
+    return { day, players: await svc.kv.zCard(`${NS}:${day}:lb:time`), cats, milestones };
+  };
+
+  r.get('/board', async (c) => {
+    const user = await svc.user();
+    const q = c.req.query('day');
+    const day = q && DAY_RE.test(q) && (q === dayOf() || q === addDays(dayOf(), -1)) ? q : dayOf();
+    return c.json(await boardFor(day, user.name));
   });
 
   r.get('/results', async (c) => {
@@ -254,4 +306,41 @@ export const cafeRoutes = (svc: Services, opts: { ns?: string; title?: string } 
   });
 
   return r;
+};
+
+/** The daily recap for a seating game: yesterday's role winners and new streaks, as post text. */
+export const seatingRecap = async (svc: Services, ns: string, title: string, day: string): Promise<{ text: string; winners: { name: string; role: string }[] } | null> => {
+  const players = await svc.kv.zCard(`${ns}:${day}:lb:time`);
+  if (!players) return null;
+  const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  // One role per person, so more players get a moment: if the best is already honoured, the next best takes it.
+  const taken = new Set<string>();
+  const winners: { name: string; role: string }[] = [];
+  const lines: string[] = [`🍱 **${title} #${dayNumber(day)}: yesterday's staff of the day.** ${players} ${players === 1 ? 'player' : 'players'} seated the whole bunch.`, ''];
+  const award = (id: BoardCatId, name: string, detail: string) => {
+    taken.add(name);
+    lines.push(`${ROLES[id].emoji} **${ROLES[id].title}:** u/${name}${detail}`);
+    winners.push({ name, role: `${ROLES[id].emoji} ${ROLES[id].title}` });
+  };
+  for (const id of ['time', 'moves', 'first'] as BoardCatId[]) {
+    const pick = (await svc.kv.zTop(`${ns}:${day}:lb:${id}`, 0, 9)).find((m) => !taken.has(m.member));
+    if (!pick) continue;
+    award(id, pick.member, id === 'time' ? ` (${fmt(-pick.score)})` : id === 'moves' ? ` (${Math.floor(-pick.score / 10000)} moves)` : ', first to finish');
+  }
+  // Longest streak still alive (at least two days).
+  for (const m of await svc.kv.zTop(`${ns}:streaks`, 0, 30)) {
+    if (taken.has(m.member)) continue;
+    const h = await svc.kv.hGetAll(`${ns}:user:${m.member}`);
+    const n = Number(h.streak ?? 0);
+    if (n >= 2 && (h.last === day || h.last === addDays(day, 1))) {
+      award('streak', m.member, ` (${n} days in a row)`);
+      break;
+    }
+  }
+  const ms = Object.entries(await svc.kv.hGetAll(`${ns}:${day}:milestones`)).sort((a, b) => Number(b[1]) - Number(a[1]));
+  if (ms.length) {
+    lines.push('', `New streaks: ${ms.slice(0, 6).map(([n, v]) => `u/${n} hit ${v} days`).join(', ')}${ms.length > 6 ? ' and more' : ''}. 🎉`);
+  }
+  lines.push('', 'Today’s lunch is served. Can you take a role?');
+  return { text: lines.join('\n'), winners };
 };

@@ -48,3 +48,15 @@ export type GuestResponse = { ok: true; guest: Cameo; arrives: string } | { ok: 
 
 export type CommentRequest = { note?: string };
 export type CommentResponse = { ok: boolean; error?: string };
+
+/** Leaderboards: each category is a fun cafe role. Lower is better for time, moves and first. */
+export type BoardCatId = 'time' | 'moves' | 'first' | 'streak';
+export const ROLES: Record<BoardCatId, { title: string; emoji: string; blurb: string }> = {
+  time: { title: 'Speedy Server', emoji: '⚡', blurb: 'fastest to seat everyone' },
+  moves: { title: 'Perfect Host', emoji: '🎩', blurb: 'fewest moves' },
+  first: { title: 'Opening Shift', emoji: '☀️', blurb: 'first to finish' },
+  streak: { title: 'House Regular', emoji: '🔥', blurb: 'longest daily streak' },
+};
+export type BoardEntry = { name: string; value: number };
+export type BoardCat = { id: BoardCatId; top: BoardEntry[]; mine: { rank: number; value: number } | null };
+export type BoardResponse = { day: string; players: number; cats: BoardCat[]; milestones: BoardEntry[] };

@@ -76,6 +76,16 @@ export const devvitServices: Services = {
     await reddit.submitComment({ id: parent as `t3_${string}`, text, runAs: 'USER' });
     return true;
   },
+  commentAsApp: async (postId, text, opts) => {
+    const comment = await reddit.submitComment({ id: postId as `t3_${string}`, text, runAs: 'APP' });
+    if (opts?.pin) {
+      try {
+        await comment.distinguish(true);
+      } catch (e) {
+        console.error('could not pin recap', e);
+      }
+    }
+  },
   setFlair: async (username, text) => {
     await reddit.setUserFlair({ subredditName: context.subredditName ?? '', username, text });
   },
