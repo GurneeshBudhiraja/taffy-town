@@ -472,7 +472,7 @@ const App = () => {
 
   // First-time hint: a hand drags the first guest to a seat. Gone on the first touch.
   useEffect(() => {
-    if (!stage || !puzzle || touched || won || sheet !== 'none') return setHand(null);
+    if (!stage || !puzzle || touched || won || sheet !== 'none' || mode !== 'lesson' || lesson !== 0) return setHand(null);
     const t = window.setTimeout(() => {
       const seatOf = playRef.current?.seatOf ?? [];
       const g = Math.max(0, puzzle.guests.findIndex((_, i) => seatOf[i] !== puzzle.solution[i] && (seatOf[i] ?? -1) < 0));
@@ -481,18 +481,8 @@ const App = () => {
       setHand({ x0: a.x, y0: a.y, x1: b.x, y1: b.y });
     }, 700);
     return () => window.clearTimeout(t);
-  }, [stage, puzzle, touched, won, sheet]);
+  }, [stage, puzzle, touched, won, sheet, mode, lesson]);
 
-  const hint = () => {
-    if (!puzzle || !play || play.solved) return;
-    unlockAudio();
-    setTouched(true);
-    const m = hintMove(puzzle, play.seatOf);
-    if (!m) return;
-    sfx.hint();
-    stageRef.current?.say(m[0], 'The waiter says: this way!', 'wait');
-    move(m[0], m[1], true);
-  };
 
   const postComment = async () => {
     try {
@@ -555,19 +545,20 @@ const App = () => {
           <div ref={hudRef} className="cc-hud">
             {sheet === 'start' ? (
               <div className="cc-title" />
-            ) : mode === 'lesson' ? (
-              <div className="cc-title">
-                <span className="cc-eyebrow">How to play</span>
-                <strong>{LESSONS[lesson]?.title}</strong>
-              </div>
             ) : (
-            <div className="cc-title">
-              <span className="cc-eyebrow">
-                {LUNCH ? `${BRAND.a} ${BRAND.b} · ` : ''}
-                {mode === 'bonus' ? `Level ${levelNow()}` : mode === 'replay' ? `#${dayNumber(day)} · replay` : `#${dayNumber(day)}`}
-              </span>
-              <strong>{puzzle.scene.title}</strong>
-            </div>
+              <div className={`cc-card-title cc-k-${mode}`}>
+                <span className="cc-kind">
+                  {mode === 'lesson' ? `Lesson ${lesson + 1} of ${LESSONS.length}` : mode === 'bonus' ? `Level ${levelNow()}` : mode === 'replay' ? `Daily #${dayNumber(day)} · replay` : `Daily #${dayNumber(day)}`}
+                </span>
+                <strong>{mode === 'lesson' ? 'How to play' : puzzle.scene.title}</strong>
+                {mode === 'bonus' && (
+                  <span className="cc-pips" aria-label={`Level ${levelNow()}`}>
+                    {LADDER.map((g, i) => (
+                      <i key={g} data-on={i < Math.min(levelNow(), LADDER.length) ? '1' : '0'} />
+                    ))}
+                  </span>
+                )}
+              </div>
             )}
             <div className="cc-hud-right">
               {mode === 'lesson' && lessonsDone() && (
@@ -581,11 +572,6 @@ const App = () => {
                 <b>{play?.moves ?? 0}</b>
                 <span>aim {n}</span>
               </div>
-              )}
-              {!won && mode !== 'lesson' && sheet !== 'start' && (
-                <button className="cc-icon" type="button" onClick={hint} aria-label="Ask the waiter for a hint (costs 3 moves)" title="Ask the waiter (+3 moves)">
-                  <Svg html={UI.bell} />
-                </button>
               )}
               <button
                 className="cc-icon"
@@ -777,7 +763,7 @@ const App = () => {
                     <span className="cc-tile" dangerouslySetInnerHTML={{ __html: wishTile(puzzle, { t: 'notag', tag: puzzle.scene.tags[0]! }) }} /> not that spot
                   </li>
                   <li>
-                    Make <b>everyone</b> happy! One move per guest gets ★★★. Stuck? Ring the bell for a hint (+3 moves).
+                    Make <b>everyone</b> happy! One move per guest gets ★★★.
                   </li>
                 </ul>
               </div>

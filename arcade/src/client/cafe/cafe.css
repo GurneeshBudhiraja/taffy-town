@@ -220,3 +220,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* Signs over guests stay under the bottom sheets and the header. */
 .cc-overlay { z-index: 1; }
 .cc-dock, .cc-hud { z-index: 2; }
+
+/* Title card: a little cream card with a coloured tag (Daily, Level, Lesson) and the room name. */
+.cc-card-title { position: relative; display: flex; flex-direction: column; min-width: 0; max-width: 62vw; background: var(--cream); border: 2.5px solid var(--ink); border-radius: 14px; padding: 13px 12px 6px; margin-top: 8px; box-shadow: 0 3px 0 var(--ink); color: var(--ink); }
+.cc-card-title strong { font-size: clamp(15px, 4.2vw, 20px); font-weight: 900; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cc-kind { position: absolute; top: -10px; left: 9px; font-size: 11px; font-weight: 900; letter-spacing: 0.02em; padding: 2px 8px 3px; border-radius: 999px; border: 2px solid var(--ink); background: var(--gold); white-space: nowrap; }
+.cc-k-bonus .cc-kind { background: #9bd6a6; }
+.cc-k-lesson .cc-kind { background: #f8c0a0; }
+.cc-k-replay .cc-kind { background: #cfd8f2; }
+.cc-pips { display: flex; gap: 4px; margin-top: 4px; }
+.cc-pips i { width: 14px; height: 6px; border-radius: 3px; background: rgba(59, 42, 32, 0.15); }
+.cc-pips i[data-on='1'] { background: #5aa469; }

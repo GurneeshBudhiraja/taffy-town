@@ -1,6 +1,7 @@
 // The 3D diorama: scene, guests, drag and drop, wish bubbles. Loaded lazily (three.js lives here).
 import {
   AnimationMixer,
+  Color,
   Clock,
   DirectionalLight,
   Group,
@@ -15,7 +16,6 @@ import {
   PointLight,
   Quaternion,
   Raycaster,
-  RingGeometry,
   SRGBColorSpace,
   Scene as ThreeScene,
   Vector2,
@@ -27,9 +27,9 @@ import {
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { TINTS, accNode } from '../../shared/cafe/cast';
 import type { Look, Puzzle, Species, Status, Tag } from '../../shared/cafe/types';
-import { WAIT_LINES, evaluate, wishLine } from '../../shared/cafe/wishes';
+import { WAIT_LINES, wishLine } from '../../shared/cafe/wishes';
 import { sfx } from './audio';
-import { tagIcon, wishTile } from './icons';
+import { wishTile } from './icons';
 import { MOODS, SEAT_TOP, buildProp, buildQueueStrip, buildSeat, buildShell, cyl, mat, paletteFor, put, rbox, wallHeight } from './props3d';
 
 export type Assets = { guests: Record<Species, GLTF>; acc: GLTF };
@@ -179,7 +179,9 @@ export class Stage {
   private camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 80);
   private world = new Group();
   private actors: Actor[] = [];
-  private rings: Mesh[] = [];
+  /** Each seat's own materials, so the seat under a held guest can glow. */
+  private seatGlow: { mats: MeshStandardMaterial[]; base: { c: Color; i: number }[] }[] = [];
+  private glowSeat = -1;
   private bubbles: HTMLElement[] = [];
   private seatTags: { el: HTMLElement; seat: number; tag: Tag }[] = [];
   private clock = new Clock();
@@ -261,24 +263,20 @@ export class Stage {
         if (o.userData.bob || o.userData.pulse) this.animated.push(o);
       });
     }
-    const ringGeo = new RingGeometry(0.3, 0.42, 28);
     for (const s of scene.seats) {
       const seat = buildSeat(s.kind, s.face, pal, scene.template, s.group >= 0 && s.group % 2 === 1);
       seat.position.set(s.x, s.y, s.z);
       this.world.add(seat);
-      const ring = new Mesh(ringGeo, new MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthTest: false }));
-      ring.rotation.x = -Math.PI / 2;
-      ring.position.set(s.x, s.y + SEAT_TOP[s.kind] + 0.04, s.z);
-      ring.renderOrder = 10;
-      this.world.add(ring);
-      this.rings.push(ring);
-      for (const tag of s.tags) {
-        const el = document.createElement('div');
-        el.className = 'cc-seattag';
-        el.innerHTML = tagIcon(scene, tag);
-        overlay.appendChild(el);
-        this.seatTags.push({ el, seat: s.id, tag });
-      }
+      const glow: { mats: MeshStandardMaterial[]; base: { c: Color; i: number }[] } = { mats: [], base: [] };
+      seat.traverse((o) => {
+        const mesh = o as Mesh;
+        if (!mesh.isMesh || !(mesh.material as MeshStandardMaterial).isMeshStandardMaterial) return;
+        const m = (mesh.material as MeshStandardMaterial).clone();
+        mesh.material = m;
+        glow.mats.push(m);
+        glow.base.push({ c: m.emissive.clone(), i: m.emissiveIntensity });
+      });
+      this.seatGlow.push(glow);
     }
 
     // Queue strip in front of the board.
@@ -545,33 +543,19 @@ export class Stage {
     this.refreshHints();
   }
 
-  /** Seat rings and "this is a window seat" badges for the guest in hand. */
+  /** The seat under the guest you are holding glows. No hints: it says where, not whether. */
   private refreshHints(): void {
-    const g = this.drag?.g ?? this.selected;
-    const tags = new Set<Tag>();
-    if (g !== null && g !== undefined) for (const w of this.puzzle.guests[g]!.wishes) if (w.t === 'tag' || w.t === 'notag') tags.add(w.tag);
-    for (const t of this.seatTags) t.el.classList.toggle('cc-on', tags.has(t.tag));
-    const active = this.interactive && g !== null && g !== undefined;
-    // Preview: the seat under the guest you are holding turns green if they would be happy there,
-    // red if a wish would break, gold if it depends on who sits next to them later.
-    let preview = '#ffd23f';
-    const t = this.drag?.target ?? -1;
-    if (this.drag && t >= 0) {
-      const hyp = this.seatOf.slice();
-      const other = hyp.indexOf(t);
-      if (other >= 0) hyp[other] = hyp[this.drag.g]!;
-      hyp[this.drag.g] = t;
-      const st = evaluate(this.puzzle, hyp).guest[this.drag.g];
-      preview = st === 'ok' ? '#6fd07f' : st === 'bad' ? '#ff7a66' : '#ffd23f';
+    const t = this.interactive && this.drag ? this.drag.target : -1;
+    if (t === this.glowSeat) return;
+    if (this.glowSeat >= 0) {
+      const old = this.seatGlow[this.glowSeat]!;
+      old.mats.forEach((m, i) => {
+        m.emissive.copy(old.base[i]!.c);
+        m.emissiveIntensity = old.base[i]!.i;
+      });
     }
-    this.rings.forEach((ring, s) => {
-      const m = ring.material as MeshBasicMaterial;
-      const target = this.drag?.target === s;
-      const taken = this.seatOf.includes(s);
-      m.opacity = !active ? 0 : target ? 0.95 : taken ? 0.18 : 0.55;
-      m.color.set(target ? preview : '#ffffff');
-      ring.userData.target = target;
-    });
+    this.glowSeat = t;
+    if (t >= 0) for (const m of this.seatGlow[t]!.mats) m.emissive.set('#ffd25e');
   }
 
   setInteractive(on: boolean): void {
@@ -865,9 +849,9 @@ export class Stage {
       }
       if (o.userData.pulse) o.scale.setScalar(1 + Math.max(0, Math.sin(this.time * 9)) * 0.05);
     }
-    for (const ring of this.rings) {
-      const k = ring.userData.target ? 1.18 + Math.sin(this.time * 12) * 0.08 : 1;
-      ring.scale.setScalar(k);
+    if (this.glowSeat >= 0) {
+      const k = 0.85 + Math.sin(this.time * 7) * 0.25;
+      for (const m of this.seatGlow[this.glowSeat]!.mats) m.emissiveIntensity = k;
     }
     for (const f of this.food) {
       const t = this.time - (f.userData.popAt as number);
