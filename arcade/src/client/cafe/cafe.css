@@ -203,3 +203,20 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .cc-skip { font-size: 13px; font-weight: 900; padding: 6px 12px; }
 
 .cc-clock { font-style: normal; font-size: 12px; font-weight: 800; opacity: 0.55; font-variant-numeric: tabular-nums; margin-right: 2px; }
+
+/* Leaderboard: four cafe roles, top three each, plus your own row */
+.cc-link { border: 0; background: none; font-weight: 900; font-size: 14px; color: var(--ink); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; padding: 4px; align-self: center; }
+.cc-board { gap: 8px; }
+.cc-role { background: #fff5e2; border: 2px solid rgba(59, 42, 32, 0.18); border-radius: 14px; padding: 7px 10px; }
+.cc-role-h { display: flex; align-items: baseline; gap: 6px; font-size: 15px; }
+.cc-role-h em { font-style: normal; font-size: 11.5px; font-weight: 700; opacity: 0.6; margin-left: auto; }
+.cc-role-row { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; padding: 2px 0; }
+.cc-role-row i { font-style: normal; width: 20px; height: 20px; border-radius: 50%; background: var(--cream); box-shadow: inset 0 0 0 1.6px rgba(59, 42, 32, 0.4); display: grid; place-items: center; font-size: 11px; font-weight: 900; }
+.cc-role-row em { font-style: normal; margin-left: auto; font-variant-numeric: tabular-nums; opacity: 0.75; }
+.cc-role-row.me { color: #2f7a43; }
+.cc-role-row.me i { background: #e9f7e6; box-shadow: inset 0 0 0 1.6px var(--ok); }
+.cc-role-empty { margin: 2px 0 0; font-size: 13px; font-weight: 700; opacity: 0.55; }
+
+/* Signs over guests stay under the bottom sheets and the header. */
+.cc-overlay { z-index: 1; }
+.cc-dock, .cc-hud { z-index: 2; }

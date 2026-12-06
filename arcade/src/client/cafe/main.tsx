@@ -2,7 +2,7 @@ import './cafe.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { EPOCH, addDays, dayNumber, msToNextDay } from '../../shared/core';
-import type { CommentResponse, Crowd, GuestResponse, Result, SolveResponse, StateResponse, Streak } from '../../shared/cafe/api';
+import { ROLES, type BoardCatId, type BoardResponse, type CommentResponse, type Crowd, type GuestResponse, type Result, type SolveResponse, type StateResponse, type Streak } from '../../shared/cafe/api';
 import { ACCS, NAME_MAX, TINTS, TRAIT_TEXT, cleanGuestName } from '../../shared/cafe/cast';
 import { DIFFICULTY_LABEL, generatePuzzle, planFor } from '../../shared/cafe/generate';
 import { LESSONS } from '../../shared/cafe/lessons';
@@ -206,7 +206,9 @@ const App = () => {
   const [focus, setFocus] = useState<number | null>(null);
   const [finish, setFinish] = useState<Finish | null>(null);
   const [won, setWon] = useState(false);
-  const [sheet, setSheet] = useState<'none' | 'result' | 'help' | 'creator' | 'start' | 'lesson-done'>('none');
+  const [sheet, setSheet] = useState<'none' | 'result' | 'help' | 'creator' | 'start' | 'lesson-done' | 'board'>('none');
+  const [board, setBoard] = useState<BoardResponse | null>(null);
+  const boardBack = useRef<'start' | 'result'>('start');
   const [muted, setMutedState] = useState(isMuted());
   const [touched, setTouched] = useState(false);
   const [hand, setHand] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
@@ -366,6 +368,17 @@ const App = () => {
     setBonusCount((n) => n + 1);
     setTouched(true);
     mountRound(p, null);
+  };
+
+  /** Today's leaderboard: each role's top three, and where you are if you're further down. */
+  const openBoard = (from: 'start' | 'result') => {
+    sfx.pop();
+    boardBack.current = from;
+    setBoard(null);
+    setSheet('board');
+    api<BoardResponse>(`${API}/board`)
+      .then(setBoard)
+      .catch(() => setBoard({ day, players: 0, cats: [], milestones: [] }));
   };
 
   /** Back to today's finished room and the real result card. */
@@ -648,6 +661,9 @@ const App = () => {
                     More lunches
                   </button>
                 </div>
+                <button className="cc-link" type="button" onClick={() => openBoard('start')}>
+                  🏆 Today’s leaderboard
+                </button>
               </div>
             )}
             {sheet === 'none' && !won && mode !== 'lesson' && (
@@ -698,6 +714,46 @@ const App = () => {
               </div>
             )}
 
+            {sheet === 'board' && (
+              <div className="cc-sheet cc-board">
+                <button className="cc-x" type="button" onClick={() => setSheet(boardBack.current)} aria-label="Close">
+                  ×
+                </button>
+                <h2>Today’s staff</h2>
+                <p className="cc-sub">{board ? (board.players ? `${board.players} ${board.players === 1 ? 'player has' : 'players have'} seated the whole bunch` : 'Nobody has finished yet. Be the first!') : 'Loading…'}</p>
+                {board?.cats.map((cat) => {
+                  const role = ROLES[cat.id as BoardCatId];
+                  const show = (v: number) => (cat.id === 'time' ? formatTime(v) : cat.id === 'moves' ? `${v} moves` : cat.id === 'streak' ? `${v} ${v === 1 ? 'day' : 'days'}` : '');
+                  const top = cat.top.slice(0, 3);
+                  const meIn = !!userName && top.some((e) => e.name === userName);
+                  return (
+                    <div className="cc-role" key={cat.id}>
+                      <div className="cc-role-h">
+                        <span>{role.emoji}</span>
+                        <b>{role.title}</b>
+                        <em>{role.blurb}</em>
+                      </div>
+                      {top.length === 0 && <p className="cc-role-empty">Up for grabs!</p>}
+                      {top.map((e, i) => (
+                        <div className={`cc-role-row ${e.name === userName ? 'me' : ''}`} key={e.name}>
+                          <i>{i + 1}</i>
+                          <span>{e.name === userName ? 'you' : `u/${e.name}`}</span>
+                          <em>{show(e.value)}</em>
+                        </div>
+                      ))}
+                      {cat.mine && !meIn && cat.mine.rank > 0 && (
+                        <div className="cc-role-row me">
+                          <i>{cat.mine.rank}</i>
+                          <span>you</span>
+                          <em>{show(cat.mine.value)}</em>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+                <p className="cc-next">Winners get their role as flair in tomorrow’s post.</p>
+              </div>
+            )}
             {sheet === 'help' && (
               <div className="cc-sheet">
                 <button className="cc-x" type="button" onClick={() => setSheet(won ? 'result' : 'none')} aria-label="Close">
@@ -842,6 +898,9 @@ const App = () => {
                     Replay today’s
                   </button>
                 </div>
+                <button className="cc-link" type="button" onClick={() => openBoard('result')}>
+                  🏆 Today’s leaderboard
+                </button>
                 <p className="cc-next">Next {BRAND.meal} in {nextIn}</p>
               </div>
             )}
