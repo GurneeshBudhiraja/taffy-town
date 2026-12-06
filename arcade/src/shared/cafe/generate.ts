@@ -25,17 +25,22 @@ export const templateFor = (day: string): TemplateId => {
   return order[mod(n, 4)]!;
 };
 
-// Sunday rush down to a quiet Monday.
+// Sunday rush down to a quiet Monday. Until 7 Dec 2026 each weekday had a fixed count; from then on
+// each day picks its count from a range, so the week still leans easy-to-hard but the exact number
+// is a surprise. Days before the switch keep their original puzzles.
 const GUESTS_BY_WEEKDAY = [9, 5, 6, 6, 7, 7, 8];
-const DIFFICULTY: Record<number, Difficulty> = { 5: 'easy', 6: 'easy', 7: 'medium', 8: 'hard', 9: 'rush' };
+const GUEST_RANGE: [number, number][] = [[8, 9], [4, 6], [5, 8], [5, 8], [5, 8], [5, 8], [7, 9]];
+const RANGES_FROM = '2026-12-07';
+const DIFFICULTY: Record<number, Difficulty> = { 4: 'easy', 5: 'easy', 6: 'easy', 7: 'medium', 8: 'hard', 9: 'rush' };
 /** Most complete seatings a finished puzzle may have. */
 const MAX_SOLUTIONS: Record<Difficulty, number> = { easy: 6, medium: 4, hard: 3, rush: 2 };
 
-export const DIFFICULTY_LABEL: Record<Difficulty, string> = { easy: 'Quiet day', medium: 'Busy day', hard: 'Packed house', rush: 'Sunday rush' };
+export const DIFFICULTY_LABEL: Record<Difficulty, string> = { easy: 'Quiet day', medium: 'Busy day', hard: 'Packed house', rush: 'Lunch rush' };
 
 export const planFor = (day: string): { template: TemplateId; guests: number; difficulty: Difficulty } => {
   const weekday = new Date(day + 'T00:00:00Z').getUTCDay();
-  const guests = GUESTS_BY_WEEKDAY[weekday] ?? 7;
+  const [lo, hi] = GUEST_RANGE[weekday] ?? [6, 7];
+  const guests = day < RANGES_FROM ? (GUESTS_BY_WEEKDAY[weekday] ?? 7) : makeRng(`cafe:size:${day}`).int(lo, hi);
   return { template: templateFor(day), guests, difficulty: DIFFICULTY[guests] ?? 'medium' };
 };
 
