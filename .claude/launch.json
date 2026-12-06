@@ -4,8 +4,24 @@
     {
       "name": "arcade-local",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "arcade", "run", "local", "--", "5199"],
+      "runtimeArgs": [
+        "--prefix",
+        "arcade",
+        "run",
+        "local",
+        "--",
+        "5199"
+      ],
       "port": 5199
+    },
+    {
+      "name": "sketch-samples",
+      "runtimeExecutable": "arcade/node_modules/.bin/vite",
+      "runtimeArgs": [
+        "--config",
+        "arcade/tools/sketch/vite.config.ts"
+      ],
+      "port": 5230
     }
   ]
 }
