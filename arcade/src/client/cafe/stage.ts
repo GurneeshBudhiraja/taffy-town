@@ -1,6 +1,8 @@
 // The 3D diorama: scene, guests, drag and drop, wish bubbles. Loaded lazily (three.js lives here).
 import {
   AnimationMixer,
+  ShaderMaterial,
+  BackSide,
   Color,
   Clock,
   DirectionalLight,
@@ -56,8 +58,46 @@ const CAM_PITCH = (41 * Math.PI) / 180;
 const ease = (t: number) => 1 - Math.pow(1 - t, 3);
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
+/** Highlight styles to compare: ?hl=mint (default), white or sky. */
+const HL = (() => {
+  const v = new URLSearchParams(location.search).get('hl');
+  if (v === 'white') return { seat: '#ffd25e', seatLine: '#ffffff', guest: '#ffd25e' };
+  if (v === 'sky') return { seat: '#5ec8ff', seatLine: '#5ec8ff', guest: '#8fd8ff' };
+  return { seat: '#3fe0a8', seatLine: '#3fe0a8', guest: '#ffffff' };
+})();
+
+/** A soft band around a shape: the back faces pushed out along their normals, drawn in one colour. */
+const outlineMat = (color: string, width: number): ShaderMaterial =>
+  new ShaderMaterial({
+    uniforms: { c: { value: new Color(color) }, w: { value: width } },
+    vertexShader: 'uniform float w; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vec3 n = normalize(normalMatrix * normal); mv.xyz += n * w; gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'uniform vec3 c; void main(){ gl_FragColor = vec4(c, 1.0); }',
+    side: BackSide,
+  });
+const GUEST_LINE = outlineMat(HL.guest, 0.085);
+const SEAT_LINE = outlineMat(HL.seatLine, 0.09);
+
+/** Adds hidden outline copies to the meshes under `root` that pass `keep`. */
+const addOutline = (root: Object3D, mat: ShaderMaterial, keep: (m: Mesh) => boolean): Mesh[] => {
+  const out: Mesh[] = [];
+  const meshes: Mesh[] = [];
+  root.traverse((o) => {
+    if ((o as Mesh).isMesh && keep(o as Mesh)) meshes.push(o as Mesh);
+  });
+  for (const m of meshes) {
+    const line = new Mesh(m.geometry, mat);
+    line.visible = false;
+    line.castShadow = false;
+    line.userData.outline = true;
+    m.add(line);
+    out.push(line);
+  }
+  return out;
+};
+
 class Actor {
   holder = new Group();
+  lines: Mesh[] = [];
   private model: Object3D;
   private mixer: AnimationMixer;
   private actions = new Map<string, AnimationAction>();
@@ -111,7 +151,10 @@ class Actor {
         at.add(c);
       }
     }
-    this.model.traverse((o) => this.rest.push({ o, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() }));
+    this.lines = addOutline(this.model, GUEST_LINE, (m) => /Body|Arm|Leg|Shin|^(?!S[te]-)/.test(m.name) && !/Eye|Mouth|Blush|Pupil/.test(m.name));
+    this.model.traverse((o) => {
+      if (!o.userData.outline) this.rest.push({ o, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() });
+    });
     this.mixer = new AnimationMixer(this.model);
     for (const clip of src.animations as AnimationClip[]) this.actions.set(clip.name, this.mixer.clipAction(clip));
     this.setPose(false);
@@ -180,7 +223,7 @@ export class Stage {
   private world = new Group();
   private actors: Actor[] = [];
   /** Each seat's own materials, so the seat under a held guest can glow. */
-  private seatGlow: { mats: MeshStandardMaterial[]; base: { c: Color; i: number }[] }[] = [];
+  private seatGlow: { mats: MeshStandardMaterial[]; base: { c: Color; i: number }[]; lines: Mesh[] }[] = [];
   private glowSeat = -1;
   private bubbles: HTMLElement[] = [];
   private seatTags: { el: HTMLElement; seat: number; tag: Tag }[] = [];
@@ -267,7 +310,7 @@ export class Stage {
       const seat = buildSeat(s.kind, s.face, pal, scene.template, s.group >= 0 && s.group % 2 === 1);
       seat.position.set(s.x, s.y, s.z);
       this.world.add(seat);
-      const glow: { mats: MeshStandardMaterial[]; base: { c: Color; i: number }[] } = { mats: [], base: [] };
+      const glow: { mats: MeshStandardMaterial[]; base: { c: Color; i: number }[]; lines: Mesh[] } = { mats: [], base: [], lines: [] };
       seat.traverse((o) => {
         const mesh = o as Mesh;
         if (!mesh.isMesh || !(mesh.material as MeshStandardMaterial).isMeshStandardMaterial) return;
@@ -276,6 +319,7 @@ export class Stage {
         glow.mats.push(m);
         glow.base.push({ c: m.emissive.clone(), i: m.emissiveIntensity });
       });
+      glow.lines = addOutline(seat, SEAT_LINE, () => true);
       this.seatGlow.push(glow);
     }
 
@@ -545,6 +589,8 @@ export class Stage {
 
   /** The seat under the guest you are holding glows. No hints: it says where, not whether. */
   private refreshHints(): void {
+    const held = this.interactive ? (this.drag?.g ?? this.selected) : null;
+    this.actors.forEach((a, g) => a.lines.forEach((l) => (l.visible = g === held)));
     const t = this.interactive && this.drag ? this.drag.target : -1;
     if (t === this.glowSeat) return;
     if (this.glowSeat >= 0) {
@@ -553,9 +599,13 @@ export class Stage {
         m.emissive.copy(old.base[i]!.c);
         m.emissiveIntensity = old.base[i]!.i;
       });
+      old.lines.forEach((l) => (l.visible = false));
     }
     this.glowSeat = t;
-    if (t >= 0) for (const m of this.seatGlow[t]!.mats) m.emissive.set('#ffd25e');
+    if (t >= 0) {
+      for (const m of this.seatGlow[t]!.mats) m.emissive.set(HL.seat);
+      this.seatGlow[t]!.lines.forEach((l) => (l.visible = true));
+    }
   }
 
   setInteractive(on: boolean): void {
@@ -821,7 +871,7 @@ export class Stage {
     }
     if (this.drag) {
       const a = this.actors[this.drag.g]!;
-      const target = new Vector3(this.drag.x, 0.38, this.drag.z);
+      const target = new Vector3(this.drag.x, 0.95, this.drag.z - 0.25);
       a.holder.position.lerp(target, Math.min(1, dt * 22));
       a.tilt = Math.max(-0.5, Math.min(0.5, -this.drag.vx * 2.2));
       this.drag.vx *= 0.8;
@@ -850,7 +900,7 @@ export class Stage {
       if (o.userData.pulse) o.scale.setScalar(1 + Math.max(0, Math.sin(this.time * 9)) * 0.05);
     }
     if (this.glowSeat >= 0) {
-      const k = 0.85 + Math.sin(this.time * 7) * 0.25;
+      const k = 0.6 + Math.sin(this.time * 7) * 0.25;
       for (const m of this.seatGlow[this.glowSeat]!.mats) m.emissiveIntensity = k;
     }
     for (const f of this.food) {
