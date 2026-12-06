@@ -186,17 +186,16 @@ def plant(name, x, y, scale=1.0, pot='pen-orange'):
         leaf.rotation_euler = (math.sin(a) * 0.6, -math.cos(a) * 0.6, a)
 
 
-def window(name, x0, x1, z0, z1, wall_y, outside=True):
+def window(name, x0, x1, z0, z1, wall_y, outside=True, fw=0.06, bar=0.035):
     """Frame, cross bars, sill, glass and a small view of the street behind it. The wall must already have the hole."""
     fy = wall_y + 0.02
-    fw = 0.06
     cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
     box(f'{name}-frame-l', (x0 + fw / 2, fy, cz), (fw, 0.12, z1 - z0))
     box(f'{name}-frame-r', (x1 - fw / 2, fy, cz), (fw, 0.12, z1 - z0))
     box(f'{name}-frame-t', (cx, fy, z1 - fw / 2), (x1 - x0, 0.12, fw))
     box(f'{name}-frame-b', (cx, fy, z0 + fw / 2), (x1 - x0, 0.12, fw))
-    box(f'{name}-bar-v', (cx, fy, cz), (0.035, 0.06, z1 - z0))
-    box(f'{name}-bar-h', (cx, fy, cz + 0.05), (x1 - x0, 0.06, 0.035))
+    box(f'{name}-bar-v', (cx, fy, cz), (bar, 0.05, z1 - z0))
+    box(f'{name}-bar-h', (cx, fy, cz + 0.05), (x1 - x0, 0.05, bar))
     box(f'{name}-sill', (cx, wall_y - 0.11, z0 - 0.02), (x1 - x0 + 0.16, 0.2, 0.04))
     box(f'{name}-glass', (cx, fy + 0.01, cz), (x1 - x0 - 0.02, 0.005, z1 - z0 - 0.02), 'glass', bevel=0)
     if outside:

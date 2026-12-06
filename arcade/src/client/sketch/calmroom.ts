@@ -34,21 +34,22 @@ const BOIL_MODE = reduceMotion ? 'off' : (params.get('boil') ?? 'subtle');
 const BOIL = { off: { amp: 0, ms: 0 }, subtle: { amp: 0.9, ms: 250 }, strong: { amp: 2.2, ms: 125 } }[BOIL_MODE] ?? { amp: 0.9, ms: 250 };
 
 // Sketch pens. Each day's theme can tint the set; rainy days lean cool, sunny days warm.
+// Warm sketch pens: coral, apricot, honey, sage, rose, cocoa. Blue is kept only for rain.
 const PEN: Record<string, string> = {
-  red: '#e9503f',
-  orange: '#f29a3a',
-  yellow: '#f5cf3d',
-  green: '#4daf5b',
-  blue: '#3b8be0',
-  pink: '#f07bb0',
-  purple: '#8d6bd4',
-  brown: '#b8865a',
+  red: '#e8674f',
+  orange: '#f3a35f',
+  yellow: '#f4c65a',
+  green: '#9db86a',
+  blue: '#7f9fbc',
+  pink: '#ef9a9a',
+  purple: '#c48fae',
+  brown: '#b88660',
   wood: '#d9b083',
   woodlight: '#e6c79f',
-  grey: '#9aa3ad',
-  dark: '#2a2624',
+  grey: '#b3a497',
+  dark: '#3d2b22',
 };
-const SKY = THEME === 'rain' ? '#9fb6cc' : '#9fd3f2';
+const SKY = THEME === 'rain' ? '#bcc4c4' : '#f6d89c';
 
 const canvas = document.createElement('canvas');
 document.body.appendChild(canvas);
@@ -66,8 +67,8 @@ const RAIN = THEME === 'rain' ? 45 : 0;
 const rainGeo = new BoxGeometry(0.006, 0.2, 0.006);
 const rain = new InstancedMesh(rainGeo, new MeshBasicMaterial({ color: PEN.blue }), Math.max(1, RAIN));
 const drops = Array.from({ length: RAIN }, (_, i) => ({
-  x: -1.1 + ((i * 0.6180339) % 1) * 1.2,
-  y: ((i * 0.37) % 1) * 0.8 + 0.85,
+  x: -1.35 + ((i * 0.6180339) % 1) * 1.6,
+  y: ((i * 0.37) % 1) * 0.9 + 0.72,
   z: -(1.66 + ((i * 0.791) % 1) * 0.18),
   v: 2.6 + ((i * 0.53) % 1) * 1.2,
 }));
@@ -87,8 +88,8 @@ const stepRain = (dt: number) => {
   drops.forEach((d, i) => {
     d.y -= d.v * dt;
     d.x += d.v * dt * 0.18;
-    if (d.y < 0.85) {
-      d.y += 0.8;
+    if (d.y < 0.72) {
+      d.y += 0.9;
       d.x -= 0.25;
     }
     m4.copy(tilt).setPosition(d.x, d.y, d.z);
@@ -147,7 +148,7 @@ const post = new ShaderMaterial({
     }
     void main(){
       vec2 frag = vUv * res; vec2 q = frag / dpr;
-      vec3 paper = vec3(0.992, 0.982, 0.955) * (0.978 + 0.03 * fbm(q * 0.9 + 3.0));
+      vec3 paper = vec3(0.996, 0.966, 0.912) * (0.978 + 0.03 * fbm(q * 0.9 + 3.0));
       // Pen colour: shifted a little off the lines, spilling past them, streaky, with gaps.
       vec2 bo = (vec2(fbm(q / 90.0 + 3.1), fbm(q / 90.0 + 9.7)) - 0.5) * 8.0 * dpr / res;
       vec3 best = vec3(1.0); float bestK = 0.0;
@@ -156,6 +157,7 @@ const post = new ShaderMaterial({
         vec3 c = texture2D(tC, vUv + bo + o).rgb; float k = 1.0 - min(c.r, min(c.g, c.b));
         if (k > bestK){ bestK = k; best = c; }
       }
+      best = pow(best, vec3(0.4545)); // pen colours are stored linear; show them as picked
       vec2 sd = mat2(0.883, -0.469, 0.469, 0.883) * q;
       float streak = noise(vec2(sd.x / 40.0, sd.y / 2.4)) * 0.6 + noise(vec2(sd.x / 8.0, sd.y / 1.2)) * 0.4;
       float cover = 0.62 + 0.38 * streak;
@@ -172,7 +174,7 @@ const post = new ShaderMaterial({
       vec2 w = (vec2(noise(q / 30.0 + seed * 13.1), noise(q / 30.0 + seed * 7.7 + 31.0)) - 0.5) * (0.6 + boil) * dpr / res;
       float r = (1.0 + 0.4 * noise(q / 45.0 + seed * 3.0)) * dpr;
       float ink = edgeAt(vUv + w, r) * (0.78 + 0.22 * noise(q / 6.0));
-      col = mix(col, vec3(0.13, 0.12, 0.11), clamp(max(ink, hatch), 0.0, 1.0));
+      col = mix(col, vec3(0.24, 0.16, 0.12), clamp(max(ink, hatch), 0.0, 1.0));
       gl_FragColor = vec4(col, 1.0);
     }
   `,
@@ -213,10 +215,10 @@ const fit = (W: number, H: number) => {
   const safeH = H - TOP - BOTTOM;
   // Zoom past the side walls a little: the table and window are what matter.
   // ?zoom=2 gives a close-up (the game would let players pinch to zoom); ?dy shifts it down the room.
-  const zoom = Number(params.get('zoom') ?? 1) || 1;
+  const zoom = Number(params.get('zoom') ?? 1.2) || 1.2;
   const ppu = Math.min((W - 6) / (r1 - r0), safeH / (u1 - u0)) * zoom;
   const cx = (r0 + r1) / 2;
-  const cy = (u0 + u1) / 2 - (Number(params.get('dy') ?? 0) || 0);
+  const cy = (u0 + u1) / 2 - (Number(params.get('dy') ?? 0.12) || 0);
   camera.left = cx - W / 2 / ppu;
   camera.right = camera.left + W / ppu;
   camera.top = cy + (TOP + safeH / 2) / ppu;
@@ -282,7 +284,7 @@ const draw = (time: number) => {
 
 const css = document.createElement('style');
 css.textContent = `
-  html,body{margin:0;height:100%;overflow:hidden;background:#fbf8f1;font-family:'Marker Felt','Chalkboard SE','Comic Sans MS',cursive;color:#221f1d}
+  html,body{margin:0;height:100%;overflow:hidden;background:#fdf3e3;font-family:'Marker Felt','Chalkboard SE','Comic Sans MS',cursive;color:#3d2b22}
   canvas{position:fixed;inset:0;display:block}
   .hud{position:fixed;left:14px;right:14px;top:12px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
   .eyebrow{font-size:13px;letter-spacing:.06em;text-transform:uppercase;opacity:.75}
@@ -312,7 +314,8 @@ document.body.appendChild(hud);
 
 const WAITING_BLANK = params.get('waiting') === 'blank';
 type Cast = { species: 'onigiri' | 'mochi' | 'tofu'; colour: string; name: string };
-const BODY = { pink: '#f6a6c3', mint: '#9fd9a6', butter: '#ffdf85', sky: '#a6cbf3', lilac: '#c7b2ee', peach: '#ffbf95', rice: '#ffffff' };
+// Warm but easy to tell apart: rose, sage, honey, terracotta, mauve, apricot, cream.
+const BODY = { pink: '#f7b4b6', mint: '#bfd38f', butter: '#ffe08c', sky: '#e98a68', lilac: '#d6a6c6', peach: '#ffcfa6', rice: '#fff0d4' };
 const CAST: Cast[] = [
   { species: 'mochi', colour: BODY.pink, name: 'Momo' },
   { species: 'onigiri', colour: BODY.rice, name: 'Nori' },
@@ -367,13 +370,13 @@ const setMood = (guest: Object3D, mood: string) => {
 
 const extra = document.createElement('style');
 extra.textContent = `
-  .pill{position:relative;padding:6px 12px;font-size:18px;color:#221f1d}
-  .pill .box{border-color:#221f1d}
+  .pill{position:relative;padding:6px 12px;font-size:18px;color:#3d2b22}
+  .pill .box{border-color:#3d2b22}
   .bubble{position:fixed;transform:translate(-50%,-100%);padding:2px 7px;font-size:13px;pointer-events:none;background:rgba(253,251,246,.92);white-space:nowrap}
-  .bubble .box{border-color:#221f1d;border-width:2px;border-radius:10px 7px 11px 6px}
+  .bubble .box{border-color:#3d2b22;border-width:2px;border-radius:10px 7px 11px 6px}
   .sign{position:fixed;transform:translate(-50%,-50%) rotate(-3deg);font-size:8.5px;line-height:1.05;text-align:center;pointer-events:none;color:#3a2a10}
   .ticket{position:fixed;left:12px;right:12px;bottom:14px;padding:12px 16px 14px;background:rgba(253,251,246,.94)}
-  .ticket .box{border-color:#221f1d;border-radius:16px 11px 18px 10px}
+  .ticket .box{border-color:#3d2b22;border-radius:16px 11px 18px 10px}
   .tname{font-size:22px;display:flex;align-items:baseline;gap:8px}
   .tname span{font-size:14px;opacity:.7}
   .wish{display:flex;align-items:center;gap:10px;font-size:17px;margin-top:6px}

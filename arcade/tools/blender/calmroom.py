@@ -16,12 +16,12 @@ X0, X1, Y0, Y1 = -W / 2, W / 2, -D / 2, D / 2
 
 # Floor: one plain slab. Back wall with a window; a low side wall.
 box('floor', (0, 0, -0.03), (W, D, 0.06), 'ink', bevel=0)
-wx0, wx1, wz0, wz1 = -1.05, 0.05, 0.85, 1.75
+wx0, wx1, wz0, wz1 = -1.3, 0.25, 0.72, 1.72
 wall_with_holes('wall-back', (0, Y1 + T / 2, H / 2), (W, T, H), [((wx0 + wx1) / 2, (wz0 + wz1) / 2, wx1 - wx0, wz1 - wz0)])
 box('wall-left', (X0 - T / 2, 0, 0.45), (T, D + 2 * T, 0.9), bevel=0)
-window('win', wx0, wx1, wz0, wz1, Y1)
-ball('tree-top', (wx0 + 0.3, Y1 + 0.2, 1.4), (0.26, 0.04, 0.26), 'pen-green', segs=12)
-cyl('tree-trunk', (wx0 + 0.3, Y1 + 0.2, 1.0), 0.03, 0.025, 0.5, 'ink', verts=8)
+window('win', wx0, wx1, wz0, wz1, Y1, fw=0.04, bar=0.022)
+ball('tree-top', (wx0 + 0.4, Y1 + 0.2, 1.35), (0.3, 0.04, 0.3), 'pen-green', segs=12)
+cyl('tree-trunk', (wx0 + 0.4, Y1 + 0.2, 0.95), 0.03, 0.025, 0.5, 'pen-brown', verts=8)
 
 
 def simple_chair(name, x, y, forward):
