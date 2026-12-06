@@ -96,7 +96,7 @@ const Creator = ({ stage, initial, onClose, onSaved }: { stage: Stage | null; in
     setBusy(true);
     setError('');
     try {
-      const res = await fetch('/api/cafe/guest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...look, name: clean, trait }) });
+      const res = await fetch('/api/lunch/guest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...look, name: clean, trait }) });
       const body = (await res.json()) as GuestResponse;
       if (!body.ok) setError(body.error);
       else onSaved(body.guest, body.arrives);
@@ -193,7 +193,7 @@ const App = () => {
     void (async () => {
       try {
         const [state, mod] = await Promise.all([
-          api<StateResponse>('/api/cafe/state').catch((): StateResponse => ({ user: username, day, cameos: [], result: null, streak: { current: 0, best: 0, total: 0 }, crowd: emptyCrowd, myGuest: null })),
+          api<StateResponse>('/api/lunch/state').catch((): StateResponse => ({ user: username, day, cameos: [], result: null, streak: { current: 0, best: 0, total: 0 }, crowd: emptyCrowd, myGuest: null })),
           import('./stage'),
         ]);
         const assets = await mod.loadAssets();
@@ -340,7 +340,7 @@ const App = () => {
     }
     let fin = local;
     try {
-      const res = await fetch('/api/cafe/solve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ log: pl.log, seconds }) });
+      const res = await fetch('/api/lunch/solve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ log: pl.log, seconds }) });
       const body = (await res.json()) as SolveResponse;
       if (body.ok) fin = { result: body.result, crowd: body.crowd, streak: body.streak, recorded: body.recorded };
       else console.error('solve rejected', body.error);
@@ -391,7 +391,7 @@ const App = () => {
 
   const postComment = async () => {
     try {
-      const res = await fetch('/api/cafe/comment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note }) });
+      const res = await fetch('/api/lunch/comment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note }) });
       const body = (await res.json()) as CommentResponse;
       if (body.ok) {
         setCommented(true);

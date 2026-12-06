@@ -19,6 +19,13 @@
       },
       "paint": {
         "entry": "paint.html"
+      },
+      "lunchcard": {
+        "inline": true,
+        "entry": "lunch-splash.html"
+      },
+      "lunch": {
+        "entry": "lunch.html"
       }
     }
   },
@@ -41,6 +48,13 @@
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/post-all"
+      },
+      {
+        "label": "Arcade: new Lunch Bunch post",
+        "description": "The seating puzzle, redrawn",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/post-lunch"
       },
       {
         "label": "Arcade: new Full Bars post",

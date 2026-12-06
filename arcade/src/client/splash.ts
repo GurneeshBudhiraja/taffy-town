@@ -4,14 +4,14 @@
 import '@fontsource/baloo-2/600.css';
 import '@fontsource/baloo-2/800.css';
 import './splash.css';
-import { GAME_META, dayNumber } from '../shared/core';
+import { GAME_META, dayNumber, type GameId } from '../shared/core';
 import { openGame, postData } from './lib/platform';
 import { mountSplashArt as cafeArt } from './cafe/splash';
 import { mountSplashArt as clueArt } from './clue/splash';
 import { mountSplashArt as paintArt } from './paint/splash';
 import { mountSplashArt as signalArt } from './signal/splash';
 
-const art = { signal: signalArt, cafe: cafeArt, clue: clueArt, paint: paintArt };
+const art: Partial<Record<GameId, (el: HTMLElement, day: string) => void>> = { signal: signalArt, cafe: cafeArt, clue: clueArt, paint: paintArt };
 const { game, day } = postData;
 const meta = GAME_META[game] ?? GAME_META.signal;
 

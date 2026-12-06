@@ -8,7 +8,7 @@ import { generatePuzzle, validCameo } from '../../shared/cafe/generate';
 import { formatTime, replay, scoreOf, starsFor } from '../../shared/cafe/play';
 import type { Services } from '../services';
 
-// Storage (all keys start with "cafe:")
+// Storage (keys start with the game prefix: "cafe:" for Cafe Chaos, "lunch:" for Lunch Bunch)
 //   cafe:{day}:cameos        string  JSON Cameo[]; the player-made guests in this day's puzzle, frozen on first use
 //   cafe:{day}:start         hash    user -> ms when they first opened the puzzle
 //   cafe:{day}:res           hash    user -> JSON Result
@@ -32,7 +32,9 @@ const parse = <T>(raw: string | undefined): T | null => {
 };
 
 /** Routes for this game, mounted at /api/cafe. Reach the platform only through `svc`. */
-export const cafeRoutes = (svc: Services) => {
+export const cafeRoutes = (svc: Services, opts: { ns?: string; title?: string } = {}) => {
+  const NS = opts.ns ?? 'cafe';
+  const TITLE = opts.title ?? 'Cafe Chaos';
   const r = new Hono();
 
   const dayOf = (): string => {
@@ -42,13 +44,13 @@ export const cafeRoutes = (svc: Services) => {
 
   /** Player-made guests for a day's puzzle. Chosen once from guests made on the days before, then frozen. */
   const cameosFor = async (day: string): Promise<Cameo[]> => {
-    const key = `cafe:${day}:cameos`;
+    const key = `${NS}:${day}:cameos`;
     const stored = parse<Cameo[]>(await svc.kv.get(key));
     if (stored) return stored.filter(validCameo);
-    const rng = makeRng(`cafe:cameo:${day}`);
+    const rng = makeRng(`${NS}:cameo:${day}`);
     const picked: Cameo[] = [];
     for (let back = 1; back <= CAMEO_LOOKBACK && picked.length < 2; back++) {
-      const all = await svc.kv.hGetAll(`cafe:guests:${addDays(day, -back)}`);
+      const all = await svc.kv.hGetAll(`${NS}:guests:${addDays(day, -back)}`);
       const pool = Object.keys(all)
         .sort()
         .map((u) => parse<Cameo>(all[u]))
@@ -65,20 +67,20 @@ export const cafeRoutes = (svc: Services) => {
 
   const streakOf = async (name: string | null): Promise<Streak> => {
     if (!name) return { current: 0, best: 0, total: 0 };
-    const h = await svc.kv.hGetAll(`cafe:user:${name}`);
+    const h = await svc.kv.hGetAll(`${NS}:user:${name}`);
     const today = todayUTC(svc.now());
     const alive = h.last === today || h.last === addDays(today, -1);
     return { current: alive ? Number(h.streak ?? 0) : 0, best: Number(h.best ?? 0), total: Number(h.total ?? 0) };
   };
 
   const crowdOf = async (day: string, guestCount: number, mine: { score: number; recorded: boolean } | null): Promise<Crowd> => {
-    const [stats, started, total] = await Promise.all([svc.kv.hGetAll(`cafe:${day}:stats`), svc.kv.hLen(`cafe:${day}:start`), svc.kv.zCard(`cafe:${day}:score`)]);
+    const [stats, started, total] = await Promise.all([svc.kv.hGetAll(`${NS}:${day}:stats`), svc.kv.hLen(`${NS}:${day}:start`), svc.kv.zCard(`${NS}:${day}:score`)]);
     const solved = Number(stats.solved ?? 0);
     let beat: number | null = null;
     if (mine) {
       const others = total - (mine.recorded ? 1 : 0);
       if (others > 0) {
-        const worse = await svc.kv.zCount(`cafe:${day}:score`, mine.score + 1, Number.MAX_SAFE_INTEGER);
+        const worse = await svc.kv.zCount(`${NS}:${day}:score`, mine.score + 1, Number.MAX_SAFE_INTEGER);
         beat = Math.round((worse / others) * 100);
       }
     }
@@ -100,9 +102,9 @@ export const cafeRoutes = (svc: Services) => {
     let result: Result | null = null;
     let myGuest: Cameo | null = null;
     if (user.name) {
-      if (!(await svc.kv.hGet(`cafe:${day}:start`, user.name))) await svc.kv.hSet(`cafe:${day}:start`, { [user.name]: String(svc.now().getTime()) });
-      result = parse<Result>(await svc.kv.hGet(`cafe:${day}:res`, user.name));
-      myGuest = parse<Cameo>(await svc.kv.get(`cafe:guestby:${user.name}`));
+      if (!(await svc.kv.hGet(`${NS}:${day}:start`, user.name))) await svc.kv.hSet(`${NS}:${day}:start`, { [user.name]: String(svc.now().getTime()) });
+      result = parse<Result>(await svc.kv.hGet(`${NS}:${day}:res`, user.name));
+      myGuest = parse<Cameo>(await svc.kv.get(`${NS}:guestby:${user.name}`));
     }
     const body: StateResponse = {
       user: user.name,
@@ -147,7 +149,7 @@ export const cafeRoutes = (svc: Services) => {
       return c.json<SolveResponse>({ ok: true, recorded: false, result, streak: { current: 0, best: 0, total: 0 }, crowd });
     }
 
-    const existing = parse<Result>(await svc.kv.hGet(`cafe:${day}:res`, user.name));
+    const existing = parse<Result>(await svc.kv.hGet(`${NS}:${day}:res`, user.name));
     if (existing) {
       // First finish counts. Replays are for fun.
       const crowd = await crowdOf(day, n, { score: scoreOf(existing.moves, existing.seconds), recorded: true });
@@ -155,19 +157,19 @@ export const cafeRoutes = (svc: Services) => {
     }
 
     // The clock cannot have run longer than the time since this player first opened the puzzle.
-    const startedAt = Number(await svc.kv.hGet(`cafe:${day}:start`, user.name));
+    const startedAt = Number(await svc.kv.hGet(`${NS}:${day}:start`, user.name));
     const elapsed = (svc.now().getTime() - startedAt) / 1000;
     if (Number.isFinite(elapsed) && elapsed >= 1) result.seconds = Math.min(result.seconds, Math.ceil(elapsed) + 2);
 
-    await svc.kv.hSet(`cafe:${day}:res`, { [user.name]: JSON.stringify(result) });
-    await svc.kv.zAdd(`cafe:${day}:score`, { member: user.name, score: scoreOf(result.moves, result.seconds) });
-    const statsKey = `cafe:${day}:stats`;
+    await svc.kv.hSet(`${NS}:${day}:res`, { [user.name]: JSON.stringify(result) });
+    await svc.kv.zAdd(`${NS}:${day}:score`, { member: user.name, score: scoreOf(result.moves, result.seconds) });
+    const statsKey = `${NS}:${day}:stats`;
     await svc.kv.hIncrBy(statsKey, 'solved', 1);
     await svc.kv.hIncrBy(statsKey, 'moves', result.moves);
     if (result.moves <= n && result.hints === 0) await svc.kv.hIncrBy(statsKey, 'flawless', 1);
     for (const g of result.grumbled) await svc.kv.hIncrBy(statsKey, `g${g}`, 1);
 
-    const userKey = `cafe:user:${user.name}`;
+    const userKey = `${NS}:user:${user.name}`;
     const h = await svc.kv.hGetAll(userKey);
     const today = todayUTC(svc.now());
     let streak = Number(h.streak ?? 0);
@@ -187,7 +189,7 @@ export const cafeRoutes = (svc: Services) => {
     const user = await svc.user();
     const day = dayOf();
     const guestCount = generatePuzzle(day, await cameosFor(day)).guests.length;
-    const mine = user.name ? parse<Result>(await svc.kv.hGet(`cafe:${day}:res`, user.name)) : null;
+    const mine = user.name ? parse<Result>(await svc.kv.hGet(`${NS}:${day}:res`, user.name)) : null;
     return c.json(await crowdOf(day, guestCount, mine ? { score: scoreOf(mine.moves, mine.seconds), recorded: true } : null));
   });
 
@@ -198,7 +200,7 @@ export const cafeRoutes = (svc: Services) => {
     const no = (error: string, status: 400 | 401 | 403 = 400) => c.json<GuestResponse>({ ok: false, error }, status);
     if (!user.name) return no('Log in to send a guest', 401);
     const day = dayOf();
-    if (!(await svc.kv.hGet(`cafe:${day}:res`, user.name))) return no('Seat today’s guests first', 403);
+    if (!(await svc.kv.hGet(`${NS}:${day}:res`, user.name))) return no('Seat today’s guests first', 403);
     const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
     if (!body) return no('Bad request');
     const name = cleanGuestName(String(body.name ?? ''));
@@ -211,10 +213,10 @@ export const cafeRoutes = (svc: Services) => {
     const guest: Cameo = { name, species, tint, acc, trait, by: user.name };
     if (!validCameo(guest)) return no('That guest does not look right');
     const today = todayUTC(svc.now());
-    const key = `cafe:guests:${today}`;
+    const key = `${NS}:guests:${today}`;
     if (!(await svc.kv.hGet(key, user.name)) && (await svc.kv.hLen(key)) >= MAX_GUESTS_PER_DAY) return no('The guest list is full for today. Try again tomorrow');
     await svc.kv.hSet(key, { [user.name]: JSON.stringify(guest) });
-    await svc.kv.set(`cafe:guestby:${user.name}`, JSON.stringify(guest));
+    await svc.kv.set(`${NS}:guestby:${user.name}`, JSON.stringify(guest));
     return c.json<GuestResponse>({ ok: true, guest, arrives: addDays(today, 1) });
   });
 
@@ -224,7 +226,7 @@ export const cafeRoutes = (svc: Services) => {
     const no = (error: string, status: 400 | 401 | 403 = 400) => c.json<CommentResponse>({ ok: false, error }, status);
     if (!user.name) return no('Log in to comment', 401);
     const day = dayOf();
-    const result = parse<Result>(await svc.kv.hGet(`cafe:${day}:res`, user.name));
+    const result = parse<Result>(await svc.kv.hGet(`${NS}:${day}:res`, user.name));
     if (!result) return no('Finish the puzzle first', 403);
     if (result.commented) return no('You already posted your result');
     const body = (await c.req.json().catch(() => null)) as { note?: unknown } | null;
@@ -236,7 +238,7 @@ export const cafeRoutes = (svc: Services) => {
     const fussy = result.grumbled.map((g) => puzzle.guests[g]?.name).filter(Boolean);
     const stars = '★'.repeat(result.stars) + '☆'.repeat(3 - result.stars);
     const lines = [
-      `Cafe Chaos #${dayNumber(day)} · ${puzzle.scene.title}: seated all ${puzzle.guests.length} guests in ${result.moves} moves (${formatTime(result.seconds)}) ${stars}`,
+      `${TITLE} #${dayNumber(day)} · ${puzzle.scene.title}: seated all ${puzzle.guests.length} guests in ${result.moves} moves (${formatTime(result.seconds)}) ${stars}`,
       fussy.length ? `Grumbled at me: ${fussy.slice(0, 3).join(', ')}${fussy.length > 3 ? '…' : ''}.` : 'Nobody grumbled once.',
     ];
     if (note) lines.push(note);
@@ -247,7 +249,7 @@ export const cafeRoutes = (svc: Services) => {
       console.error('cafe comment failed', e);
     }
     if (!ok) return no('Reddit would not take the comment. Try again later');
-    await svc.kv.hSet(`cafe:${day}:res`, { [user.name]: JSON.stringify({ ...result, commented: true }) });
+    await svc.kv.hSet(`${NS}:${day}:res`, { [user.name]: JSON.stringify({ ...result, commented: true }) });
     return c.json<CommentResponse>({ ok: true });
   });
 

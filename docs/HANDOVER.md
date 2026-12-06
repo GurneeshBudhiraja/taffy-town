@@ -53,3 +53,14 @@ For Odd Clue Out, `u=bob` is an insider and `u=alice` is a bluffer on 2026-12-05
 - Do not update a submitted app during judging (9–16 December).
 - The second test app, `test-hack-26-02`, is unused and can be ignored.
 - A live VERIPIE_API_KEY appeared in this session's tool output; rotate it if the transcript is shared.
+
+## Lunch Bunch (6 Dec 2026): the cafe game, redesigned
+Live on the test app from version 0.0.11 as its own game (`lunch`): its own feed card, its own full-screen
+page and its own saves (keys start with `lunch:`; same puzzle engine and server routes as Cafe Chaos,
+mounted at `/api/lunch`). A Lunch Bunch post is created daily and by the moderator menu item
+"Arcade: new Lunch Bunch post".
+- Code: `arcade/src/client/lunch/` (pen renderer `pen.ts`, calm rooms `world.ts`, stage, interface),
+  feed card `lunch-splash.html`, guest models from `tools/blender/guests.py` (`public/lunch/guests.glb`).
+- Local: `npm run local -- 5199`, then `http://localhost:5199/lunch.html?u=you&day=2026-12-08`.
+  With live reload: also start `tools/sketch/vite.config.ts` (port 5230), which forwards `/api` to 5199.
+- Art tests and Blender scripts: `arcade/tools/blender/`, `arcade/src/client/sketch/`, images in `docs/art/`.

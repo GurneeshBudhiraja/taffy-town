@@ -1,7 +1,7 @@
 // Shared by client and server. Pure functions only (no platform imports).
 
-export type GameId = 'signal' | 'cafe' | 'clue' | 'paint';
-export const GAME_IDS: GameId[] = ['signal', 'cafe', 'clue', 'paint'];
+export type GameId = 'signal' | 'cafe' | 'clue' | 'paint' | 'lunch';
+export const GAME_IDS: GameId[] = ['signal', 'cafe', 'clue', 'paint', 'lunch'];
 
 export type PostData = { game: GameId; day: string; custom?: string };
 
@@ -78,6 +78,7 @@ export const percentileBelow = (below: number, total: number): number =>
 export const GAME_META: Record<GameId, { title: string; tagline: string }> = {
   signal: { title: 'Full Bars', tagline: 'A few routers. One awkward flat. Get wifi to everyone.' },
   cafe: { title: 'Cafe Chaos', tagline: 'Seat today’s fussy guests so nobody storms out.' },
+  lunch: { title: 'Lunch Bunch', tagline: 'Seat today’s fussy lunch guests so everyone’s happy.' },
   clue: { title: 'Odd Clue Out', tagline: 'One clue came from someone who never saw the word.' },
   paint: { title: 'Paint Line', tagline: 'Send the paint carts in the right order to finish the picture.' },
 };

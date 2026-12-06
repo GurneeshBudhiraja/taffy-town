@@ -31,7 +31,7 @@ root.use('*', async (c, next) => {
   const day = get('day') ?? realToday;
   const now = get('today') ? new Date(get('today') + 'T12:00:00Z') : get('day') ? new Date(day + 'T12:00:00Z') : new Date();
   const custom = get('custom') ?? undefined;
-  const postData: PostData | null = ['signal', 'cafe', 'clue', 'paint'].includes(game) ? { game, day, ...(custom ? { custom } : {}) } : null;
+  const postData: PostData | null = ['signal', 'cafe', 'clue', 'paint', 'lunch'].includes(game) ? { game, day, ...(custom ? { custom } : {}) } : null;
   const ctx: LocalRequestCtx = { user: get('u'), postData, postId: `t3_${get('post') ?? 'p1'}`, now };
   return als.run(ctx, next);
 });

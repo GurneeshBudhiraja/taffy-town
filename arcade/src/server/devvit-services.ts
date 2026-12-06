@@ -48,7 +48,7 @@ export const devvitServices: Services = {
     const post = await reddit.submitCustomPost({
       subredditName: context.subredditName ?? '',
       title,
-      entry: 'default',
+      entry: game === 'lunch' ? 'lunchcard' : 'default',
       postData,
     });
     return post.id;

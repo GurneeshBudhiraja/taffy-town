@@ -14,6 +14,8 @@ export const buildApp = (svc: Services) => {
 
   app.route('/api/signal', signalRoutes(svc));
   app.route('/api/cafe', cafeRoutes(svc));
+  // Lunch Bunch: the same seating puzzle in its new look, with its own saves.
+  app.route('/api/lunch', cafeRoutes(svc, { ns: 'lunch', title: 'Lunch Bunch' }));
   app.route('/api/clue', clueRoutes(svc));
   app.route('/api/paint', paintRoutes(svc));
 

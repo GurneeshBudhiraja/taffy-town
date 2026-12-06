@@ -66,4 +66,4 @@ root.innerHTML = `<div class="ls">
   <button id="play" type="button">Play</button>
 </div>`;
 // On Reddit this opens the game full screen. Locally it opens the Lunch Bunch page.
-document.getElementById('play')!.addEventListener('click', (e) => (onReddit ? openGame(e, 'cafe') : (location.href = `lunch.html${location.search}`)));
+document.getElementById('play')!.addEventListener('click', (e) => (onReddit ? openGame(e, 'lunch') : (location.href = `lunch.html${location.search}`)));
