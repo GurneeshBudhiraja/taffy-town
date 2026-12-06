@@ -40,6 +40,15 @@ export type StateResponse = {
   myGuest: Cameo | null;
 };
 
+/** For the inline feed card. Read-only. */
+export type CardResponse = {
+  user: string | null;
+  result: { stars: number; moves: number; seconds: number } | null;
+  streak: number;
+  /** Players who have solved today's puzzle. */
+  solved: number;
+};
+
 export type SolveRequest = { log: Move[]; seconds: number };
 export type SolveResponse = { ok: true; recorded: boolean; result: Result; streak: Streak; crowd: Crowd } | { ok: false; error: string };
 

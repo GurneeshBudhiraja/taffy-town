@@ -3,7 +3,7 @@ import { addDays, dayNumber, makeRng, todayUTC } from '../../shared/core';
 import type { Cameo } from '../../shared/cafe/types';
 import { SPECIES, TRAITS } from '../../shared/cafe/types';
 import { ROLES } from '../../shared/cafe/api';
-import type { BoardCat, BoardCatId, BoardEntry, BoardResponse, CommentResponse, Crowd, GuestResponse, Result, SolveResponse, StateResponse, Streak } from '../../shared/cafe/api';
+import type { BoardCat, BoardCatId, BoardEntry, BoardResponse, CardResponse, CommentResponse, Crowd, GuestResponse, Result, SolveResponse, StateResponse, Streak } from '../../shared/cafe/api';
 import { cleanGuestName } from '../../shared/cafe/cast';
 import { generatePuzzle, validCameo } from '../../shared/cafe/generate';
 import { formatTime, replay, scoreOf, starsFor } from '../../shared/cafe/play';
@@ -115,6 +115,22 @@ export const cafeRoutes = (svc: Services, opts: { ns?: string; title?: string } 
       streak: await streakOf(user.name),
       crowd: await crowdOf(day, guestCount, result ? { score: scoreOf(result.moves, result.seconds), recorded: true } : null),
       myGuest,
+    };
+    return c.json(body);
+  });
+
+  // For the inline feed card: read-only (unlike /state it does not mark the player as started).
+  r.get('/card', async (c) => {
+    const user = await svc.user();
+    const day = dayOf();
+    const result = user.name ? parse<Result>(await svc.kv.hGet(`${NS}:${day}:res`, user.name)) : null;
+    const guestCount = generatePuzzle(day, await cameosFor(day)).guests.length;
+    const crowd = await crowdOf(day, guestCount, null);
+    const body: CardResponse = {
+      user: user.name,
+      result: result ? { stars: result.stars, moves: result.moves, seconds: result.seconds } : null,
+      streak: (await streakOf(user.name)).current,
+      solved: crowd.solved,
     };
     return c.json(body);
   });

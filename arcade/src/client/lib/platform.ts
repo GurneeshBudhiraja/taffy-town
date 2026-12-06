@@ -12,7 +12,7 @@ export const username: string | null = ctx ? (ctx.username ?? null) : params.get
 
 export const subredditName: string = ctx?.subredditName ?? 'local_dev';
 
-const pageGame = location.pathname.replace(/^.*\//, '').replace(/\.html$/, '') as GameId;
+const pageGame = location.pathname.replace(/^.*\//, '').replace(/\.html$/, '').replace(/-splash$/, '') as GameId;
 
 /** Which game and day this post is. Falls back to URL params locally. */
 export const postData: PostData = (() => {

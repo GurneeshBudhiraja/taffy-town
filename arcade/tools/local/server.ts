@@ -45,6 +45,16 @@ root.get('/local/posts', async (c) => {
   });
   return c.json(out);
 });
+// Local-only helper: saves a picture rendered in the browser (the feed card's 3D stills) into
+// public/lunch/cards/. Only plain file names, only PNG or WebP.
+root.post('/local/save-card', async (c) => {
+  const name = c.req.query('name') ?? '';
+  if (!/^[a-z0-9-]+\.(png|webp)$/.test(name)) return c.json({ error: 'bad name' }, 400);
+  const { mkdir, writeFile } = await import('node:fs/promises');
+  await mkdir('public/lunch/cards', { recursive: true });
+  await writeFile(`public/lunch/cards/${name}`, Buffer.from(await c.req.arrayBuffer()));
+  return c.json({ saved: name });
+});
 root.all('/api/*', (c) => api.fetch(c.req.raw));
 root.all('/internal/*', (c) => api.fetch(c.req.raw));
 root.use('/*', serveStatic({ root: './dist/client' }));

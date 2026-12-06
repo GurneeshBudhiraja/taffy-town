@@ -14,6 +14,8 @@ import { isMuted, setMuted, sfx, unlockAudio } from './audio';
 import { UI, tokenSvg, wishTile } from './icons';
 import type { Assets, Stage } from './stage';
 import { REVIEW, SkinSwitch, WinScreen, useSkin, type WinData } from './skins';
+import './card.css';
+import { cardBody } from './cardart';
 
 const day = postData.day;
 /** The same seating game runs as Cafe Chaos or as Lunch Bunch, with separate saves. */
@@ -53,6 +55,11 @@ const saveLevel = (n: number): void => {
     /* fine */
   }
 };
+// Lunch Bunch opens on the same picture as its feed card (same room, same words), so tapping Play
+// has no visual jump; the live 3D room fades in when it is ready.
+const BOOT = LUNCH ? generatePuzzle(day, []) : null;
+/** Local testing only: ?holdboot keeps the loading screen up so it can be looked at. */
+const HOLD_BOOT = !onReddit && new URLSearchParams(location.search).has('holdboot');
 const PLACE: Record<string, string> = { cafe: 'at the cafe', tram: 'on the tram', picnic: 'in the park', cinema: 'at the movies' };
 const Svg = ({ html, className }: { html: string; className?: string }) => <span className={className} dangerouslySetInnerHTML={{ __html: html }} />;
 
@@ -214,6 +221,7 @@ const App = () => {
   const [stage, setStage] = useState<Stage | null>(null);
   const [puzzle, setPuzzle] = useState<Puzzle | null>(null);
   const [failed, setFailed] = useState('');
+  const [bootGone, setBootGone] = useState(!LUNCH);
   const [, bump] = useState(0);
   const [focus, setFocus] = useState<number | null>(null);
   const [finish, setFinish] = useState<Finish | null>(null);
@@ -250,6 +258,7 @@ const App = () => {
   useEffect(() => {
     let dead = false;
     let made: Stage | null = null;
+    if (HOLD_BOOT) return;
     void (async () => {
       try {
         const [state, mod] = await Promise.all([
@@ -329,7 +338,7 @@ const App = () => {
     setPuzzle(p);
     setStage(st);
     // Local test hook: lets a script find guests and seats on screen. Not present on Reddit.
-    if (!onReddit) Object.assign(window, { __cafe: { puzzle: p, play: pl, stage: st } });
+    if (!onReddit) Object.assign(window, { __cafe: { puzzle: p, play: pl, stage: st, evaluate } });
     return st;
   };
 
@@ -608,7 +617,23 @@ const App = () => {
       <canvas ref={canvasRef} className="cc-canvas" />
       <div ref={overlayRef} className="cc-overlay" />
 
-      {!puzzle && (
+      {BOOT && !bootGone && (
+        <div
+          className={`cc-boot lb lb-${skin} ${puzzle ? 'cc-boot-out' : ''}`}
+          onTransitionEnd={() => puzzle && setBootGone(true)}
+          dangerouslySetInnerHTML={{
+            __html: cardBody(skin, {
+              template: BOOT.scene.template,
+              title: BOOT.scene.title,
+              guests: BOOT.guests.length,
+              no: dayNumber(day),
+              day,
+              foot: `<div class="lb-wait" role="status">${failed ? failed : '<i></i><i></i><i></i><span>Setting the tables</span>'}</div>`,
+            }),
+          }}
+        />
+      )}
+      {!BOOT && !puzzle && (
         <div className="cc-loading">
           <div className="cc-logo">
             {BRAND.a} <b>{BRAND.b}</b>
@@ -626,7 +651,13 @@ const App = () => {
         <>
           <div ref={hudRef} className="cc-hud">
             {sheet === 'start' ? (
-              <div className="cc-title" />
+              <div className="cc-title">
+                {LUNCH && (
+                  <div className="cc-homelogo lb-logo" aria-label="Lunch Bunch">
+                    <span>Lunch</span> <b>Bunch</b>
+                  </div>
+                )}
+              </div>
             ) : (
               <div className={`cc-card-title cc-k-${mode}`}>
                 <span className="cc-kind">
@@ -739,7 +770,7 @@ const App = () => {
             {sheet === 'start' && (
               <div className="cc-sheet cc-start">
                 <span className="cc-start-eyebrow">
-                  {BRAND.a} {BRAND.b} · #{dayNumber(day)}
+                  {LUNCH ? `Daily #${dayNumber(day)} · ${new Date(day + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' })}` : `${BRAND.a} ${BRAND.b} · #${dayNumber(day)}`}
                 </span>
                 <h2>{puzzle.scene.title}</h2>
                 <div className="cc-chips cc-chips-c">

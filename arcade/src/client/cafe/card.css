@@ -1,0 +1,149 @@
+/* Lunch Bunch inline feed card, one layout per look. No scrolling, no gesture capture. */
+html, body { margin: 0; height: 100%; overflow: hidden; }
+#root { height: 100%; }
+.lb { position: relative; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 14px 14px; overflow: hidden; text-align: center; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.lb > * { position: relative; z-index: 1; }
+.lb button { font: inherit; cursor: pointer; border: 0; -webkit-tap-highlight-color: transparent; }
+
+/* The room still. Sized to fit the space left by the words, whatever the card height. */
+.lb-scene { flex: 1 1 0; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; container-type: size; }
+.lb-room { position: relative; width: min(100cqw, calc(100cqh * var(--r, 1.2))); animation: lb-float 6s ease-in-out infinite; }
+.lb-room img { display: block; width: 100%; height: auto; filter: drop-shadow(0 10px 12px rgba(40, 20, 10, 0.28)); animation: lb-in 0.5s ease-out both; }
+.lb-sign { position: absolute; width: clamp(18px, 6.5cqw, 30px); aspect-ratio: 1; translate: -50% -100%; display: grid; place-items: center; background: #fffaf0; border: 2px solid #3b2a20; border-radius: 32%; box-shadow: 0 2px 0 rgba(59, 42, 32, 0.45); opacity: 0; animation: lb-sign 3.6s var(--d, 0s) ease-out infinite; }
+.lb-sign svg { width: 64%; height: 64%; fill: #4fa262; }
+.lb-sign::after { content: ''; position: absolute; left: 50%; bottom: -6px; width: 7px; height: 7px; translate: -50% 0; rotate: 45deg; background: inherit; border: inherit; border-width: 0 2px 2px 0; border-radius: 0 0 2px 0; }
+
+.lb-copy { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; }
+.lb-play { min-height: 48px; }
+.lb-play:active { translate: 0 3px; }
+.lb-stars { display: inline-flex; gap: 1px; vertical-align: -3px; margin-right: 6px; }
+.lb-stars i { width: 17px; height: 17px; }
+.lb-stars svg { width: 100%; height: 100%; fill: #f2b134; stroke: #8a5a10; stroke-width: 1.4; }
+.lb-stars i[data-on='0'] svg { fill: rgba(0, 0, 0, 0.12); stroke: rgba(0, 0, 0, 0.25); }
+
+@keyframes lb-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes lb-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes lb-sign { 0% { opacity: 0; scale: 0.3; } 8% { opacity: 1; scale: 1.15; } 14% { scale: 1; } 52% { opacity: 1; transform: translateY(-5px); } 66%, 100% { opacity: 0; scale: 0.7; transform: translateY(-8px); } }
+@keyframes lb-spin { to { rotate: 360deg; } }
+@keyframes lb-pulse { 0%, 100% { scale: 1; } 50% { scale: 1.04; } }
+
+/* =============================================================================================
+   Reward (Royal Match, Candy Crush): warm glow, turning light rays, chunky logo, ribbon, one
+   giant green button that breathes.
+   ============================================================================================= */
+.lb-juicy { background: radial-gradient(120% 85% at 50% 42%, #ffe3a3 0%, #f7a556 58%, #dc6a3a 100%); color: #4a2410; font-family: 'Baloo 2', ui-rounded, system-ui, sans-serif; }
+.lb-juicy .lb-rays { position: absolute; z-index: 0; left: 50%; top: 44%; width: 180vmax; height: 180vmax; translate: -50% -50%; background: repeating-conic-gradient(rgba(255, 255, 255, 0.2) 0 9deg, transparent 9deg 18deg); -webkit-mask: radial-gradient(closest-side, #000 20%, transparent 70%); mask: radial-gradient(closest-side, #000 20%, transparent 70%); animation: lb-spin 60s linear infinite; }
+:is(.lb-juicy, .lk-juicy) .lb-logo { font-weight: 800; font-size: clamp(32px, 10vw, 46px); line-height: 0.9; color: #fff; -webkit-text-stroke: 7px #6b2f12; paint-order: stroke fill; text-shadow: 0 5px 0 #6b2f12; rotate: -3deg; margin-top: 2px; letter-spacing: 0.01em; }
+:is(.lb-juicy, .lk-juicy) .lb-logo b { color: #ffd23f; font-weight: 800; }
+.lb-juicy .lb-ribbon { filter: drop-shadow(0 3px 0 #8c2a1d); margin-top: -2px; }
+.lb-juicy .lb-ribbon span { display: block; background: #e8473b; color: #fff; font-weight: 800; font-size: clamp(16px, 4.6vw, 20px); line-height: 1.1; padding: 6px 30px 7px; clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 50%, 100% 100%, 0 100%, 12px 50%); text-shadow: 0 2px 0 rgba(0, 0, 0, 0.2); }
+.lb-juicy .lb-stars svg { fill: #ffd23f; stroke: #6b2f12; stroke-width: 1.8; }
+.lb-juicy .lb-sub { font-weight: 700; font-size: 14px; opacity: 0.85; display: flex; align-items: center; }
+.lb-juicy .lb-play { width: min(80%, 300px); background: linear-gradient(#8be05a, #45b02c); color: #fff; font-weight: 800; font-size: 26px; line-height: 1; border: 3px solid #2f6e1d; border-radius: 18px; box-shadow: inset 0 -5px 0 rgba(0, 0, 0, 0.16), inset 0 3px 0 rgba(255, 255, 255, 0.35), 0 4px 0 #2f6e1d; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.25); padding: 8px 0 10px; margin-top: 2px; animation: lb-pulse 2.2s ease-in-out infinite; }
+.lb-juicy .lb-play:active { box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.16), 0 1px 0 #2f6e1d; }
+
+/* =============================================================================================
+   Calm (NYT Games landing): one solid colour, the picture as the "icon", serif name, a one-line
+   rule, a black pill, then the date and number in small type. Almost no motion.
+   ============================================================================================= */
+.lb-calm { background: #f5dcbf; color: #121212; font-family: ui-sans-serif, -apple-system, 'Segoe UI', system-ui, sans-serif; justify-content: center; gap: 4px; padding-top: 18px; }
+.lb-calm .lb-scene { flex: 0 1 46%; }
+.lb-calm .lb-room { animation: none; }
+.lb-calm .lb-room img { filter: drop-shadow(0 6px 8px rgba(60, 30, 10, 0.18)); }
+.lb-calm .lb-sign { border-width: 1.5px; box-shadow: none; animation-duration: 4.8s; }
+:is(.lb-calm, .lk-calm) .lb-logo { font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: clamp(28px, 8.4vw, 38px); line-height: 1.05; letter-spacing: -0.015em; margin-top: 4px; }
+:is(.lb-calm, .lk-calm) .lb-logo b { font-weight: 600; }
+.lb-calm .lb-rule { margin: 0 0 6px; font-size: 16px; line-height: 1.3; font-weight: 500; max-width: 28ch; }
+.lb-calm .lb-done { display: inline-flex; align-items: center; }
+.lb-calm .lb-play { background: #121212; color: #fff; border-radius: 999px; font-weight: 600; font-size: 16px; min-width: 150px; padding: 0 28px; }
+.lb-calm .lb-meta { margin-top: 8px; font-size: 13px; line-height: 1.35; }
+.lb-calm .lb-meta b, .lb-calm .lb-meta span { display: block; }
+.lb-calm .lb-meta span { opacity: 0.75; }
+
+/* =============================================================================================
+   Chalk (Overcooked, Good Pizza): a cafe wall with a hanging specials board, the room below,
+   a paper-tag button.
+   ============================================================================================= */
+.lb-chalk { background: linear-gradient(transparent 70%, #8b5a33 70%, #7a4e2c 100%), radial-gradient(120% 80% at 50% 20%, #f4e8d3, #e3cfb0); color: #3b2a20; font-family: 'Gochi Hand', 'Comic Sans MS', cursive; padding-top: 22px; }
+.lb-chalk::after { content: ''; position: absolute; left: 0; right: 0; top: 70%; height: 4px; background: #5f3a1e; }
+.lb-chalk .lb-board { flex: none; position: relative; padding: 6px 22px 8px; border: 6px solid #8b5a33; border-radius: 6px; background: radial-gradient(120% 90% at 30% 20%, #3a4d43, #2e3d35); color: #f3f0e4; box-shadow: inset 0 0 0 2px #5f3a1e, 0 6px 12px rgba(40, 20, 10, 0.3); rotate: -1.2deg; transform-origin: 50% -20px; animation: lb-swing 5s ease-in-out infinite; }
+.lb-chalk .lb-hang { position: absolute; left: 0; top: -28px; width: 100%; height: 26px; overflow: visible; }
+.lb-chalk .lb-hang path { fill: none; stroke: #5f3a1e; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.lb-chalk .lb-board::before { content: ''; position: absolute; left: 50%; top: -31px; width: 9px; height: 9px; translate: -50% 0; border-radius: 50%; background: #5f3a1e; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.4); }
+:is(.lb-chalk, .lk-chalk) .lb-logo { font-size: clamp(30px, 9vw, 40px); line-height: 1; }
+:is(.lb-chalk, .lk-chalk) .lb-logo b { font-weight: 400; color: #f5d76e; }
+.lb-chalk .lb-today { font-size: 20px; line-height: 1.1; }
+.lb-chalk .lb-sub { font-size: 16px; color: #a8e0b0; display: flex; align-items: center; justify-content: center; }
+.lb-chalk .lb-stars svg { fill: #f5d76e; stroke: none; }
+.lb-chalk .lb-play { position: relative; background: #f5d76e; color: #3b2a20; font-family: inherit; font-size: 28px; line-height: 1; padding: 8px 46px 9px 54px; border-radius: 4px 7px 5px 8px; rotate: -1.5deg; box-shadow: 0 4px 0 rgba(40, 20, 10, 0.4); }
+.lb-chalk .lb-play::before { content: ''; position: absolute; left: 16px; top: 50%; width: 10px; height: 10px; translate: 0 -50%; border-radius: 50%; background: #7a4e2c; box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5); }
+.lb-chalk .lb-meta { font-size: 16px; color: #f4e8d3; }
+@keyframes lb-swing { 0%, 100% { rotate: -1.2deg; } 50% { rotate: 0.8deg; } }
+
+/* =============================================================================================
+   Party (Duolingo, Pocket Camp): soft mint, the room on a soft spotlight, hearts hop, rounded
+   logo, full-width coral button.
+   ============================================================================================= */
+.lb-soft { background: linear-gradient(#c3ebe2, #e9f7f1 58%, #fff6e8); color: #1f4f47; font-family: 'Fredoka', ui-rounded, system-ui, sans-serif; gap: 4px; }
+.lb-soft .lb-top { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+:is(.lb-soft, .lk-soft) .lb-logo { font-weight: 600; font-size: clamp(30px, 9vw, 40px); line-height: 1; color: #1f5f55; letter-spacing: -0.01em; }
+:is(.lb-soft, .lk-soft) .lb-logo b { font-weight: 600; color: #ff7a59; }
+.lb-soft .lb-pill { font-weight: 600; font-size: 12px; color: #2b7a6c; background: #fff; border-radius: 999px; padding: 3px 11px; box-shadow: 0 2px 6px rgba(31, 95, 85, 0.12); }
+.lb-soft .lb-scene::before { content: ''; position: absolute; left: 50%; bottom: 4%; width: 88%; height: 46%; translate: -50% 0; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0)); }
+.lb-soft .lb-scene { position: relative; }
+.lb-soft .lb-room img { filter: drop-shadow(0 10px 14px rgba(31, 95, 85, 0.22)); }
+.lb-soft .lb-sign { border: 0; background: #fff; box-shadow: 0 3px 8px rgba(31, 95, 85, 0.25); border-radius: 50%; }
+.lb-soft .lb-sign::after { border: 0; bottom: -3px; width: 6px; height: 6px; }
+.lb-soft .lb-sign svg { fill: #ff7a59; }
+.lb-soft .lb-today { font-weight: 600; font-size: 20px; line-height: 1.1; }
+.lb-soft .lb-sub { font-size: 14px; color: #5b8a80; font-weight: 500; display: flex; align-items: center; }
+.lb-soft .lb-play { width: min(100%, 360px); background: #33b3a2; color: #fff; font-weight: 600; font-size: 19px; letter-spacing: 0.08em; text-transform: uppercase; border-radius: 16px; box-shadow: 0 5px 0 #1f8a7b; margin-top: 4px; }
+.lb-soft .lb-play:active { box-shadow: 0 2px 0 #1f8a7b; }
+.lb-soft .lb-meta { font-size: 12px; color: #5b8a80; }
+
+/* =============================================================================================
+   In the game: the loading screen is the card with a waiting line in place of the button, and the
+   returning player's home screen shows the same logo.
+   ============================================================================================= */
+.cc-boot { position: absolute; inset: 0; z-index: 9500; height: auto; transition: opacity 0.45s ease; }
+.cc-boot-out { opacity: 0; pointer-events: none; }
+/* Full screen is taller than a feed card: keep the parts together around the middle. */
+@media (max-aspect-ratio: 13/10) {
+  .cc-boot { justify-content: center; gap: 10px; padding-top: max(24px, env(safe-area-inset-top)); padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+  .cc-boot .lb-scene { flex: 0 1 min(48vh, 115vw); }
+  .cc-boot.lb-chalk { background: linear-gradient(transparent 62%, #8b5a33 62%, #7a4e2c 100%), radial-gradient(120% 80% at 50% 20%, #f4e8d3, #e3cfb0); }
+  .cc-boot.lb-chalk::after { top: 62%; }
+}
+.lb-wait { min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 16px; font-weight: 700; }
+.lb-wait span { margin-left: 6px; }
+.lb-wait i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: 0.3; animation: lb-dot 1.1s ease-in-out infinite; }
+.lb-wait i:nth-child(2) { animation-delay: 0.18s; }
+.lb-wait i:nth-child(3) { animation-delay: 0.36s; }
+@keyframes lb-dot { 0%, 100% { opacity: 0.3; translate: 0 0; } 40% { opacity: 1; translate: 0 -4px; } }
+.lb-chalk .lb-wait { font-size: 22px; font-weight: 400; color: #f4e8d3; }
+.lb-soft .lb-wait { color: #1f5f55; font-weight: 600; }
+
+.cc-homelogo { pointer-events: none; white-space: nowrap; align-self: flex-start; }
+.lk-juicy .cc-homelogo { font-family: 'Baloo 2', ui-rounded, system-ui, sans-serif; font-size: 34px; margin: 6px 0 0 4px; }
+.lk-calm .cc-homelogo { color: #121212; font-size: 24px; background: rgba(255, 255, 255, 0.84); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border-radius: 12px; padding: 3px 13px 5px; margin-top: 0; }
+.lk-chalk .cc-homelogo { font-family: 'Gochi Hand', cursive; font-size: 27px; color: #f3f0e4; padding: 1px 14px 3px; border: 4px solid #8b5a33; border-radius: 6px; background: radial-gradient(120% 90% at 30% 20%, #3a4d43, #2e3d35); box-shadow: inset 0 0 0 2px #5f3a1e, 0 4px 0 #5f3a1e; rotate: -2deg; }
+.lk-soft .cc-homelogo { font-family: 'Fredoka', ui-rounded, system-ui, sans-serif; font-size: 24px; background: #fff; border-radius: 999px; padding: 3px 15px 5px; box-shadow: 0 3px 10px rgba(31, 95, 85, 0.2); }
+
+/* Wide cards (desktop feed): the room on the left, the words on the right. */
+@media (min-aspect-ratio: 13/10) {
+  .lb { display: grid; grid-template-columns: 1.25fr 1fr; grid-template-rows: auto 1fr; grid-template-areas: 'scene top' 'scene copy'; align-items: center; justify-items: center; column-gap: 18px; padding: 16px 24px; }
+  .lb-scene { grid-area: scene; height: 100%; }
+  .lb > .lb-logo, .lb-board, .lb-top { grid-area: top; align-self: end; }
+  .lb-copy { grid-area: copy; align-self: start; }
+  .lb-calm { grid-template-areas: 'scene copy' 'scene copy'; }
+  .lb-calm .lb-copy { align-self: center; }
+  .lb-calm .lb-scene { height: 80%; }
+  .lb-chalk { background: radial-gradient(120% 80% at 50% 20%, #f4e8d3, #e3cfb0); }
+  .lb-chalk::after { display: none; }
+  .lb-chalk .lb-meta { color: #3b2a20; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lb *, .lb *::before, .lb *::after { animation: none !important; }
+  .lb-sign { opacity: 1; }
+}
