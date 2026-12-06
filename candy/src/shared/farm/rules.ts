@@ -2,6 +2,7 @@
 // the server runs the same actions on its own copy and that copy is the truth.
 import { makeRng } from '../core';
 import { STALL_MAX, STALL_START, slotPrice, todayPrice, type Sale } from './market';
+import { RUSH_GATE, rushPlan } from './rush';
 import {
   BASKET_FADE,
   BASKET_FLOOR,
@@ -66,6 +67,8 @@ export type Farm = {
   mult: Partial<Record<CandyId, number>>;
   sales: Sale[];
   unread: number;
+  /** Set only on a Daily Rush farm: trucks come from the day's fixed plan instead of the clock. */
+  rush?: { day: string; start: number; end: number; next: number };
 };
 
 export type Action =
@@ -129,7 +132,7 @@ export const newFarm = (seed: string, now: number): Farm => {
     unread: 0,
   };
   // The first truck asks for two lollipops: the very first thing a newcomer can grow.
-  f.trucks.push(makeTruck(f, [{ c: 'lollipop', q: 2 }]));
+  f.trucks.push(makeTruck(f, [{ c: 'lollipop', q: 2 }], true));
   f.nextTruckAt = now + truckRules(1).every * 1000;
   return f;
 };
@@ -146,7 +149,7 @@ export const canFill = (f: Farm, t: Truck): boolean => t.items.every((it) => hav
 /** The speed tip a truck would add if filled now. */
 export const tipFor = (t: Truck): number => Math.round(t.pay * TIP_MAX * Math.max(0, t.wait / t.waitMax));
 
-const makeTruck = (f: Farm, fixed?: { c: CandyId; q: number }[]): Truck => {
+const makeTruck = (f: Farm, fixed?: { c: CandyId; q: number }[], patient = false): Truck => {
   const lv = level(f);
   const r = truckRules(lv);
   const rng = makeRng(`${f.seed}:truck:${f.truckSeq}`);
@@ -170,7 +173,7 @@ const makeTruck = (f: Farm, fixed?: { c: CandyId; q: number }[]): Truck => {
   const slowest = Math.max(...items.map((it) => CANDY[it.c].grow));
   const qty = items.reduce((s, it) => s + it.q, 0);
   // The very first truck waits a long time: a newcomer is still learning to plant and water.
-  const waitMax = fixed ? 240 : Math.max(60, Math.round(r.slack * (slowest + 6 * qty)));
+  const waitMax = patient ? 240 : Math.max(f.rush ? 30 : 60, Math.round(r.slack * (slowest + 6 * qty)));
   f.truckSeq += 1;
   f.stats.trucks += 1;
   return { id: f.truckSeq, items, pay, wait: waitMax, waitMax };
@@ -178,6 +181,20 @@ const makeTruck = (f: Farm, fixed?: { c: CandyId; q: number }[]): Truck => {
 
 /** Trucks arrive on their own rhythm in real time, even while you are away, until the gate is full. */
 const arrive = (f: Farm, now: number, ev: FarmEvent[]): void => {
+  if (f.rush) {
+    // Daily Rush: the day's trucks arrive at fixed seconds after the start, the same for everyone.
+    const plan = rushPlan(f.rush.day);
+    const t = (Math.min(now, f.rush.end) - f.rush.start) / 1000;
+    while (f.rush.next < plan.trucks.length && plan.trucks[f.rush.next]!.at <= t) {
+      if (f.trucks.length < RUSH_GATE) {
+        const truck = makeTruck(f, plan.trucks[f.rush.next]!.items);
+        f.trucks.push(truck);
+        ev.push({ e: 'truckIn', id: truck.id });
+      } else f.stats.missed += 1;
+      f.rush.next += 1;
+    }
+    return;
+  }
   const every = truckRules(level(f)).every * 1000;
   if (now < f.nextTruckAt) return;
   const due = Math.floor((now - f.nextTruckAt) / every) + 1;
@@ -204,6 +221,7 @@ const storeBasket = (f: Farm, ev: FarmEvent[], auto: boolean): void => {
 /** Applies one action at time `now`, changing `f` in place. Invalid actions are skipped with a 'rejected' event. */
 export const step = (f: Farm, a: Action, now: number, ev: FarmEvent[]): void => {
   arrive(f, now, ev);
+  if (f.rush && (now > f.rush.end || now < f.rush.start)) return reject(ev, a.t, 'rush over');
   const lvBefore = level(f);
   switch (a.t) {
     case 'tick': {
@@ -402,3 +420,20 @@ export const normalize = (f: Farm): Farm => {
 };
 
 export { CANDY_IDS };
+
+/** A fresh Daily Rush farm for a day, starting at `start`. Seeds are free; only trucks matter. */
+export const newRushFarm = (day: string, start: number): Farm => {
+  const plan = rushPlan(day);
+  const f = newFarm(`rush:${day}`, start);
+  f.coins = 0;
+  f.fert = 0;
+  f.trucks = [];
+  f.truckSeq = 0;
+  f.stats.trucks = 0;
+  f.unlocked = [...plan.candies];
+  f.seeds = Object.fromEntries(plan.candies.map((c) => [c, 999]));
+  f.plots = plan.plots.map((p) => ({ ...p, stage: 'empty' as const }));
+  f.rush = { day, start, end: start + plan.length * 1000, next: 0 };
+  arrive(f, start, []);
+  return f;
+};

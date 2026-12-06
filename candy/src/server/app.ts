@@ -3,6 +3,7 @@
 import { Hono } from 'hono';
 import { farmRoutes } from './farm';
 import { marketRoutes } from './market';
+import { rushRoutes } from './rush';
 import { createDailyPost } from './posts';
 import type { Services } from './services';
 
@@ -11,6 +12,7 @@ export const buildApp = (svc: Services) => {
 
   app.route('/api/farm', farmRoutes(svc));
   app.route('/api/market', marketRoutes(svc));
+  app.route('/api/rush', rushRoutes(svc));
 
   app.get('/api/whoami', async (c) => {
     const user = await svc.user();

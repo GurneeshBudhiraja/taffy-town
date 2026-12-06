@@ -10,7 +10,15 @@ const LOCAL_KEY = 'candyfarm:offline';
 const FLUSH_MS = 700;
 const TICK_MS = 1000;
 
-export class FarmStore {
+/** What the farm screen needs from whatever runs the farm (your farm, or a Daily Rush). */
+export type FarmLike = {
+  readonly farm: Farm;
+  act(a: Action): FarmEvent[];
+  now(): number;
+  readonly offline: boolean;
+};
+
+export class FarmStore implements FarmLike {
   user: string | null = null;
   offline = false;
   ready = false;
@@ -27,6 +35,8 @@ export class FarmStore {
   private lastTick = 0;
   /** True while a market request runs; batches wait so the two never overwrite each other. */
   private busy = false;
+  /** While a Daily Rush runs, your own farm's clock stands still (trucks wait, nothing melts). */
+  paused = false;
 
   now = (): number => Date.now() + this.offset;
 
@@ -112,7 +122,7 @@ export class FarmStore {
     const t = Date.now();
     const dt = Math.min(5, (t - this.lastTick) / 1000);
     this.lastTick = t;
-    if (document.visibilityState === 'hidden' || dt <= 0) return;
+    if (document.visibilityState === 'hidden' || dt <= 0 || this.paused) return;
     this.act({ t: 'tick', dt });
   }
 
@@ -158,6 +168,27 @@ export class FarmStore {
     this.cache = null;
     this.emit();
     if (this.pending.length) this.scheduleFlush();
+  }
+
+  /** Sends what is pending, then takes a fresh copy of the farm from the server. */
+  async reload(): Promise<void> {
+    if (this.offline) return;
+    while (this.inflight.length || this.busy) await new Promise((r) => setTimeout(r, 60));
+    await this.flush();
+    while (this.inflight.length) await new Promise((r) => setTimeout(r, 60));
+    this.busy = true;
+    try {
+      const res = await fetch('/api/farm/state');
+      if (res.ok) {
+        const data = (await res.json()) as FarmResponse;
+        this.confirmed = data.farm;
+        this.offset = data.now - Date.now();
+        this.cache = null;
+        this.emit();
+      }
+    } finally {
+      this.busy = false;
+    }
   }
 
   /**

@@ -99,3 +99,18 @@ test('the same farm and actions give the same trucks (client and server agree)',
   const b = applyAll(newFarm('same', T0), [{ t: 'store', at: at(400) }]).farm;
   assert.deepEqual(a.trucks, b.trucks);
 });
+
+test('daily rush: same day gives the same plan, and trucks only come from the plan', async () => {
+  const { rushPlan } = await import('./rush');
+  const { newRushFarm, applyAll: run } = await import('./rules');
+  assert.deepEqual(rushPlan('2026-12-08'), rushPlan('2026-12-08'));
+  assert.notDeepEqual(rushPlan('2026-12-08').trucks, rushPlan('2026-12-09').trucks);
+  const start = Date.parse('2026-12-08T10:00:00Z');
+  const f = newRushFarm('2026-12-08', start);
+  const r = run(f, [{ t: 'store', at: start + 60_000 }]);
+  const due = rushPlan('2026-12-08').trucks.filter((t) => t.at <= 60).length;
+  assert.equal(r.farm.stats.trucks + r.farm.stats.missed, due);
+  // Nothing counts after the rush ends.
+  const late = run(r.farm, [{ t: 'plant', i: 0, at: start + 200_000 }]);
+  assert.ok(late.events.some((e) => e.e === 'rejected'));
+});
