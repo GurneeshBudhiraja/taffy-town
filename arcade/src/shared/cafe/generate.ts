@@ -29,7 +29,7 @@ export const templateFor = (day: string): TemplateId => {
 // each day picks its count from a range, so the week still leans easy-to-hard but the exact number
 // is a surprise. Days before the switch keep their original puzzles.
 const GUESTS_BY_WEEKDAY = [9, 5, 6, 6, 7, 7, 8];
-const GUEST_RANGE: [number, number][] = [[8, 9], [4, 6], [5, 8], [5, 8], [5, 8], [5, 8], [7, 9]];
+const GUEST_RANGE: [number, number][] = [[8, 9], [5, 6], [5, 8], [5, 8], [5, 8], [5, 8], [7, 9]];
 const RANGES_FROM = '2026-12-07';
 const DIFFICULTY: Record<number, Difficulty> = { 4: 'easy', 5: 'easy', 6: 'easy', 7: 'medium', 8: 'hard', 9: 'rush' };
 /** Most complete seatings a finished puzzle may have. */
