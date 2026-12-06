@@ -200,7 +200,7 @@ def window(name, x0, x1, z0, z1, wall_y, outside=True):
     box(f'{name}-sill', (cx, wall_y - 0.11, z0 - 0.02), (x1 - x0 + 0.16, 0.2, 0.04))
     box(f'{name}-glass', (cx, fy + 0.01, cz), (x1 - x0 - 0.02, 0.005, z1 - z0 - 0.02), 'glass', bevel=0)
     if outside:
-        box(f'{name}-sky', (cx, wall_y + 0.36, cz - 0.05), (x1 - x0 + 0.45, 0.02, z1 - z0 + 0.25), 'sky', bevel=0)
+        box(f'{name}-sky', (cx, wall_y + 0.26, cz - 0.08), (x1 - x0 + 0.3, 0.02, z1 - z0 + 0.12), 'sky', bevel=0)
 
 
 def wall_with_holes(name, c, s, holes):
