@@ -57,6 +57,22 @@
   #live { font-size: 12px; color: #8b9199; }
   #live.flash { color: #7ee07a; }
   /* Narrow window: the controls become one row above the phone. */
+  /* Reddit web: no phone, just Reddit's dark page around the card or the game window. */
+  .phone.web { padding: 0; border-radius: 14px; background: #0e1113; box-shadow: 0 30px 80px rgba(0,0,0,.55); }
+  .phone.web .screen { border-radius: 14px; background: #0e1113; }
+  .wfeed { flex: 1; padding: 24px 29px; background: #0e1113; color: #d7dadc; }
+  .wpost { border-radius: 16px; padding: 12px 0 8px; }
+  .wmeta { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #8ba2ad; padding: 0 0 6px; }
+  .wmeta b { color: #d7dadc; }
+  .wdot { width: 24px; height: 24px; border-radius: 50%; background: #3fc1c9; }
+  .wtitle { font-size: 22px; font-weight: 600; color: #fff; margin: 4px 0 12px; }
+  .wcard { display: block; width: 602px; height: 512px; border: 0; border-radius: 16px; background: #fff; }
+  .wactions { display: flex; gap: 8px; padding: 12px 0 0; }
+  .wactions span { padding: 7px 14px; border-radius: 18px; background: #2a3236; font-size: 13px; font-weight: 600; }
+  .wmodal { flex: 1; display: flex; flex-direction: column; background: #0e1113; }
+  .whead { height: 70px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 16px 0 24px; color: #fff; font-size: 22px; font-weight: 600; }
+  .wright { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #d7dadc; }
+  .wx { width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: #fff; font-size: 18px; cursor: pointer; }
   @media (max-width: 760px) {
     body { flex-direction: column; gap: 12px; padding: 12px; }
     .panel { order: -1; width: 100%; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 8px; }
@@ -95,6 +111,10 @@
 <script>
 // Sizes are CSS pixels, as the Reddit app's web view gets them.
 const DEVICES = {
+  // Reddit web (desktop): the game window's size as Reddit's own Desktop / Mobile switch gives it;
+  // the feed card is 602 × 512 there.
+  webDesktop: { name: 'Reddit web · Desktop window', w: 724, h: 596, web: true },
+  webMobile: { name: 'Reddit web · Mobile window', w: 375, h: 596, web: true },
   iphone16: { name: 'iPhone 16', w: 393, h: 852, top: 54, bottom: 34, island: true },
   iphone16max: { name: 'iPhone 16 Pro Max', w: 440, h: 956, top: 62, bottom: 34, island: true },
   iphonese: { name: 'iPhone SE', w: 375, h: 667, top: 20, bottom: 0, flat: true },
@@ -102,12 +122,13 @@ const DEVICES = {
   galaxys24: { name: 'Galaxy S24', w: 360, h: 780, top: 32, bottom: 24 },
 };
 const saved = JSON.parse(localStorage.getItem('cf-phone') || '{}');
-const st = { device: saved.device || 'iphone16', view: saved.view || 'game', user: saved.user ?? 'alice', skew: 0 };
+const st = { device: saved.device || 'webDesktop', view: saved.view || 'game', user: saved.user ?? 'alice', skew: 0 };
 const save = () => localStorage.setItem('cf-phone', JSON.stringify({ device: st.device, view: st.view, user: st.user }));
 
 const $ = (id) => document.getElementById(id);
 const dev = $('device');
 for (const [k, d] of Object.entries(DEVICES)) dev.add(new Option(`${d.name} · ${d.w}×${d.h}`, k));
+if (!DEVICES[st.device]) st.device = 'webDesktop';
 
 const query = () => {
   const q = new URLSearchParams();
@@ -130,9 +151,11 @@ function render() {
   const phone = $('phone');
   const screen = $('screen');
   phone.classList.toggle('flat', !!d.flat);
+  phone.classList.toggle('web', !!d.web);
+  const q = query();
+  if (d.web) return renderWeb(d, q);
   screen.style.width = d.w + 'px';
   screen.style.height = d.h + 'px';
-  const q = query();
   const home = d.bottom ? `<div class="home ${st.view === 'game' ? 'light' : ''}"></div>` : '';
   const island = d.island ? '<div class="island"></div>' : '';
   if (st.view === 'feed') {
@@ -161,6 +184,42 @@ function render() {
         <iframe class="full" id="full" src="game.html?${q}" allow="fullscreen"></iframe>
         <div style="height:${d.bottom}px;background:#000;flex:none"></div>
       </div>${home}`;
+    $('close').onclick = () => setView('feed');
+  }
+  fit();
+  dev.value = st.device;
+  $('user').value = st.user;
+  for (const b of $('view').children) b.classList.toggle('on', b.dataset.v === st.view);
+}
+
+// Reddit web: the feed with its 602 × 512 card, or the game in Reddit's dark window.
+function renderWeb(d, q) {
+  const screen = $('screen');
+  if (st.view === 'feed') {
+    screen.style.width = '660px';
+    screen.style.height = '700px';
+    screen.innerHTML = `
+      <div class="wfeed">
+        <div class="wpost">
+          <div class="wmeta"><span class="wdot"></span><b>test-hack-26-02</b> · App · 7 hr. ago</div>
+          <div class="wtitle">Candy Farm · Day 7</div>
+          <iframe class="wcard" id="card" src="splash.html?${q}"></iframe>
+          <div class="wactions"><span>⇧ 1 ⇩</span><span>💬 0</span><span>Share</span></div>
+        </div>
+      </div>`;
+    $('card').addEventListener('load', (e) => {
+      try {
+        if (e.target.contentWindow.location.pathname.endsWith('game.html')) setView('game');
+      } catch {}
+    });
+  } else {
+    screen.style.width = d.w + 'px';
+    screen.style.height = d.h + 70 + 'px';
+    screen.innerHTML = `
+      <div class="wmodal">
+        <div class="whead"><span>Candy Farm · Day 7</span><span class="wright">⋯ &nbsp; ${d.w > 500 ? 'Desktop' : 'Mobile'} ▾ <button class="wx" id="close" title="Close">✕</button></span></div>
+        <iframe class="full" id="full" src="game.html?${q}" style="height:${d.h}px;flex:none"></iframe>
+      </div>`;
     $('close').onclick = () => setView('feed');
   }
   fit();

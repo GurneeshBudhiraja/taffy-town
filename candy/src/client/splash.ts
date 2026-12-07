@@ -2,6 +2,9 @@
 import '@fontsource/fredoka/600.css';
 import './splash.css';
 import { openGame } from './lib/platform';
+import { startReport } from './lib/report';
+
+startReport('card');
 
 const root = document.getElementById('root')!;
 root.innerHTML = `<div class="sp"><h1>Candy Farm</h1><p>Grow candy. Fill the trucks.</p><button id="play" type="button">Play</button></div>`;

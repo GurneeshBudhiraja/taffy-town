@@ -14,6 +14,9 @@ import './farm/looks.css';
 import { createRoot } from 'react-dom/client';
 import { App } from './farm/App';
 import { store } from './farm/store';
+import { startReport } from './lib/report';
+
+startReport('game');
 
 createRoot(document.getElementById('root')!).render(<App />);
 void store.load();

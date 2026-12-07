@@ -14,6 +14,14 @@ export const buildApp = (svc: Services) => {
   app.route('/api/market', marketRoutes(svc));
   app.route('/api/rush', rushRoutes(svc));
 
+  // The client's screen size and errors, written to the app log (read with `devvit logs`).
+  app.post('/api/report', async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+    const clean = Object.fromEntries(Object.entries(body).slice(0, 12).map(([k, v]) => [k.slice(0, 20), typeof v === 'string' ? v.slice(0, 300) : typeof v === 'number' || typeof v === 'boolean' ? v : null]));
+    console.log(`[report] ${JSON.stringify(clean)}`);
+    return c.json({ ok: true });
+  });
+
   app.get('/api/whoami', async (c) => {
     const user = await svc.user();
     return c.json({ user: user.name, postData: svc.postData(), postId: svc.postId() });
