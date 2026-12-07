@@ -46,11 +46,11 @@ To see it locally with the same window sizes: `npm --prefix candy run phone`, th
 14. **Pine woods** around the farm (zoom out to see them), kept clear of the land you can buy next.
 15. **The swipe "knife"**: dragging a bubble across plots leaves a trail that follows your finger (white
     slash for picking, blue for watering, wheat for sowing).
-17. **Help a neighbour**: on someone's farm, tap a thirsty plot to water it for them (five a day, +2 coins
-    each); they see who helped on their welcome-back card.
 16. **Town**: a new menu button. Visit other Redditors' farms (most recently active first), read-only with
     drag and zoom. Granny Taffy's own 16-plot farm is always there, so a lone judge has something to
     visit on day one (game-made content, labelled as hers, never fake players).
+17. **Help a neighbour**: on someone's farm, tap a thirsty plot to water it for them (five a day, +2 coins
+    each); they see who helped on their welcome-back card.
 
 ## Bugs found and fixed
 - The intro never told the game it had finished, so later cards (like "while you were away") never
