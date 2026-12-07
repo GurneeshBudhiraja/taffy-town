@@ -1,0 +1,59 @@
+# Overnight report: Candy Farm, 7 December
+
+Everything below is live on the test subreddit (r/test_hack_26_dev2, app `test-hack-26-02`) and pushed
+on branch `candy`. Open the Candy Farm post on Reddit web; choose **Desktop** in Reddit's window menu
+for the 724 × 596 layout it was designed for.
+
+To see it locally with the same window sizes: `npm --prefix candy run phone`, then http://localhost:5210
+(choose a size, "In the feed" or "Game open", and a Look).
+
+## What changed, in the order you will meet it
+
+1. **Feed card** (`shots/1-feed-card.jpg`): a farm rendered in Blender from the game's own models, the
+   name coming in letter by letter, the day, and one line about your own farm ("2 trucks are waiting at
+   your farm"). New players see Granny Taffy waving: "Granny Taffy needs a hand on your new farm".
+2. **Intro**: the same picture and name while the game loads (it is the loading screen), then the camera
+   glides down onto the farm and the buttons slide in. Shorter on the second visit of the day.
+3. **Granny Taffy, the guide** (`shots/2-farm-granny.jpg`): a low-poly farmer made in Blender (three
+   poses). Seven short steps, each waiting for you to do the thing: sow, water, the second plot, wait,
+   pick, open the van, load it. A ring and an arrow mark the plot she means. Skippable; never repeats.
+   Research and options: `guide-granny-taffy.md`.
+4. **New look** (`phase-1-look.md`): Fraunces + DM Sans instead of the rounded kids' fonts, calm cream
+   panels with real shadows, sharp-cornered buttons (as you asked), no pulsing, buttons that say what
+   they do and the price ("Buy 5 · 5", or "Need 6 more"). Sheets are a centred panel on desktop.
+   Two alternatives to compare: `looks.md` (dark, candy shop). My pick is still cream.
+5. **Trucks** (`phase-2-trucks.md`): a loading bay along the bottom. Vans (rendered from a Blender model,
+   four paints) drive in, park with their order on a tag, and the tag turns green when you have it all.
+   Tap a van for its checklist (where each candy is, Buy for what is missing, pay and speed bonus) and
+   one **Load** button: crates drop in, coins pop, it drives off. The Daily Rush uses the same bay; there
+   a tap loads a full van straight away.
+6. **Icons from Blender** (`phase-4-icons.md`): all ten candies, seed sack, pantry jar, market basket,
+   stall and the grow-boost bottle are renders of 3D models in the farm's style.
+7. **World** (`phase-5-world.md`): the locked land is now a clean square ring, candy is bigger, labels
+   sit clear of the candy, picking throws a little burst, melted crops sink.
+8. **While you were away**: a card after 5+ minutes away (trucks that came or left, ripe plots, stall
+   sales, basket stored).
+9. **Sound**: small effects made in the browser (sow, water, pick, coins, a horn when a van arrives).
+   Speaker button top left mutes for good.
+10. **Candy Co-op**: sell stored candy at half price from the Pantry, so surplus is never wasted.
+
+## Bugs found and fixed
+- The intro never told the game it had finished, so later cards (like "while you were away") never
+  showed. Fixed.
+- The game sent the clock to the server every second; now every 5 s (real actions still go at once).
+- From the stress test (bot plays the real rules for simulated weeks, `candy/tools/sim/economy.ts`,
+  27 tests): up to 28% of trucks at level 8+ could not be grown in time (now 0%); a broke farm could get
+  stuck (Granny now leaves seeds); malformed actions could corrupt a farm (now refused); levels ran out in
+  about 2 hours (later levels now take longer).
+- Pointer capture could throw on some browsers and break a tap; guarded.
+- Game script 283 → 246 KB gzipped (pictures are separate cached files now).
+
+## Measured on Reddit (from the size report in the logs)
+Feed card 602 × 512. Game window 375 × 596 at first ("Mobile" in Reddit's menu), 724 × 596 on "Desktop".
+The app cannot choose Reddit's Desktop/Mobile setting, so both layouts work.
+
+## For you to do before the deadline (8 Dec, 6 pm Pacific)
+- Look through it on Reddit web and your phone; tell me what to change.
+- Create the final app with its permanent name and install it on a public subreddit for judges.
+- Record the under-one-minute video (shot list in `docs/devpost-draft.md`).
+- Fill in Devpost from `docs/devpost-draft.md` and submit. I have not submitted anything.
