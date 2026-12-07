@@ -223,6 +223,7 @@ button:disabled { cursor: default; opacity: 0.45; }
 .b3.seed.none { opacity: 0.5; filter: grayscale(1); }
 .b3.water { padding: 5px; border-radius: 50%; background: #dff3ff; animation: cf3-bob 1.2s ease-in-out infinite; }
 .b3.time.fert { background: #efe4ff; }
+.b3.pick { padding: 4px 5px; border-radius: 50%; background: #fff3a0; animation: cf3-bob 1.4s ease-in-out infinite; }
 .b3.melt { background: #ff4d6d; color: #fff; animation: cf3-bob 0.5s ease-in-out infinite; }
 .b3.price { background: rgba(255, 255, 255, 0.8); color: #8a6a55; font-size: 12px; }
 .b3.price.can { background: #fff3a0; color: var(--ink); }

@@ -400,10 +400,10 @@ const Hint = ({ farm, now }: { farm: Farm; now: number }) => {
     text = "The truck is ready: tap Load";
   else if (farm.stats.harvested === 0) {
     const p = farm.plots[0]!;
-    if (p.stage === "empty") text = "Tap a plot to plant a lollipop";
+    if (p.stage === "empty") text = "Tap a plot to plant · drag to look around";
     else if (p.stage === "dry") text = "Tap it again to water it";
     else if (!isRipe(p, now)) text = "Growing… plant and water the others too";
-    else text = "Ripe! Swipe across the plots to harvest";
+    else text = "Ripe! Tap it to pick, or drag the basket across them all";
   } else if (farm.stats.delivered === 0 && farm.basket.length)
     text = "Grow one more, or tap Store to keep candy fresh";
   if (!text) return null;

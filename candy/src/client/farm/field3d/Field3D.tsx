@@ -1,7 +1,9 @@
-// The farm field in 3D. Gestures:
-// - a drag that starts on a plot is a swipe: plant / water / pick everything it crosses
-// - a drag that starts anywhere else moves the view; two fingers zoom (and move)
-// - a long press on an empty plot opens its card; a tap on locked land opens the buy card
+// The farm field in 3D. Gestures on the farm:
+// - a tap on a plot does its next step (plant / water / pick); a long press opens its card
+// - a drag moves the land; two fingers zoom (and move); a tap on locked land opens the buy card
+// - a drag that starts on a plot's bubble (seed, drop, basket) is a swipe: it does that step to
+//   every plot it crosses
+// In a Daily Rush the land hardly moves, so any drag that starts on a plot is a swipe.
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode, type WheelEvent } from 'react';
 import { plotPrice } from '../../../shared/farm/candies';
 import { isRipe, type Farm } from '../../../shared/farm/rules';
@@ -52,7 +54,9 @@ export const Field = ({ st: fs, farm, now, pops, onSheet }: { st: FarmLike; farm
     zoom0: number;
     longFired: boolean;
     last: { x: number; y: number } | null;
-  }>({ pts: new Map(), mode: 'none', start: { x: 0, y: 0 }, plot: null, frontier: null, tool: null, done: new Set(), timer: null, pinch0: 0, zoom0: 15, longFired: false, last: null });
+    /** From the finger to the plot point it works on (a bubble floats above its plot). */
+    off: { x: number; y: number };
+  }>({ pts: new Map(), mode: 'none', start: { x: 0, y: 0 }, plot: null, frontier: null, tool: null, done: new Set(), timer: null, pinch0: 0, zoom0: 15, longFired: false, last: null, off: { x: 0, y: 0 } });
 
   const doTool = (i: number, tool: Tool): boolean => {
     const f = fs.farm;
@@ -84,13 +88,33 @@ export const Field = ({ st: fs, farm, now, pops, onSheet }: { st: FarmLike; farm
     st.done = new Set();
     st.longFired = false;
     st.last = null;
+    st.off = { x: 0, y: 0 };
     scene.panStart(e.clientX, e.clientY);
     const hit = scene.pick(e.clientX, e.clientY);
     st.plot = hit && 'plot' in hit ? hit.plot : null;
     st.frontier = hit && 'frontier' in hit ? hit.frontier : null;
     st.mode = st.plot !== null ? 'press' : 'pan';
     st.tool = null;
-    if (st.plot !== null) {
+    const handle = build ? bubbleAt(e.clientX, e.clientY) : null;
+    if (handle) {
+      // A drag from a bubble works on every plot of that kind it crosses.
+      st.plot = handle.i;
+      st.tool = handle.tool;
+      st.off = { x: handle.x - e.clientX, y: handle.y - e.clientY };
+      if (doTool(handle.i, handle.tool)) st.done.add(handle.i);
+      st.mode = 'swipe';
+    } else if (build && st.plot !== null) {
+      // On the farm a plot waits for the finger to lift (a tap) or move (the land moves).
+      const i = st.plot;
+      st.tool = toolFor(fs.farm, fs.farm.plots[i]!, fs.now());
+      st.timer = window.setTimeout(() => {
+        if (st.mode === 'press') {
+          st.longFired = true;
+          st.mode = 'none';
+          onSheet({ k: 'plot', i });
+        }
+      }, 600);
+    } else if (st.plot !== null) {
       const i = st.plot;
       st.tool = toolFor(fs.farm, fs.farm.plots[i]!, fs.now());
       if (st.tool === 'water' || st.tool === 'harvest') {
@@ -123,7 +147,7 @@ export const Field = ({ st: fs, farm, now, pops, onSheet }: { st: FarmLike; farm
     const far = Math.hypot(e.clientX - st.start.x, e.clientY - st.start.y) > 8;
     if (st.mode === 'press' && far) {
       if (st.timer) window.clearTimeout(st.timer);
-      if (st.tool) {
+      if (st.tool && !build) {
         st.mode = 'swipe';
         if (doTool(st.plot!, st.tool)) st.done.add(st.plot!);
       } else st.mode = 'pan';
@@ -133,7 +157,7 @@ export const Field = ({ st: fs, farm, now, pops, onSheet }: { st: FarmLike; farm
       const from = st.last ?? st.start;
       const n = Math.max(1, Math.ceil(Math.hypot(e.clientX - from.x, e.clientY - from.y) / 16));
       for (let k = 1; k <= n; k++) {
-        const hit = scene.groundHit(from.x + ((e.clientX - from.x) * k) / n, from.y + ((e.clientY - from.y) * k) / n);
+        const hit = scene.groundHit(from.x + ((e.clientX - from.x) * k) / n + st.off.x, from.y + ((e.clientY - from.y) * k) / n + st.off.y);
         if (hit && 'plot' in hit && !st.done.has(hit.plot) && doTool(hit.plot, st.tool)) st.done.add(hit.plot);
       }
       st.last = { x: e.clientX, y: e.clientY };
@@ -165,6 +189,20 @@ export const Field = ({ st: fs, farm, now, pops, onSheet }: { st: FarmLike; farm
     if (st.pts.size === 0) st.mode = 'none';
   };
 
+  /** The plot whose bubble is under the finger, and what that bubble does. */
+  const bubbleAt = (cx: number, cy: number): { i: number; tool: Tool; x: number; y: number } | null => {
+    for (const el of overlay.current?.querySelectorAll<HTMLElement>('[data-tool]') ?? []) {
+      const r = el.getBoundingClientRect();
+      if (cx < r.left - 8 || cx > r.right + 8 || cy < r.top - 8 || cy > r.bottom + 8) continue;
+      const a = el.closest<HTMLElement>('[data-a]')?.dataset.a;
+      const i = fs.farm.plots.findIndex((p) => `${p.x},${p.y}` === a);
+      const tool = el.dataset.tool as Tool;
+      const p = fs.farm.plots[i];
+      if (p && scene && toolFor(fs.farm, p, fs.now()) === tool) return { i, tool, ...scene.plotOnScreen(p.x, p.y) };
+    }
+    return null;
+  };
+
   const wheel = (e: WheelEvent) => {
     scene?.setZoom(scene.getZoom() * (1 + e.deltaY * 0.0012));
   };
@@ -179,20 +217,30 @@ export const Field = ({ st: fs, farm, now, pops, onSheet }: { st: FarmLike; farm
     if (p.stage === 'empty') {
       const none = (farm.seeds[p.candy] ?? 0) < 1;
       el = (
-        <span className={`b3 seed ${none ? 'none' : ''}`}>
+        <span className={`b3 seed ${none ? 'none' : ''}`} data-tool={none ? undefined : 'plant'}>
           <CandyArt c={p.candy} size={26} />
         </span>
       );
     } else if (p.stage === 'dry') {
       el = (
-        <span className="b3 water">
+        <span className="b3 water" data-tool="water">
           <Drop size={18} />
         </span>
       );
     } else if (!ripe) {
       el = <span className={`b3 time ${p.fert ? 'fert' : ''}`}>{secs((p.readyAt ?? now) - now)}</span>;
     } else if (p.melt !== undefined && p.melt <= 10) {
-      el = <span className="b3 melt">Melting {Math.ceil(p.melt)}s</span>;
+      el = (
+        <span className="b3 melt" data-tool="harvest">
+          Melting {Math.ceil(p.melt)}s
+        </span>
+      );
+    } else if (build) {
+      el = (
+        <span className="b3 pick" data-tool="harvest">
+          <PickIcon />
+        </span>
+      );
     }
     const pp = pops.filter((x) => x.i === i);
     if (el || pp.length)
@@ -261,3 +309,13 @@ const Stats = ({ scene }: { scene: FarmScene }) => {
     </div>
   );
 };
+
+/** A small basket: drag it across ripe crops to pick them all. */
+const PickIcon = () => (
+  <svg width="20" height="18" viewBox="0 0 20 18" aria-hidden="true">
+    <path d="M5 7 Q10 -1 15 7" fill="none" stroke="#b7713a" strokeWidth="2.2" strokeLinecap="round" />
+    <path d="M1.5 7h17l-2.2 9.2a1.6 1.6 0 0 1-1.6 1.3H5.3a1.6 1.6 0 0 1-1.6-1.3z" fill="#e89a52" />
+    <path d="M1.5 7h17v2.4h-17z" fill="#c97a38" />
+    <path d="M7 11v4M10 11v4M13 11v4" stroke="#c97a38" strokeWidth="1.4" strokeLinecap="round" />
+  </svg>
+);

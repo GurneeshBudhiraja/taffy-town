@@ -449,19 +449,42 @@ export class FarmScene {
   private refreshBounds(build: boolean): void {
     const ps = this.farm?.plots ?? [];
     if (!ps.length) return;
-    const m = build ? S * 0.5 : S * 0.1;
+    // On the farm the view can move out until the locked land around the plots is in the middle.
+    const m = build ? S : S * 0.1;
     this.bounds.minX = Math.min(...ps.map((p) => p.x)) * S - m;
     this.bounds.maxX = Math.max(...ps.map((p) => p.x)) * S + m;
     this.bounds.minZ = Math.min(...ps.map((p) => p.y)) * S - m;
     this.bounds.maxZ = Math.max(...ps.map((p) => p.y)) * S + m;
   }
 
-  /** Frames all the plots. */
+  /** Frames the plots so they fill the screen between the top bar and the bottom panel. */
   private fit(): void {
-    const b = this.bounds;
-    this.target.set((b.minX + b.maxX) / 2, 0, (b.minZ + b.maxZ) / 2);
-    const span = Math.hypot(b.maxX - b.minX, b.maxZ - b.minZ) + S;
-    this.dist = (span * 1.9) / Math.min(1, this.camera.aspect * 1.6);
+    const ps = this.farm?.plots ?? [];
+    if (!ps.length) return;
+    const x0 = Math.min(...ps.map((p) => p.x)) * S - S / 2;
+    const x1 = Math.max(...ps.map((p) => p.x)) * S + S / 2;
+    const z0 = Math.min(...ps.map((p) => p.y)) * S - S / 2;
+    const z1 = Math.max(...ps.map((p) => p.y)) * S + S / 2;
+    this.target.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
+    const corners = [new THREE.Vector3(x0, OWN_TOP, z0), new THREE.Vector3(x1, OWN_TOP, z0), new THREE.Vector3(x0, OWN_TOP, z1), new THREE.Vector3(x1, OWN_TOP, z1)];
+    this.dist = 12;
+    // The size on screen shrinks about in step with distance, so a few corrections settle it.
+    for (let k = 0; k < 5; k++) {
+      this.place();
+      this.camera.updateMatrixWorld();
+      let l = 1, r = -1, b = 1, t = -1;
+      for (const c of corners) {
+        this.v.copy(c).project(this.camera);
+        l = Math.min(l, this.v.x);
+        r = Math.max(r, this.v.x);
+        b = Math.min(b, this.v.y);
+        t = Math.max(t, this.v.y);
+      }
+      // The land shows as a diamond, so its left and right tips may run a little off the edges:
+      // that way the soil, not the sky, fills the screen.
+      const fill = Math.max((r - l) / 2 / 1.12, (t - b) / 2 / 0.66);
+      this.dist = THREE.MathUtils.clamp(this.dist * fill, DIST_MIN, DIST_MAX);
+    }
     this.place();
   }
 
@@ -508,6 +531,12 @@ export class FarmScene {
     if (!p) return;
     this.target.add(this.panAnchor.clone().sub(p).setY(0));
     this.place();
+  }
+  /** Where the middle of plot (x, y) is on the page. */
+  plotOnScreen(x: number, y: number): { x: number; y: number } {
+    const r = this.box.getBoundingClientRect();
+    this.v.set(x * S, OWN_TOP, y * S).project(this.camera);
+    return { x: r.left + ((this.v.x + 1) / 2) * this.w, y: r.top + ((1 - this.v.y) / 2) * this.h };
   }
   getZoom(): number {
     return this.dist;
