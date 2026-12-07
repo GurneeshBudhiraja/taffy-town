@@ -1,25 +1,30 @@
-/* Candy Farm UI. One set of tokens; the 3D world carries the bright colour, the UI stays calm.
-   Fonts: Fraunces (soft) for the few loud things, DM Sans for everything else. */
+/* Candy Farm UI, in the Lunch Bunch "Reward" look: cream panels with a thick orange rim and a solid
+   shadow under them, chunky rounded buttons (green for the main action), a red ribbon for headlines.
+   Fonts: Baloo 2 for the loud things, Fredoka for everything else. */
 :root {
-  --ink: #2b2118;
-  --ink-2: #6f6257;
-  --ink-3: #9c8f82;
-  --line: #e7dccb;
-  --panel: #fbf6ee;
-  --raised: #fffdf8;
-  --sunk: #f2eadd;
-  --act: #c8364f;
-  --act-d: #a52740;
-  --gold: #e9b949;
-  --good: #3f9e6b;
-  --good-d: #2f7d53;
-  --water: #3f8fd2;
-  --warn: #d8573a;
-  --display: 'Fraunces Variable', Georgia, serif;
-  --ui: 'DM Sans Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --shadow: 0 8px 24px rgba(43, 33, 24, 0.18), 0 1px 2px rgba(43, 33, 24, 0.14);
-  --shadow-s: 0 3px 10px rgba(43, 33, 24, 0.16), 0 1px 1px rgba(43, 33, 24, 0.12);
-  --hi: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  --ink: #5a3415;
+  --ink-2: #8a5a2a;
+  --ink-3: #b08a62;
+  --line: #f6d39d;
+  --panel: #fff8ea;
+  --raised: #fffdf6;
+  --sunk: #fbe7c6;
+  --act: #e8473b;
+  --act-d: #a82a20;
+  --gold: #ffc83a;
+  --good: #5fcb45;
+  --good-d: #2f8f22;
+  --water: #48a6ee;
+  --water-d: #2471b5;
+  --warn: #e2483b;
+  --rim: #e98a26;
+  --rim-d: #b8600f;
+  --cream: linear-gradient(#fffdf6, #ffe9c4);
+  --display: 'Baloo 2', ui-rounded, system-ui, sans-serif;
+  --ui: 'Fredoka', ui-rounded, system-ui, -apple-system, sans-serif;
+  --shadow: 0 5px 0 var(--rim-d), 0 10px 22px rgba(60, 28, 8, 0.2);
+  --shadow-s: 0 3px 0 var(--rim-d), 0 5px 10px rgba(60, 28, 8, 0.14);
+  --hi: inset 0 2px 0 rgba(255, 255, 255, 0.6);
 }
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; height: 100%; }
@@ -303,18 +308,24 @@ button:disabled { cursor: default; }
 .cf-payline { display: flex; align-items: center; gap: 4px; margin: 12px 2px 0; font-size: 13px; color: var(--ink-2); }
 .cf-textbtn { display: block; margin: 6px auto 0; min-height: 36px; padding: 0 12px; font-size: 13px; font-weight: 600; color: var(--ink-3); }
 
-/* ---------------------------------------------------------------- intro */
-.cf-intro { position: absolute; z-index: 100; inset: 0; overflow: hidden; background: #9ccdee; transition: opacity 0.6s ease; }
-.cf-intro > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; animation: intro-push 2.4s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+/* ---------------------------------------------------------------- intro (same look as the feed card) */
+.cf-intro { position: absolute; z-index: 100; inset: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: max(14px, env(safe-area-inset-top)) 14px 18px;
+  background: radial-gradient(120% 85% at 50% 42%, #ffe3a3 0%, #f7a556 58%, #dc6a3a 100%); transition: opacity 0.6s ease; }
+.cf-intro > * { position: relative; z-index: 1; }
+.cf-intro > .cf-intro-rays { position: absolute; z-index: 0; left: 50%; top: 46%; width: 180vmax; height: 180vmax; translate: -50% -50%; background: repeating-conic-gradient(rgba(255, 255, 255, 0.2) 0 9deg, transparent 9deg 18deg); -webkit-mask: radial-gradient(closest-side, #000 20%, transparent 70%); mask: radial-gradient(closest-side, #000 20%, transparent 70%); animation: rays-spin 60s linear infinite; }
+@keyframes rays-spin { to { rotate: 360deg; } }
+.cf-intro > img { flex: 1 1 0; min-height: 0; max-width: 100%; object-fit: contain; filter: drop-shadow(0 12px 14px rgba(40, 20, 10, 0.28)); animation: intro-push 2.4s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 .cf-intro.out { opacity: 0; pointer-events: none; }
-.cf-intro.out > img { scale: 1.18; transition: scale 0.6s ease-in; }
-@keyframes intro-push { from { scale: 1.12; } to { scale: 1.02; } }
-.cf-intro-title { position: absolute; left: 0; right: 0; top: 11%; text-align: center; }
-.cf-intro-title h1 { margin: 0; font-family: var(--display); font-variation-settings: 'SOFT' 100; font-weight: 800; font-size: clamp(44px, 12vw, 76px); line-height: 1; letter-spacing: -0.02em; color: var(--ink); text-shadow: 0 2px 0 rgba(255, 255, 255, 0.45); white-space: nowrap; }
-.cf-intro-title h1 span { display: inline-block; animation: sp-letter 0.75s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+.cf-intro.out > img { scale: 1.25; transition: scale 0.6s ease-in; }
+@keyframes intro-push { from { scale: 0.9; opacity: 0; } 30% { opacity: 1; } to { scale: 1; } }
+.cf-intro-title { flex: none; text-align: center; }
+.cf-intro-title h1 { margin: 6px 0 0; font-family: var(--display); font-weight: 800; font-size: clamp(44px, 12vw, 68px); line-height: 0.9; letter-spacing: 0.01em; color: #fff; -webkit-text-stroke: 8px #6b2f12; paint-order: stroke fill; text-shadow: 0 6px 0 #6b2f12; rotate: -3deg; white-space: nowrap; }
+.cf-intro-title h1 b { color: #ffd23f; font-weight: 800; }
+.cf-intro-title h1 span span, .cf-intro-title h1 b span { display: inline-block; animation: sp-letter 0.75s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
 @keyframes sp-letter { from { opacity: 0; translate: 0 22px; scale: 0.9; } }
-.cf-intro-title i { display: block; width: 72px; height: 3px; margin: 14px auto 0; border-radius: 2px; background: linear-gradient(90deg, rgba(43, 33, 24, 0.5) 0 40%, rgba(43, 33, 24, 0.12) 40%); background-size: 200% 100%; animation: intro-load 1s linear infinite; }
-.cf-intro-title i.done { animation: none; background: rgba(43, 33, 24, 0.5); }
+.cf-intro-load { flex: none; height: 10px; display: grid; place-items: center; }
+.cf-intro-load i { display: block; width: 96px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #fff 0 40%, rgba(255, 255, 255, 0.35) 40%); background-size: 200% 100%; box-shadow: 0 0 0 2px #6b2f12; animation: intro-load 1s linear infinite; }
+.cf-intro-load i.done { animation: none; background: #fff; }
 @keyframes intro-load { to { background-position: -200% 0; } }
 .cf-intro.out .cf-intro-title { translate: 0 -24px; transition: translate 0.6s ease-in; }
 
@@ -335,9 +346,6 @@ button:disabled { cursor: default; }
 .cf-away li > span { width: 38px; display: grid; place-items: center; }
 .cf-away-coins { display: flex; align-items: center; gap: 4px; font-family: var(--display); font-variation-settings: 'SOFT' 100; font-size: 24px; font-weight: 800; color: var(--ink) !important; }
 
-/* ---------------------------------------------------------------- buttons: sharp corners */
-.cf-menu button, .cf-rushbtn, .cf-buy, .cf-list button, .cf-row button, .cf-wide, .cf-chips button, .cf-tabs button,
-.cf-basket button, .cf-load, .cf-step button, .cf-pager button, .cf-close, .rs-go, .cf-say-go, .cf-more, .cf-slots li > button { border-radius: 3px !important; }
 
 /* ---------------------------------------------------------------- Granny Taffy, the guide */
 /* Granny rises from the bottom-left corner; the screen edge cuts her off at the waist. */
@@ -449,9 +457,96 @@ html.skin-shop .cf-menu button, html.skin-shop .cf-coins, html.skin-shop .cf-rus
 .cf-week i { flex: 1; height: 8px; border-radius: 4px; background: var(--sunk); overflow: hidden; }
 .cf-week b { display: block; height: 100%; background: var(--gold); }
 
-/* A thin candy-stripe along the top of panels and cards: the game's own touch on a plain box. */
-.cf-sheet, .rs-card, .cf-say { background: repeating-linear-gradient(-45deg, var(--act) 0 7px, #fffaf2 7px 14px) top / 100% 5px no-repeat, var(--panel); }
-html.skin-dark .cf-sheet, html.skin-dark .rs-card, html.skin-dark .cf-say { background: repeating-linear-gradient(-45deg, var(--act) 0 7px, rgba(255, 255, 255, 0.85) 7px 14px) top / 100% 4px no-repeat, var(--panel); }
-html.skin-shop .cf-sheet, html.skin-shop .rs-card { background: var(--panel); }
-
 .cf-thirsty { display: inline-flex; align-items: center; gap: 3px; margin-top: 3px; width: fit-content; padding: 2px 7px; border-radius: 999px; background: #e6f2fb; color: #2d6fa6; font-size: 11px; font-weight: 700; }
+
+/* ================================================================ the Lunch Bunch "Reward" look
+   Cream with an orange rim and a solid shadow for everything that floats over the farm; green for
+   the one main action, warm yellow for the others, red circles to close. */
+.cf-coins, .cf-rushbtn, .cf-sound, .cf-menu button, .rs-pill, .rs-clock, .cf-visit-name, .cf-next-truck, .cf-more, .cf-next {
+  background: var(--cream); color: var(--ink); border: 3px solid var(--rim); box-shadow: var(--shadow-s), var(--hi); }
+.cf-coins { padding: 3px 13px 3px 5px; }
+.cf-coins b, .cf-rushbtn, .rs-clock, .cf-visit-name { font-family: var(--display); font-weight: 800; }
+.cf-coins b { font-size: 21px; }
+.cf-rushbtn { font-size: 18px; padding: 5px 15px 5px 11px; }
+.cf-sound { border-radius: 12px; color: var(--ink-2); }
+.cf-menu button { border-radius: 14px; color: var(--ink); font-weight: 600; }
+.cf-menu button:active, .cf-coins:active, .cf-rushbtn:active, .cf-sound:active { translate: 0 2px; box-shadow: 0 1px 0 var(--rim-d); }
+.cf-badge { background: linear-gradient(#ff7b6b, var(--act)); border: 2px solid #fff; box-shadow: 0 2px 0 var(--act-d); }
+.rs-clock { font-size: 30px; padding: 0 14px; border-radius: 16px; }
+.rs-clock.hurry { color: var(--act); }
+
+/* Panels */
+.cf-sheet, .rs-card, .cf-say, .cf-basket {
+  background: linear-gradient(#fffdf6, #fff1d8); color: var(--ink); border: 4px solid var(--rim);
+  box-shadow: inset 0 -4px 0 rgba(233, 138, 38, 0.18), 0 5px 0 var(--rim-d), 0 10px 24px rgba(40, 16, 4, 0.22); }
+.cf-sheet { border-radius: 22px 22px 0 0; border-bottom: 0; }
+@media (min-width: 560px) { .cf-sheet { border-radius: 22px; border-bottom: 4px solid var(--rim); } }
+.rs-card { border-radius: 24px; }
+.cf-sheet-wrap, .rs-wrap { background: rgba(60, 26, 6, 0.38); }
+.cf-sheet h2, .rs-card h2, .cf-banner { font-family: var(--display); font-weight: 800; color: var(--ink); letter-spacing: 0; }
+.cf-sheet h2 { font-size: 27px; line-height: 1.1; }
+.rs-card h2 { font-size: 32px; line-height: 1; }
+.cf-sheet h3 { color: var(--ink-2); letter-spacing: 0.04em; }
+.cf-banner { color: #fff; -webkit-text-stroke: 7px #6b2f12; paint-order: stroke fill; text-shadow: 0 5px 0 #6b2f12; background: none; box-shadow: none; font-size: 44px; rotate: -3deg; }
+.cf-close { width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(#ff7b6b, var(--act)); color: #fff; border: 2.5px solid var(--act-d); box-shadow: 0 3px 0 var(--act-d); font-weight: 700; }
+.cf-close:active { translate: 0 2px; box-shadow: 0 1px 0 var(--act-d); }
+.cf-grab { background: var(--line); }
+
+/* Rows and tiles inside panels: white with a soft rim, like Lunch Bunch's stat chips. */
+.cf-list li, .cf-row, .cf-grid li, .cf-form label, .cf-slots li, .cf-sales li, .cf-away li, .cf-week, .rs-stats div, .rs-granny-says, .cf-chips button, .cf-tabs button {
+  background: #fff; box-shadow: inset 0 0 0 2.5px var(--line); border-radius: 16px; }
+.cf-list li.locked, .cf-list li.cf-town-empty, .cf-slots li.free { background: transparent; }
+.cf-list li.own { background: #fff6dd; }
+.cf-chips button.on, .cf-tabs button.on { box-shadow: inset 0 0 0 3px var(--rim); background: #fff6dd; }
+.cf-chip { background: var(--sunk); color: var(--ink-2); }
+.cf-grid b, .rs-stats b, .cf-away-coins { font-family: var(--display); font-weight: 800; }
+
+/* Buttons: green for the main action, warm yellow for the rest, flat cream when you cannot. */
+.cf-buy, .cf-list button, .cf-row button, .cf-primary, .rs-go, .cf-say-go, .cf-basket button.sell, .cf-visit-back {
+  border-radius: 14px; background: linear-gradient(#86e06c, var(--good)); color: #fff; border: 3px solid var(--good-d); font-weight: 700;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.22); box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.45), 0 4px 0 var(--good-d); }
+.rs-go { font-family: var(--display); font-weight: 800; font-size: 24px; min-height: 54px; border-radius: 18px; }
+.cf-buy.alt, .cf-wide, .cf-basket button, .cf-step button, .cf-pager button, .cf-slots li > button, .cf-coop {
+  border-radius: 14px; background: linear-gradient(#ffd27f, #f5a93a); color: var(--ink); border: 3px solid var(--rim-d); font-weight: 700; text-shadow: none;
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.5), 0 3px 0 var(--rim-d); }
+.cf-wide.cf-primary { background: linear-gradient(#86e06c, var(--good)); color: #fff; border-color: var(--good-d); text-shadow: 0 2px 0 rgba(0, 0, 0, 0.22); box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.45), 0 4px 0 var(--good-d); }
+.cf-step button, .cf-pager button { border-width: 2.5px; }
+.cf-pager button { border-radius: 50%; }
+.cf-buy:active, .cf-list button:active, .cf-row button:active, .cf-primary:active, .rs-go:active, .cf-say-go:active, .cf-wide:active, .cf-basket button:active, .cf-step button:active, .cf-slots li > button:active, .cf-coop:active, .cf-visit-back:active {
+  translate: 0 3px; filter: none; box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.4), 0 1px 0 rgba(0, 0, 0, 0.25); }
+.cf-buy.short, .cf-list button:disabled, .cf-row button:disabled, .cf-primary:disabled, .cf-wide:disabled, .cf-wide.cf-primary:disabled {
+  background: var(--sunk); color: var(--ink-2); border-color: #e9cfa4; text-shadow: none; box-shadow: none; }
+.cf-slots li.free button { border: 0; box-shadow: none; background: transparent; color: var(--act); }
+.rs-link, .cf-textbtn, .cf-say-skip { color: var(--water-d); font-weight: 600; }
+
+/* The Daily Rush card: its eyebrow becomes Lunch Bunch's red ribbon. */
+.rs-eyebrow { display: inline-block; margin: 2px 0 2px; padding: 4px 22px 5px; background: var(--act); color: #fff; font-family: var(--display); font-weight: 800; font-size: 15px; letter-spacing: 0.01em; text-transform: none; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.2);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 50%, 100% 100%, 0 100%, 10px 50%); filter: drop-shadow(0 2px 0 #8c2a1d); }
+.rs-stars svg { fill: #e9d7bb; }
+.rs-stars svg.on { fill: #ffd23f; stroke: #6b2f12; stroke-width: 1.6; }
+.rs-count { font-family: var(--display); color: #fff; -webkit-text-stroke: 8px #6b2f12; paint-order: stroke fill; text-shadow: 0 6px 0 #6b2f12; }
+.rs-flash, .cf-hint, .cf-visit-msg { background: rgba(74, 36, 16, 0.9); }
+.rs-flash { font-family: var(--display); }
+
+/* Granny's speech bubble */
+.cf-say { border-radius: 18px; padding: 9px 14px 9px; }
+.cf-say::before { left: -14px; border-width: 11px; border-right-color: var(--rim); }
+.cf-say::after { content: ''; position: absolute; left: -7px; bottom: 16px; border: 8px solid transparent; border-right-color: #fff4df; border-left: 0; }
+.cf-say p { font-size: 15px; font-weight: 600; }
+
+/* Labels over the farm and the vans' order tags */
+.b3 { background: #fffdf6; color: var(--ink); font-weight: 600; box-shadow: 0 0 0 2px var(--rim), 0 3px 0 2px var(--rim-d); }
+.b3.water { background: #e6f3fd; box-shadow: 0 0 0 2px var(--water), 0 3px 0 2px var(--water-d); }
+.b3.pick { background: #fff3c4; }
+.b3.melt { background: var(--act); color: #fff; box-shadow: 0 0 0 2px var(--act-d), 0 3px 0 2px var(--act-d); }
+.b3.price.can { background: #fff3c4; }
+.b3.pop, .cf-paid { font-family: var(--display); color: #fff; -webkit-text-stroke: 5px #6b2f12; paint-order: stroke fill; text-shadow: 0 3px 0 #6b2f12; }
+.cf-tag { background: #fffdf6; color: var(--ink); border: 2.5px solid var(--rim); border-radius: 12px; box-shadow: 0 3px 0 var(--rim-d); font-weight: 600; }
+.cf-tag::after { bottom: -7px; background: #fffdf6; border-right: 2.5px solid var(--rim); border-bottom: 2.5px solid var(--rim); }
+.cf-slot.ready .cf-tag { background: linear-gradient(#86e06c, var(--good)); border-color: var(--good-d); box-shadow: 0 3px 0 var(--good-d); }
+.cf-slot.ready .cf-tag::after { background: var(--good); border-color: var(--good-d); }
+.cf-target i { border-color: #fff; box-shadow: 0 0 0 3px var(--act); }
+.cf-avatar { background: #ffe1d6; color: var(--act-d); }
+.cf-toast { background: var(--cream); color: var(--ink); border: 3px solid var(--rim); border-radius: 14px; box-shadow: var(--shadow-s); }
+.cf-toast.good { border-color: var(--good); box-shadow: 0 3px 0 var(--good-d); }
+.cf-toast.bad { border-color: var(--act); box-shadow: 0 3px 0 var(--act-d); }
