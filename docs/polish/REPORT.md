@@ -10,7 +10,7 @@ To see it locally with the same window sizes: `npm --prefix candy run phone`, th
 ## What changed, in the order you will meet it
 
 1. **Feed card** (`shots/1-feed-card.jpg`): a farm rendered in Blender from the game's own models, the
-   name coming in letter by letter, the day, and one line about your own farm ("2 trucks are waiting at
+   name coming in letter by letter, and one line about your own farm ("2 trucks are waiting at
    your farm"). New players see Granny Taffy waving: "Granny Taffy needs a hand on your new farm".
 2. **Intro**: the same picture and name while the game loads (it is the loading screen), then the camera
    glides down onto the farm and the buttons slide in. Shorter on the second visit of the day.
