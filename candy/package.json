@@ -15,7 +15,8 @@
     "test:types": "tsc --build",
     "test:unit": "tsx --test \"src/**/*.test.ts\"",
     "local": "tsx tools/local/server.ts",
-    "typecheck": "tsc --build"
+    "typecheck": "tsc --build",
+    "farm3d": "vite --config tools/farm3d/vite.config.ts"
   },
   "engines": {
     "node": ">=24.0.0"
@@ -31,7 +32,8 @@
     "devvit": "0.15.4",
     "hono": "4.13.17",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -39,6 +41,7 @@
     "@types/node": "^24.13.3",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
+    "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "6.3.0",
     "eslint": "10.14.0",
     "eslint-plugin-react-hooks": "7.1.1",
