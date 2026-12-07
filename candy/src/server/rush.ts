@@ -82,7 +82,7 @@ export const rushRoutes = (svc: Services) => {
     if (!raw) return c.json({ ok: false });
     const res = JSON.parse(raw) as RushResult;
     const stars = '★'.repeat(res.stars) + '☆'.repeat(3 - res.stars);
-    const ok = await svc.commentAsUser(`Candy Rush, day ${dayNumber(day)}: ${stars} · ${res.trucks}/${res.total} trucks · ${res.coins} coins`, { scoreOnly: true });
+    const ok = await svc.commentAsUser(`Candy Farm Daily Rush, day ${dayNumber(day)}: ${stars} · ${res.trucks} of ${res.total} trucks filled · ${res.coins} coins`, { scoreOnly: true });
     return c.json({ ok });
   });
 
