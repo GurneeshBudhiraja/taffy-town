@@ -45,8 +45,19 @@ const note = (c: AudioContext, at: number, f0: number, f1: number, dur: number, 
   o.stop(at + dur + 0.02);
 };
 
+/** A very short buzz on phones that support it (Android), with the sound setting. */
+const buzz = (ms: number) => {
+  try {
+    if (on) navigator.vibrate?.(ms);
+  } catch {
+    /* not allowed in this frame */
+  }
+};
+
 let last = 0;
 export const sfx = (name: Sfx): void => {
+  if (name === 'harvest') buzz(8);
+  if (name === 'coins') buzz(18);
   const c = audio();
   if (!c) return;
   const t = c.currentTime;
