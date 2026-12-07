@@ -2,7 +2,7 @@
 // actions the client sends through the same rules the client already ran.
 import { Hono } from 'hono';
 import { addDays, todayUTC } from '../shared/core';
-import type { CandyId } from '../shared/farm/candies';
+import { CANDY, type CandyId } from '../shared/farm/candies';
 import { dailyMult, type Sale } from '../shared/farm/market';
 import { applyAll, catchUp, isFarm, level, newFarm, normalize, showcaseFarm, type Farm, type Stamped } from '../shared/farm/rules';
 import type { ActRequest, FarmResponse } from '../shared/farm/api';
@@ -71,7 +71,30 @@ export const prepareFarm = async (svc: Services, user: string, now: number): Pro
     f.priceDay = day;
   }
   await collect(svc, user, f);
+  await drainHelps(svc, user, f, now);
   return f;
+};
+
+/** Help from neighbours waits in its own key; only the owner's own load writes it into the farm. */
+const helpQueue = (owner: string) => `helpq:${owner}`;
+const drainHelps = async (svc: Services, user: string, f: Farm, now: number): Promise<void> => {
+  const q = await svc.kv.hGetAll(helpQueue(user));
+  const fields = Object.keys(q);
+  if (!fields.length) return;
+  await svc.kv.hDel(helpQueue(user), fields);
+  const lastAt = f.lastAt;
+  for (const field of fields.sort()) {
+    const [at, i, ...rest] = field.split(':');
+    const by = rest.join(':');
+    const plot = f.plots[Number(i)];
+    if (!plot || plot.stage !== 'dry') continue;
+    const { farm: next, events } = applyAll(f, [{ t: 'water', i: Number(i), at: Math.min(now, Number(at) || now) }]);
+    if (events.some((e) => e.e === 'rejected')) continue;
+    Object.assign(f, next);
+    f.helps = [...(f.helps ?? []), { by, at: Number(at) || now }].slice(-20);
+  }
+  // Watering for someone is not them playing: their clock (for "while you were away") stays put.
+  f.lastAt = lastAt;
 };
 
 export const saveFarm = async (svc: Services, user: string, f: Farm): Promise<void> => {
@@ -80,6 +103,16 @@ export const saveFarm = async (svc: Services, user: string, f: Farm): Promise<vo
   await svc.kv.zAdd(TOWN, { member: user, score: f.lastAt });
 };
 const TOWN = 'town:farmers';
+/** Someone's saved farm, or null when there is none or it cannot be read (never throws). */
+const readFarm = async (svc: Services, user: string): Promise<Farm | null> => {
+  try {
+    const raw = await svc.kv.get(key(user));
+    const x: unknown = raw ? JSON.parse(raw) : null;
+    return isFarm(x) ? normalize(x) : null;
+  } catch {
+    return null;
+  }
+};
 /** The town's weekly goal: vans filled by everyone, Monday to Sunday (UTC). */
 export const WEEK_GOAL = 200;
 const weekKey = (day: string): string => {
@@ -160,9 +193,8 @@ export const farmRoutes = (svc: Services) => {
     const out: Neighbour[] = [{ name: 'Granny Taffy', level: level(granny), plots: granny.plots.length, delivered: granny.stats.delivered, house: true }];
     for (const m of await svc.kv.zTop(TOWN, 0, 24)) {
       if (m.member === name || out.length >= 13) continue;
-      const raw = await svc.kv.get(key(m.member));
-      const f: unknown = raw ? JSON.parse(raw) : null;
-      if (!isFarm(f)) continue;
+      const f = await readFarm(svc, m.member);
+      if (!f) continue;
       out.push({ name: m.member, level: level(f), plots: f.plots.length, delivered: f.stats.delivered });
     }
     return c.json({ farmers: out, week: await townWeek(svc, now) });
@@ -172,12 +204,23 @@ export const farmRoutes = (svc: Services) => {
     const who = (c.req.query('name') ?? '').slice(0, 40);
     const now = svc.now().getTime();
     if (who === 'Granny Taffy') return c.json({ name: who, farm: showcaseFarm(now), house: true });
-    const raw = who ? await svc.kv.get(key(who)) : undefined;
-    const f: unknown = raw ? JSON.parse(raw) : null;
-    if (!isFarm(f)) return c.json({ error: 'not found' }, 404);
-    // Only what can be seen from the road: land and crops, not coins or stores.
-    const seen = catchUp(normalize(f), now).farm;
-    return c.json({ name: who, farm: { ...seen, coins: 0, pantry: {}, basket: [], seeds: {}, sales: [], trucks: [] } });
+    const f = who ? await readFarm(svc, who) : null;
+    if (!f) return c.json({ error: 'not found' }, 404);
+    // Only what can be seen from the road: the land and its crops, vans filled and level.
+    const seen = catchUp(f, now).farm;
+    const view = newFarm(who, now);
+    view.trucks = [];
+    view.plots = seen.plots.map(({ x, y, candy, stage, readyAt }) => ({ x, y, candy, stage, ...(readyAt !== undefined ? { readyAt } : {}) }));
+    view.unlocked = seen.unlocked;
+    view.xp = seen.xp;
+    view.stats = { ...view.stats, delivered: seen.stats.delivered };
+    // Help still waiting for the owner to come back already shows as watered.
+    for (const field of Object.keys(await svc.kv.hGetAll(helpQueue(who)))) {
+      const [at, i] = field.split(':');
+      const p = view.plots[Number(i)];
+      if (p?.stage === 'dry') Object.assign(p, { stage: 'growing', readyAt: Number(at) + CANDY[p.candy].grow * 1000 });
+    }
+    return c.json({ name: who, farm: view });
   });
 
   // Lend a hand: water one dry plot on a neighbour's farm. Five times a day; 2 coins each.
@@ -187,27 +230,27 @@ export const farmRoutes = (svc: Services) => {
     const body = (await c.req.json().catch(() => ({}))) as { name?: unknown; i?: unknown };
     const who = typeof body.name === 'string' ? body.name.slice(0, 40) : '';
     const i = typeof body.i === 'number' && Number.isInteger(body.i) ? body.i : -1;
-    if (!who || who === name) return c.json({ ok: false, msg: 'Pick a neighbour' });
+    if (!who || who === name || i < 0) return c.json({ ok: false, msg: 'Pick a neighbour' });
     const now = svc.now().getTime();
-    const used = await svc.kv.incrBy(`help:${todayUTC(new Date(now))}:${name}`, 1);
-    if (used > HELPS_A_DAY) return c.json({ ok: false, msg: `You have helped ${HELPS_A_DAY} times today. Thank you!` });
+    const day = todayUTC(new Date(now));
+    const counter = `help:${day}`;
+    const used = Number((await svc.kv.hGet(counter, name)) ?? 0);
+    if (used >= HELPS_A_DAY) return c.json({ ok: false, msg: `You have helped ${HELPS_A_DAY} times today. Thank you!` });
     if (who === 'Granny Taffy') {
-      await svc.kv.hIncrBy(inboxKey(name), 'coins', HELP_COINS);
-      return c.json({ ok: true, msg: 'Granny thanks you, dear!' });
+      if (showcaseFarm(now).plots[i]?.stage !== 'dry') return c.json({ ok: false, msg: 'That plot is fine, dear' });
+    } else {
+      // Check the plot, but never write someone else's farm: the help waits in a queue that their own
+      // next load applies (so it can never overwrite what they just did).
+      const parsed = await readFarm(svc, who);
+      if (!parsed) return c.json({ ok: false, msg: 'That farm is gone' });
+      if (parsed.plots[i]?.stage !== 'dry') return c.json({ ok: false, msg: 'Someone already watered it' });
+      const queued = Object.keys(await svc.kv.hGetAll(helpQueue(who)));
+      if (queued.some((f) => f.split(':')[1] === String(i))) return c.json({ ok: false, msg: 'Someone already watered it' });
+      await svc.kv.hSet(helpQueue(who), { [`${now}:${i}:${name}`]: '1' });
     }
-    const raw = await svc.kv.get(key(who));
-    const parsed: unknown = raw ? JSON.parse(raw) : null;
-    if (!isFarm(parsed)) return c.json({ ok: false, msg: 'That farm is gone' });
-    const f = normalize(parsed);
-    if (f.plots[i]?.stage !== 'dry') return c.json({ ok: false, msg: 'Someone already watered it' });
-    const { farm: next, events } = applyAll(f, [{ t: 'water', i, at: now }]);
-    if (events.some((e) => e.e === 'rejected')) return c.json({ ok: false, msg: 'That plot cannot be watered' });
-    // The owner's own clock (lastAt) is left alone, so their "while you were away" stays right.
-    next.lastAt = f.lastAt;
-    next.helps = [...(f.helps ?? []), { by: name, at: now }].slice(-20);
-    await svc.kv.set(key(who), JSON.stringify(next));
+    await svc.kv.hIncrBy(counter, name, 1);
     await svc.kv.hIncrBy(inboxKey(name), 'coins', HELP_COINS);
-    return c.json({ ok: true, msg: `You watered u/${who}'s ${next.plots[i]!.candy === 'cotton' ? 'cotton candy' : 'plot'}. +${HELP_COINS} coins` });
+    return c.json({ ok: true, msg: who === 'Granny Taffy' ? 'Granny thanks you, dear!' : `You watered u/${who}'s plot. +${HELP_COINS} coins` });
   });
 
   r.post('/act', async (c) => {

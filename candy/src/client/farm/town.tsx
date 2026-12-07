@@ -1,6 +1,6 @@
 // The town: other Redditors' farms you can walk around (look, don't touch), with Granny Taffy's
 // own farm always there for a first visitor.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Farm } from '../../shared/farm/rules';
 import { api } from '../lib/platform';
 import { MenuIcon } from './art';
@@ -74,8 +74,23 @@ export const Visit = ({ name, back }: { name: string; back: () => void }) => {
       .then((r) => setFarm(r.farm))
       .catch(() => setFailed(true));
   }, [name]);
-  // A store that only shows: nothing can be done to someone else's farm.
-  const st = useMemo<FarmLike | null>(() => (farm ? { farm, act: () => [], now: () => store.now(), offline: true } : null), [farm]);
+  // A store that only shows: nothing can be done to someone else's farm. It stays the same object
+  // (reading the latest farm through a ref), so watering a plot does not rebuild the 3D scene.
+  const latest = useRef<Farm | null>(null);
+  useEffect(() => {
+    latest.current = farm;
+  }, [farm]);
+  const st = useMemo<FarmLike>(
+    () => ({
+      get farm() {
+        return latest.current!;
+      },
+      act: () => [],
+      now: () => store.now(),
+      offline: true,
+    }),
+    [],
+  );
   const [now, setNow] = useState(() => store.now());
   useEffect(() => {
     const id = window.setInterval(() => setNow(store.now()), 500);
@@ -92,14 +107,20 @@ export const Visit = ({ name, back }: { name: string; back: () => void }) => {
         if (!r.ok) return;
         sfx('water');
         // Show it watered straight away (the server has the real copy).
-        const grow = CANDY[farm.plots[i]!.candy].grow * 1000;
-        setFarm({ ...farm, plots: farm.plots.map((p, k) => (k === i ? { ...p, stage: 'growing', readyAt: store.now() + grow } : p)) });
+        setFarm((f) =>
+          f
+            ? {
+                ...f,
+                plots: f.plots.map((p, k) => (k === i ? { ...p, stage: 'growing', readyAt: store.now() + CANDY[p.candy].grow * 1000 } : p)),
+              }
+            : f,
+        );
       })
       .catch(() => setNote('Could not reach the farm. Try again.'));
   };
   return (
     <div className="cf cf-visit">
-      {farm && st && <Field st={st} farm={farm} now={now} pops={[]} onSheet={() => {}} readOnly onPlotTap={help} />}
+      {farm && <Field st={st} farm={farm} now={now} pops={[]} onSheet={() => {}} readOnly onPlotTap={help} />}
       <header className="cf-visit-bar">
         <button type="button" className="cf-visit-back" onClick={back}>
           ‹ Home

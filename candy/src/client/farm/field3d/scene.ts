@@ -293,7 +293,7 @@ export class FarmScene {
   // ---------------------------------------------------------------- the farm
 
   /** Brings the scene in line with the farm: plots, the land you can buy (build), and crops. */
-  setFarm(farm: Farm, build: boolean): void {
+  setFarm(farm: Farm, build: boolean, sale = true): void {
     const first = this.farm === null;
     // A crop that disappears because candy melted sinks into the soil instead of flying up.
     const melted = !first && farm.stats.melted > this.meltedSeen;
@@ -367,8 +367,8 @@ export class FarmScene {
     }
 
     // Only one piece of land carries the "for sale" sign; the rest of the ring is plain locked soil.
-    const sale = featuredLand(farm);
-    for (const t of this.tiles.values()) if (t.sign) t.sign.visible = !!sale && t.x === sale.x && t.y === sale.y;
+    const forSale = sale ? featuredLand(farm) : null;
+    for (const t of this.tiles.values()) if (t.sign) t.sign.visible = !!forSale && t.x === forSale.x && t.y === forSale.y;
 
     this.anchors.clear();
     for (const t of this.tiles.values()) {

@@ -75,8 +75,8 @@ export const Field = ({
   }, [fs]);
 
   useEffect(() => {
-    scene?.setFarm(farm, build);
-  }, [scene, farm, build]);
+    scene?.setFarm(farm, build, !readOnly);
+  }, [scene, farm, build, readOnly]);
 
   const glided = useRef(false);
   useEffect(() => {

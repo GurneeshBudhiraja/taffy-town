@@ -107,8 +107,9 @@ export const App = () => {
   const [today, setToday, reloadToday] = useRushToday();
   const seq = useRef(1);
   useEffect(() => {
-    store.paused = rush;
-  }, [rush]);
+    // Your farm's clock stands still during a Daily Rush and while you are visiting someone.
+    store.paused = rush || !!visiting;
+  }, [rush, visiting]);
 
   const toast = (text: string, tone?: Toast["tone"]) => {
     const id = seq.current++;
