@@ -5,7 +5,7 @@ import { CANDY } from '../../shared/farm/candies';
 import { newRushFarm, step, type Action, type Farm, type FarmEvent, type Stamped } from '../../shared/farm/rules';
 import { rushPlan, type RushToday } from '../../shared/farm/rush';
 import { CandyArt, Coin, TruckArt } from './art';
-import { Basket, LOOK, Trucks, type Pop } from './App';
+import { Basket, Trucks, type Pop } from './App';
 import { Field } from './field3d/Field3D';
 import { store, type FarmLike } from './store';
 
@@ -212,7 +212,7 @@ const RushPlay = ({ rs, onEnd }: { rs: RushStore; onEnd: () => void }) => {
   const left = Math.max(0, (farm.rush?.end ?? now) - now);
   const secs = Math.ceil(left / 1000);
   return (
-    <div className={`cf rs-play look-${LOOK}`}>
+    <div className="cf rs-play">
       <header className="rs-hud">
         <div className="rs-pill">
           <TruckArt size={26} /> {farm.stats.delivered}

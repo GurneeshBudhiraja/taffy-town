@@ -258,7 +258,8 @@ export const Field = ({ st: fs, farm, now, pops, onSheet }: { st: FarmLike; farm
         ),
       });
   });
-  if (build) {
+  // Locked land shows its price only when you can afford it; otherwise its sign is enough.
+  if (build && farm.coins >= nextPrice) {
     const taken = new Set(farm.plots.map((p) => `${p.x},${p.y}`));
     const seen = new Set<string>();
     for (const p of farm.plots)
@@ -274,7 +275,7 @@ export const Field = ({ st: fs, farm, now, pops, onSheet }: { st: FarmLike; farm
         labels.push({
           a,
           el: (
-            <span className={`b3 price ${farm.coins >= nextPrice ? 'can' : ''}`}>
+            <span className="b3 price">
               <Coin size={13} /> {nextPrice}
             </span>
           ),

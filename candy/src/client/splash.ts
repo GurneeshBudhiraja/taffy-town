@@ -1,5 +1,6 @@
 // Feed card (phase 1 placeholder; phase 5 makes it show the player's farm).
-import '@fontsource/fredoka/600.css';
+import '@fontsource-variable/fraunces/soft.css';
+import '@fontsource-variable/dm-sans';
 import './splash.css';
 import { openGame } from './lib/platform';
 import { startReport } from './lib/report';

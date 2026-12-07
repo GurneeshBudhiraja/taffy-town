@@ -57,11 +57,6 @@ root.get('/local/build', async (c) => {
   const times = await Promise.all(names.map((n) => stat(`./dist/client/${n}`).then((s) => s.mtimeMs, () => 0)));
   return c.json({ at: Math.max(0, ...times), lan: lanAddress() });
 });
-// Local-only page that shows the looks side by side.
-root.get('/looks.html', async (c) => {
-  const { readFile } = await import('node:fs/promises');
-  return c.html(await readFile(new URL('./looks.html', import.meta.url), 'utf8'));
-});
 root.all('/api/*', (c) => api.fetch(c.req.raw));
 root.all('/internal/*', (c) => api.fetch(c.req.raw));
 root.use('/*', serveStatic({ root: './dist/client' }));

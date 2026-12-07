@@ -3,6 +3,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ReactNode,
 } from "react";
 import {
   CANDY,
@@ -39,9 +40,6 @@ import { Field } from "./field3d/Field3D";
 import { secs } from "./util";
 
 const params = new URLSearchParams(location.search);
-/** The art direction. Chosen in phase 4; ?look= switches it for comparing. */
-export const LOOK = params.get('look') ?? 'base';
-document.documentElement.className = `look-${LOOK}`;
 const initialSheet = ((): Sheet => {
   const k = params.get('sheet');
   if (k === 'market' || k === 'stall' || k === 'seeds' || k === 'pantry') return { k };
@@ -142,7 +140,7 @@ export const App = () => {
   }
 
   return (
-    <div className={`cf look-${LOOK} dow-${new Date().getUTCDay()}`}>
+    <div className="cf">
       <header className="cf-hud">
         <span />
         <button
@@ -225,6 +223,9 @@ export const App = () => {
             role="dialog"
           >
             <i className="cf-grab" />
+            <button type="button" className="cf-close" aria-label="Close" onClick={() => setSheet(null)}>
+              ×
+            </button>
             {sheet.k === "seeds" && <SeedsSheet farm={farm} />}
             {sheet.k === "pantry" && <PantrySheet farm={farm} />}
             {sheet.k === "market" && (
@@ -405,6 +406,32 @@ const Hint = ({ farm, now }: { farm: Farm; now: number }) => {
 
 /* ---------------------------------------------------------------- sheets */
 
+/** A buy button: what it does and its price; when you cannot afford it, how much is missing. */
+export const BuyButton = ({
+  cost,
+  coins,
+  onClick,
+  children,
+}: {
+  cost: number;
+  coins: number;
+  onClick: () => void;
+  children: ReactNode;
+}) =>
+  coins >= cost ? (
+    <button type="button" className="cf-buy" onClick={onClick}>
+      <span>{children}</span>
+      <span className="cf-cost">
+        <Coin size={14} /> {cost}
+      </span>
+    </button>
+  ) : (
+    <button type="button" className="cf-buy short" disabled>
+      <span>{children}</span>
+      <span className="cf-cost">Need {cost - coins} more</span>
+    </button>
+  );
+
 const SeedsSheet = ({ farm }: { farm: Farm }) => {
   const lv = level(farm);
   return (
@@ -423,14 +450,12 @@ const SeedsSheet = ({ farm }: { farm: Farm }) => {
                     Grows in {secs(c.grow * 1000)} · sells for {c.price}
                   </small>
                 </div>
-                <span className="cf-count">×{farm.seeds[c.id] ?? 0}</span>
-                <button
-                  type="button"
-                  disabled={farm.coins < c.seed * 5}
-                  onClick={() => store.act({ t: "buySeeds", c: c.id, n: 5 })}
-                >
-                  +5 · <Coin size={13} /> {c.seed * 5}
-                </button>
+                <span className="cf-count" title="Seeds you have">
+                  {farm.seeds[c.id] ?? 0} left
+                </span>
+                <BuyButton cost={c.seed * 5} coins={farm.coins} onClick={() => store.act({ t: "buySeeds", c: c.id, n: 5 })}>
+                  Buy 5
+                </BuyButton>
               </li>
             );
           }
@@ -444,18 +469,16 @@ const SeedsSheet = ({ farm }: { farm: Farm }) => {
               <div>
                 <b>{c.name}</b>
                 <small>
-                  {reach
-                    ? `Grows in ${secs(c.grow * 1000)} · sells for ${c.price}`
-                    : `Reach level ${c.level} to unlock`}
+                  Grows in {secs(c.grow * 1000)} · sells for {c.price}
                 </small>
               </div>
-              <button
-                type="button"
-                disabled={!reach || farm.coins < c.unlock}
-                onClick={() => store.act({ t: "unlock", c: c.id })}
-              >
-                Unlock · <Coin size={13} /> {c.unlock}
-              </button>
+              {reach ? (
+                <BuyButton cost={c.unlock} coins={farm.coins} onClick={() => store.act({ t: "unlock", c: c.id })}>
+                  Unlock
+                </BuyButton>
+              ) : (
+                <span className="cf-chip">Level {c.level}</span>
+              )}
             </li>
           );
         })}
@@ -493,13 +516,9 @@ const PantrySheet = ({ farm }: { farm: Farm }) => {
           <b>Grow boost ×{farm.fert}</b>
           <small>Hold a growing plot to use: twice as fast, two crates.</small>
         </div>
-        <button
-          type="button"
-          disabled={farm.coins < FERTILISER_PRICE}
-          onClick={() => store.act({ t: "buyFert", n: 1 })}
-        >
-          +1 · <Coin size={13} /> {FERTILISER_PRICE}
-        </button>
+        <BuyButton cost={FERTILISER_PRICE} coins={farm.coins} onClick={() => store.act({ t: "buyFert", n: 1 })}>
+          Buy 1
+        </BuyButton>
       </div>
     </>
   );
