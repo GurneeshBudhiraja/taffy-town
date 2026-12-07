@@ -266,3 +266,16 @@ test('the Candy Co-op buys stored candy at half price, and only what is stored',
   const again = run(r.farm, [{ t: 'sellCoop', c: 'lollipop', n: 1, s: 2 }]);
   assert.ok(again.events.some((e) => e.e === 'rejected'));
 });
+
+test('a Daily Rush run cannot store or sell to the Co-op (no score pumping)', () => {
+  const f = newRushFarm('2026-12-07', T0);
+  f.basket = [{ c: 'lollipop', f: 1 }];
+  f.pantry = { lollipop: 3 };
+  const coins = f.coins;
+  const r = applyAll(f, [
+    { t: 'store', at: T0 + 1000 },
+    { t: 'sellCoop', c: 'lollipop', n: 3, at: T0 + 2000 },
+  ]);
+  assert.equal(r.events.filter((e) => e.e === 'rejected').length, 2);
+  assert.equal(r.farm.coins, coins);
+});

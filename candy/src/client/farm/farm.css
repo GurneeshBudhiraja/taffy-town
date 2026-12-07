@@ -410,3 +410,11 @@ html.skin-shop .cf-sheet, html.skin-shop .rs-card { border-top: 8px solid transp
 html.skin-shop .cf-menu button, html.skin-shop .cf-coins, html.skin-shop .cf-rushbtn, html.skin-shop .cf-sound { box-shadow: inset 0 0 0 1.5px #e3c9a6, var(--shadow-s); }
 
 .cf-trail { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
+
+/* When the basket is out, the hint and Granny move up so they never cover it. */
+.cf.has-basket .cf-hint { bottom: calc(206px + env(safe-area-inset-bottom)); }
+.cf.has-basket .cf-guide { bottom: calc(200px + env(safe-area-inset-bottom)); }
+@media (max-width: 559px) {
+  .cf.has-basket .cf-hint { bottom: calc(190px + env(safe-area-inset-bottom)); }
+  .cf.has-basket .cf-guide { bottom: calc(184px + env(safe-area-inset-bottom)); }
+}

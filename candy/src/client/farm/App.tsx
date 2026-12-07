@@ -91,7 +91,15 @@ export const App = () => {
   const [entering, setEntering] = useState(false);
   const [modelsReady, setModelsReady] = useState(false);
   useEffect(() => {
-    void loadModels().then(() => setModelsReady(true));
+    // The intro waits for the models, but never forever: if they fail, the field retries on its own.
+    const slow = window.setTimeout(() => setModelsReady(true), 9000);
+    void loadModels()
+      .catch(() => {})
+      .finally(() => {
+        window.clearTimeout(slow);
+        setModelsReady(true);
+      });
+    return () => window.clearTimeout(slow);
   }, []);
   const [today, setToday, reloadToday] = useRushToday();
   const seq = useRef(1);
@@ -123,9 +131,10 @@ export const App = () => {
   const [awaySeen, setAwaySeen] = useState(false);
   const away: AwaySummary | null = ready && !awaySeen ? store.back : null;
   useEffect(() => {
-    if (ready && !store.back && store.cameBack)
+    // After the intro, so the toast is not hidden under it.
+    if (introDone && ready && !store.back && store.cameBack)
       toast("Welcome back! Your basket was put away safely.", "good");
-  }, [ready]);
+  }, [introDone, ready]);
 
   useEffect(() => {
     return store.onEvents((evs: FarmEvent[]) => {
@@ -171,7 +180,7 @@ export const App = () => {
 
   return (
     <>
-    <div className={`cf ${entering ? "entering" : ""} ${step?.focus && "ui" in step.focus ? `guide-${step.focus.ui}` : ""}`}>
+    <div className={`cf ${entering ? "entering" : ""} ${farm.basket.length ? "has-basket" : ""} ${step?.focus && "ui" in step.focus ? `guide-${step.focus.ui}` : ""}`}>
       <header className="cf-hud">
         <SoundButton />
         <button

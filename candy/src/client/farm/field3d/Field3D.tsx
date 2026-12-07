@@ -46,13 +46,23 @@ export const Field = ({
   useEffect(() => {
     let alive = true;
     let sc: FarmScene | null = null;
-    void loadModels().then((m) => {
-      if (!alive || !box.current || !overlay.current) return;
-      sc = new FarmScene(box.current, overlay.current, m, () => fs.now());
-      setScene(sc);
-    });
+    let retry = 0;
+    // Load the models; on a failed download try again a few times, a little later each time.
+    const start = (tries: number) => {
+      loadModels()
+        .then((m) => {
+          if (!alive || !box.current || !overlay.current) return;
+          sc = new FarmScene(box.current, overlay.current, m, () => fs.now());
+          setScene(sc);
+        })
+        .catch(() => {
+          if (alive && tries < 4) retry = window.setTimeout(() => start(tries + 1), 1500 * (tries + 1));
+        });
+    };
+    start(0);
     return () => {
       alive = false;
+      window.clearTimeout(retry);
       sc?.dispose();
     };
   }, [fs]);

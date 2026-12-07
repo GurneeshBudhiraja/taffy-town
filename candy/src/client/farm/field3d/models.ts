@@ -21,4 +21,8 @@ export const loadModels = (): Promise<Models> =>
       out[name] = g;
     }
     return out as Models;
+  }).catch((e: unknown) => {
+    // A failed download must not stick: the next call tries again.
+    loading = null;
+    throw e;
   }));

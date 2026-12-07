@@ -231,11 +231,12 @@ const storeBasket = (f: Farm, ev: FarmEvent[], auto: boolean): void => {
  */
 const rescue = (f: Farm, ev: FarmEvent[]): void => {
   if (f.rush || !f.plots.length) return;
-  const c = f.plots[0]!.candy;
+  // The cheapest candy on the farm's plots: what the player could have bought seeds for.
+  const c = f.plots.map((p) => p.candy).reduce((a, b) => (CANDY[b].seed < CANDY[a].seed ? b : a));
   if (f.coins >= CANDY[c].seed * 5) return;
   if (CANDY_IDS.some((id) => (f.seeds[id] ?? 0) > 0 || (f.pantry[id] ?? 0) > 0)) return;
   if (f.basket.length || f.plots.some((p) => p.stage !== 'empty')) return;
-  const n = Math.min(4, f.plots.filter((p) => p.candy === c).length * 2);
+  const n = Math.min(4, Math.max(2, f.plots.filter((p) => p.candy === c).length * 2));
   f.seeds[c] = n;
   ev.push({ e: 'gift', c, n });
 };
@@ -341,6 +342,8 @@ export const step = (f: Farm, a: Action, now: number, ev: FarmEvent[]): void => 
       break;
     }
     case 'store':
+      // The Daily Rush has no pantry: a crafted run must not dodge freshness this way.
+      if (f.rush) return reject(ev, a.t, 'rush');
       storeBasket(f, ev, false);
       break;
     case 'away':
@@ -419,6 +422,7 @@ export const step = (f: Farm, a: Action, now: number, ev: FarmEvent[]): void => 
       break;
     }
     case 'sellCoop': {
+      if (f.rush) return reject(ev, a.t, 'rush');
       // The Candy Co-op always takes stored candy, at half today's price: a floor, never the best deal.
       const n = Math.min(a.n, f.pantry[a.c] ?? 0);
       if (n < 1) return reject(ev, a.t, 'none');

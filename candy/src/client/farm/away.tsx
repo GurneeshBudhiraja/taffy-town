@@ -15,7 +15,6 @@ const ago = (mins: number): string => {
 export const AwayCard = ({ s, close }: { s: AwaySummary; close: () => void }) => {
   const rows: { icon: ReactNode; text: string }[] = [];
   if (s.trucksIn) rows.push({ icon: <VanIcon size={34} />, text: `${s.trucksIn === 1 ? 'A truck' : `${s.trucksIn} trucks`} pulled up` });
-  if (s.trucksLeft) rows.push({ icon: <VanIcon size={34} />, text: `${s.trucksLeft === 1 ? 'One' : s.trucksLeft} got tired of waiting and left` });
   if (s.ripe) rows.push({ icon: <CandyArt c="lollipop" size={30} />, text: `${s.ripe === 1 ? 'A plot is' : `${s.ripe} plots are`} ripe and waiting` });
   if (s.sold) rows.push({ icon: <MenuIcon name="stall" size={30} />, text: `Your stall sold ${s.sold} candy for ${s.earned} coins` });
   if (s.stored) rows.push({ icon: <MenuIcon name="pantry" size={30} />, text: 'Your basket went into the pantry, still fresh' });
