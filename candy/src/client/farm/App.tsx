@@ -27,10 +27,8 @@ import {
   Bottle,
   CandyArt,
   Coin,
-  Jar,
   Lock,
-  Sack,
-  Stall,
+  MenuIcon,
   TruckArt,
 } from "./art";
 import { MarketSheet, StallSheet } from "./market";
@@ -168,19 +166,19 @@ export const App = () => {
       {/* Shops and stores: a column on the left, out of the way of the land. */}
         <nav className="cf-menu" aria-label="Menu">
           <button type="button" onClick={() => setSheet({ k: "seeds" })}>
-            <Sack size={26} />
+            <MenuIcon name="seeds" size={30} />
             <span>Seeds</span>
           </button>
           <button type="button" onClick={() => setSheet({ k: "pantry" })}>
-            <Jar size={26} />
+            <MenuIcon name="pantry" size={30} />
             <span>Pantry</span>
           </button>
           <button type="button" onClick={() => setSheet({ k: "market" })}>
-            <Coin size={24} />
+            <MenuIcon name="market" size={30} />
             <span>Market</span>
           </button>
           <button type="button" onClick={() => setSheet({ k: "stall" })}>
-            <Stall size={26} />
+            <MenuIcon name="stall" size={30} />
             <span>Stall</span>
             {farm.unread > 0 && <i className="cf-badge">{farm.unread}</i>}
           </button>

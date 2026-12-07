@@ -1,6 +1,20 @@
-// Drawn candies and small icons. Plain SVG so they stay sharp and light; phase 3 restyles them.
+// Candy and menu icons are rendered from the Blender models; small UI glyphs (coin, drop, lock) stay SVG.
 import type { ReactNode } from 'react';
 import type { CandyId } from '../../shared/farm/candies';
+import lollipopIcon from './img/icons/lollipop.webp';
+import gumdropIcon from './img/icons/gumdrop.webp';
+import caneIcon from './img/icons/cane.webp';
+import jellybeanIcon from './img/icons/jellybean.webp';
+import cottonIcon from './img/icons/cotton.webp';
+import chocoIcon from './img/icons/choco.webp';
+import marshIcon from './img/icons/marsh.webp';
+import licoriceIcon from './img/icons/licorice.webp';
+import rockIcon from './img/icons/rock.webp';
+import caramelIcon from './img/icons/caramel.webp';
+import seedsIcon from './img/icons/seeds.webp';
+import pantryIcon from './img/icons/pantry.webp';
+import marketIcon from './img/icons/market.webp';
+import stallIcon from './img/icons/stall.webp';
 
 type P = { size?: number; className?: string };
 
@@ -10,115 +24,30 @@ const Svg = ({ size = 40, className, children }: P & { children: ReactNode }) =>
   </svg>
 );
 
-const shine = <ellipse cx="24" cy="20" rx="6" ry="3.5" fill="#fff" opacity="0.55" transform="rotate(-30 24 20)" />;
 
-export const CandyArt = ({ c, size, className }: P & { c: CandyId }) => {
-  switch (c) {
-    case 'lollipop':
-      return (
-        <Svg size={size} className={className}>
-          <rect x="30" y="34" width="4" height="26" rx="2" fill="#f3e6d8" stroke="#c9b29a" strokeWidth="1" />
-          <circle cx="32" cy="24" r="18" fill="#ff5c8a" stroke="#c23562" strokeWidth="2" />
-          <path d="M32 24 m0 -3 a3 3 0 1 1 -3 3 a6 6 0 1 0 6 -6 a9 9 0 1 1 -9 9 a12 12 0 1 0 12 -12" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" opacity="0.9" />
-          {shine}
-        </Svg>
-      );
-    case 'gumdrop':
-      return (
-        <Svg size={size} className={className}>
-          <path d="M12 52 C12 28 20 12 32 12 C44 12 52 28 52 52 Z" fill="#43c06d" stroke="#25803f" strokeWidth="2" strokeLinejoin="round" />
-          <ellipse cx="32" cy="52" rx="20" ry="4" fill="#2f9a52" />
-          {[
-            [24, 26],
-            [36, 22],
-            [42, 36],
-            [28, 40],
-            [20, 46],
-            [38, 46],
-          ].map(([x, y], i) => (
-            <rect key={i} x={x} y={y} width="3" height="3" rx="0.8" fill="#eafff0" opacity="0.9" transform={`rotate(${i * 25} ${x} ${y})`} />
-          ))}
-          <ellipse cx="25" cy="22" rx="4" ry="2.5" fill="#fff" opacity="0.5" transform="rotate(-35 25 22)" />
-        </Svg>
-      );
-    case 'cane':
-      return (
-        <Svg size={size} className={className}>
-          <path d="M26 58 L26 22 A10 10 0 0 1 46 22 L46 28" fill="none" stroke="#8f1d2c" strokeWidth="13" strokeLinecap="round" />
-          <path d="M26 58 L26 22 A10 10 0 0 1 46 22 L46 28" fill="none" stroke="#fff" strokeWidth="10" strokeLinecap="round" />
-          <path d="M26 58 L26 22 A10 10 0 0 1 46 22 L46 28" fill="none" stroke="#e8384f" strokeWidth="10" strokeDasharray="5 6" />
-        </Svg>
-      );
-    case 'jellybean':
-      return (
-        <Svg size={size} className={className}>
-          <path d="M14 38 C10 24 22 12 34 16 C40 18 42 24 48 24 C56 26 56 42 44 48 C30 56 18 50 14 38 Z" fill="#8a5cf6" stroke="#5a32b8" strokeWidth="2" />
-          <ellipse cx="26" cy="24" rx="7" ry="3.5" fill="#fff" opacity="0.5" transform="rotate(-25 26 24)" />
-        </Svg>
-      );
-    case 'cotton':
-      return (
-        <Svg size={size} className={className}>
-          <path d="M26 40 L32 62 L38 40 Z" fill="#f6d36b" stroke="#c99b2a" strokeWidth="1.5" strokeLinejoin="round" />
-          <g stroke="#5aa6db" strokeWidth="1.5">
-            <circle cx="22" cy="28" r="11" fill="#9ed6ff" />
-            <circle cx="42" cy="28" r="11" fill="#ffc2dc" />
-            <circle cx="32" cy="18" r="12" fill="#b9e3ff" />
-            <circle cx="32" cy="34" r="10" fill="#ffd6e8" />
-          </g>
-          <circle cx="28" cy="14" r="3" fill="#fff" opacity="0.7" />
-        </Svg>
-      );
-    case 'choco':
-      return (
-        <Svg size={size} className={className}>
-          <rect x="14" y="10" width="36" height="46" rx="4" fill="#8b5a3c" stroke="#5b3622" strokeWidth="2" />
-          {[0, 1, 2].map((r) =>
-            [0, 1].map((k) => <rect key={`${r}${k}`} x={18 + k * 15} y={14 + r * 13} width="13" height="11" rx="2" fill="#a36b48" stroke="#6e4229" strokeWidth="1" />),
-          )}
-          <path d="M14 40 L50 34 L50 56 L14 56 Z" fill="#d94f5c" stroke="#9e2f3a" strokeWidth="1.5" />
-          <path d="M14 40 L50 34" stroke="#f2c14e" strokeWidth="3" />
-        </Svg>
-      );
-    case 'marsh':
-      return (
-        <Svg size={size} className={className}>
-          <rect x="16" y="20" width="32" height="30" rx="10" fill="#fbe9f1" stroke="#d6a4bd" strokeWidth="2" />
-          <ellipse cx="32" cy="22" rx="16" ry="7" fill="#fff6fa" stroke="#d6a4bd" strokeWidth="2" />
-          <ellipse cx="26" cy="32" rx="4" ry="8" fill="#fff" opacity="0.6" />
-        </Svg>
-      );
-    case 'licorice':
-      return (
-        <Svg size={size} className={className}>
-          <path d="M18 56 C18 40 46 36 46 22 C46 14 38 10 32 12" fill="none" stroke="#2a1f2e" strokeWidth="11" strokeLinecap="round" />
-          <path d="M18 56 C18 40 46 36 46 22 C46 14 38 10 32 12" fill="none" stroke="#5c4466" strokeWidth="11" strokeLinecap="round" strokeDasharray="3 5" />
-          <path d="M22 50 C24 42 40 38 42 26" fill="none" stroke="#fff" strokeWidth="2" opacity="0.35" strokeLinecap="round" />
-        </Svg>
-      );
-    case 'rock':
-      return (
-        <Svg size={size} className={className}>
-          <rect x="30" y="30" width="4" height="30" rx="2" fill="#e8d6bc" />
-          <g stroke="#2f8f8c" strokeWidth="1.5" strokeLinejoin="round">
-            <path d="M32 6 L40 18 L36 40 L28 40 L24 18 Z" fill="#7fe3df" />
-            <path d="M20 16 L28 24 L26 42 L18 40 L14 26 Z" fill="#5fd4d0" />
-            <path d="M44 16 L50 26 L46 40 L38 42 L36 24 Z" fill="#a6f0ed" />
-          </g>
-          <path d="M30 12 L32 30" stroke="#fff" strokeWidth="2" opacity="0.7" />
-        </Svg>
-      );
-    case 'caramel':
-      return (
-        <Svg size={size} className={className}>
-          <rect x="30" y="2" width="4" height="22" rx="2" fill="#c99d6b" />
-          <circle cx="32" cy="38" r="20" fill="#e24b3b" stroke="#a52a1f" strokeWidth="2" />
-          <path d="M13 33 C14 22 22 18 32 18 C42 18 50 22 51 33 C48 36 46 31 43 37 C40 43 38 34 35 38 C32 44 30 35 27 39 C24 44 22 35 19 38 C16 41 14 36 13 33 Z" fill="#d98a2b" stroke="#a5611a" strokeWidth="1.5" />
-          <ellipse cx="25" cy="26" rx="5" ry="2.5" fill="#fff" opacity="0.5" transform="rotate(-25 25 26)" />
-        </Svg>
-      );
-  }
+const CANDY_ICON: Record<CandyId, string> = {
+  lollipop: lollipopIcon,
+  gumdrop: gumdropIcon,
+  cane: caneIcon,
+  jellybean: jellybeanIcon,
+  cotton: cottonIcon,
+  choco: chocoIcon,
+  marsh: marshIcon,
+  licorice: licoriceIcon,
+  rock: rockIcon,
+  caramel: caramelIcon,
 };
+
+/** A candy, rendered in Blender from the same model the farm grows (tools/models/icons.py). */
+export const CandyArt = ({ c, size = 40, className }: P & { c: CandyId }) => (
+  <img src={CANDY_ICON[c]} width={size} height={size} className={`cf-icon ${className ?? ''}`} alt="" draggable={false} />
+);
+
+const MENU_ICON = { seeds: seedsIcon, pantry: pantryIcon, market: marketIcon, stall: stallIcon } as const;
+/** Menu icons rendered the same way: seed sack, pantry jar, market basket, stall. */
+export const MenuIcon = ({ name, size = 30 }: { name: keyof typeof MENU_ICON; size?: number }) => (
+  <img src={MENU_ICON[name]} width={size} height={size} className="cf-icon" alt="" draggable={false} />
+);
 
 export const Sprout = ({ size = 40 }: P) => (
   <Svg size={size}>
