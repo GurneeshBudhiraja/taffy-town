@@ -158,7 +158,7 @@ export const App = () => {
         </div>
       </header>
 
-      {/* Shops and stores: a column under the coins, out of the way of the land. */}
+      {/* Shops and stores: a column on the left, out of the way of the land. */}
         <nav className="cf-menu" aria-label="Menu">
           <button type="button" onClick={() => setSheet({ k: "seeds" })}>
             <Sack size={26} />

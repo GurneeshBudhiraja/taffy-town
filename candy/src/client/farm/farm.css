@@ -233,8 +233,8 @@ button:disabled { cursor: default; opacity: 0.45; }
 @keyframes cf3-bob { 50% { transform: translateY(-3px); } }
 @keyframes cf3-rise { to { transform: translateY(-44px); opacity: 0; } }
 
-/* Menu: a column of buttons on the right, under the coins. */
-.cf-menu { position: absolute; z-index: 5; top: calc(max(10px, env(safe-area-inset-top)) + 54px); right: 12px; display: flex; flex-direction: column; gap: 8px; }
+/* Menu: a column of buttons on the left, under the top row. */
+.cf-menu { position: absolute; z-index: 5; top: calc(max(10px, env(safe-area-inset-top)) + 54px); left: 12px; display: flex; flex-direction: column; gap: 8px; }
 .cf-menu button { position: relative; width: 56px; height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; background: #fff; border-radius: 16px; font-weight: 600; font-size: 11px; box-shadow: 0 3px 0 rgba(59, 35, 64, 0.18); }
-.cf-menu .cf-badge { top: -6px; right: -6px; }
+.cf-menu .cf-badge { top: -6px; right: -6px; left: auto; }
 .cf-hint { max-width: calc(100% - 160px); }
