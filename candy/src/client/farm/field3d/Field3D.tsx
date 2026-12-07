@@ -275,8 +275,8 @@ export const Field = ({
     const ripe = isRipe(p, now);
     let el: ReactNode = null;
     if (readOnly) {
-      if (p.stage === 'growing' && !ripe) el = <span className="b3 time">{secs((p.readyAt ?? now) - now)}</span>;
-      else if (p.stage === 'dry' && onPlotTap)
+      // Someone else's farm: only what you can do there (water a thirsty plot); no timers.
+      if (p.stage === 'dry' && onPlotTap)
         el = (
           <span className="b3 water">
             <Drop size={18} />
