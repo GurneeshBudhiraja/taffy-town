@@ -100,7 +100,8 @@ export type FarmEvent =
   | { e: 'harvested'; i: number; c: CandyId; n: number }
   | { e: 'levelUp'; level: number }
   | { e: 'stored'; n: number; auto: boolean }
-  | { e: 'rejected'; t: Action['t']; why: string };
+  | { e: 'rejected'; t: Action['t']; why: string }
+  | { e: 'gift'; c: CandyId; n: number };
 
 /** A new farm: two lollipop and two gumdrop plots, a few seeds, and a truck already waiting. */
 export const newFarm = (seed: string, now: number): Farm => {
@@ -155,10 +156,11 @@ const makeTruck = (f: Farm, fixed?: { c: CandyId; q: number }[], patient = false
   const rng = makeRng(`${f.seed}:truck:${f.truckSeq}`);
   let items = fixed;
   if (!items) {
-    // Ask for candy this farm can actually grow: unlocked, and planted in at least one plot.
-    const grown = [...new Set(f.plots.map((p) => p.candy))].filter((c) => f.unlocked.includes(c));
+    // Ask for candy this farm can actually grow: unlocked, and planted in at least one plot. A candy on
+    // more plots is asked for more often (the pool keeps one entry per plot).
+    const grown = f.plots.map((p) => p.candy).filter((c) => f.unlocked.includes(c));
     const pool = grown.length ? grown : f.unlocked;
-    const kinds = Math.min(r.kinds, pool.length);
+    const kinds = Math.min(r.kinds, new Set(pool).size);
     const chosen: CandyId[] = [];
     while (chosen.length < kinds) {
       const c = rng.pick(pool);
@@ -170,10 +172,13 @@ const makeTruck = (f: Farm, fixed?: { c: CandyId; q: number }[], patient = false
     items = chosen.map((c, i) => ({ c, q: q[i]! }));
   }
   const pay = Math.round(items.reduce((s, it) => s + it.q * todayPrice(f.mult, it.c) * TRUCK_MARKUP, 0));
-  const slowest = Math.max(...items.map((it) => CANDY[it.c].grow));
+  // Time to grow the order from scratch: each candy needs as many grow cycles as its crates divided by
+  // the plots it is on (one crate per plot per harvest); the slowest candy sets the pace.
+  const plotsOf = (c: CandyId) => Math.max(1, f.plots.filter((p) => p.candy === c).length);
+  const need = Math.max(...items.map((it) => Math.ceil(it.q / plotsOf(it.c)) * CANDY[it.c].grow));
   const qty = items.reduce((s, it) => s + it.q, 0);
   // The very first truck waits a long time: a newcomer is still learning to plant and water.
-  const waitMax = patient ? 240 : Math.max(f.rush ? 30 : 60, Math.round(r.slack * (slowest + 6 * qty)));
+  const waitMax = patient ? 240 : Math.max(f.rush ? 30 : 60, Math.round(r.slack * (need + 6 * qty)));
   f.truckSeq += 1;
   f.stats.trucks += 1;
   return { id: f.truckSeq, items, pay, wait: waitMax, waitMax };
@@ -218,9 +223,62 @@ const storeBasket = (f: Farm, ev: FarmEvent[], auto: boolean): void => {
   f.basket = [];
 };
 
+/**
+ * A farm with nothing left (no coins for seeds, no seeds, nothing growing, nothing picked or stored)
+ * could never earn again. Granny leaves a few seeds for the first plot's candy so play can go on.
+ */
+const rescue = (f: Farm, ev: FarmEvent[]): void => {
+  if (f.rush || !f.plots.length) return;
+  const c = f.plots[0]!.candy;
+  if (f.coins >= CANDY[c].seed * 5) return;
+  if (CANDY_IDS.some((id) => (f.seeds[id] ?? 0) > 0 || (f.pantry[id] ?? 0) > 0)) return;
+  if (f.basket.length || f.plots.some((p) => p.stage !== 'empty')) return;
+  const n = Math.min(4, f.plots.filter((p) => p.candy === c).length * 2);
+  f.seeds[c] = n;
+  ev.push({ e: 'gift', c, n });
+};
+
+const isInt = (n: unknown, lo: number, hi: number): boolean => typeof n === 'number' && Number.isInteger(n) && n >= lo && n <= hi;
+const isCandy = (c: unknown): boolean => typeof c === 'string' && CANDY_IDS.some((id) => id === c);
+
+/** Actions arrive from the client: anything with a missing or odd field is refused, never applied. */
+export const validAction = (a: Action): boolean => {
+  switch (a.t) {
+    case 'tick':
+      return typeof a.dt === 'number' && Number.isFinite(a.dt);
+    case 'plant':
+    case 'water':
+    case 'harvest':
+    case 'fert':
+      return isInt(a.i, 0, 10_000);
+    case 'deliver':
+    case 'dismiss':
+      return isInt(a.id, 0, 1e9);
+    case 'buySeeds':
+      return isCandy(a.c) && isInt(a.n, 1, 100);
+    case 'unlock':
+      return isCandy(a.c);
+    case 'buyPlot':
+      return isCandy(a.c) && isInt(a.x, -1000, 1000) && isInt(a.y, -1000, 1000);
+    case 'setCandy':
+      return isCandy(a.c) && isInt(a.i, 0, 10_000);
+    case 'buyFert':
+      return isInt(a.n, 1, 20);
+    case 'store':
+    case 'away':
+    case 'buySlot':
+    case 'seen':
+      return true;
+    default:
+      return false;
+  }
+};
+
 /** Applies one action at time `now`, changing `f` in place. Invalid actions are skipped with a 'rejected' event. */
 export const step = (f: Farm, a: Action, now: number, ev: FarmEvent[]): void => {
+  if (!validAction(a)) return reject(ev, a.t, 'bad action');
   arrive(f, now, ev);
+  rescue(f, ev);
   if (f.rush && (now > f.rush.end || now < f.rush.start)) return reject(ev, a.t, 'rush over');
   const lvBefore = level(f);
   switch (a.t) {

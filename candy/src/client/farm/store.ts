@@ -123,7 +123,11 @@ export class FarmStore implements FarmLike {
       if (a.t !== 'tick') return ev;
     }
     const last = this.pending[this.pending.length - 1];
-    if (a.t === 'tick' && last && last.t === 'tick' && last.dt + a.dt <= 10) {
+    // Ticks are merged to keep requests small, but never across a truck arriving or a crop ripening:
+    // the server applies a merged tick in one go, so patience and melting would drift apart.
+    const before = this.farm;
+    const crosses = (from: number) => before.nextTruckAt <= at || before.plots.some((p) => p.readyAt !== undefined && p.readyAt > from && p.readyAt <= at);
+    if (a.t === 'tick' && last && last.t === 'tick' && last.dt + a.dt <= 10 && !crosses(last.at)) {
       // Merge ticks so a batch stays small.
       this.pending[this.pending.length - 1] = { ...last, dt: last.dt + a.dt, at };
     } else {

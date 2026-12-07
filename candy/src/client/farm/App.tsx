@@ -124,6 +124,8 @@ export const App = () => {
       for (const e of evs) {
         if (e.e === "harvested") pop(e.i, `+${e.n}`);
         if (e.e === "truckIn") sfx("horn");
+        if (e.e === "gift")
+          toast(`Granny left you ${e.n} ${CANDY[e.c].name.toLowerCase()} seeds. Grow them, sell them, start again!`, "good");
         if (e.e === "melted") sfx("melt");
         if (e.e === "delivered") {
           sfx("coins");

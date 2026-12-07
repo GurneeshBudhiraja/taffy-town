@@ -35,7 +35,8 @@ export const CANDY: Record<CandyId, Candy> = Object.fromEntries(CANDIES.map((c) 
 export const CANDY_IDS: CandyId[] = CANDIES.map((c) => c.id);
 
 /** Experience needed to reach each level (index = level - 1). One crate delivered = 1 xp. */
-export const LEVEL_XP = [0, 8, 20, 36, 56, 80, 110, 146, 190, 240, 300];
+// Early levels come quickly (a new player unlocks candy cane within a session); later ones take days.
+export const LEVEL_XP = [0, 8, 20, 36, 56, 95, 150, 230, 340, 480, 660];
 
 export const levelFor = (xp: number): number => {
   let l = 1;
