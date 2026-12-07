@@ -50,7 +50,8 @@ To see it locally with the same window sizes: `npm --prefix candy run phone`, th
     drag and zoom. Granny Taffy's own 16-plot farm is always there, so a lone judge has something to
     visit on day one (game-made content, labelled as hers, never fake players).
 17. **Help a neighbour**: on someone's farm, tap a thirsty plot to water it for them (five a day, +2 coins
-    each); they see who helped on their welcome-back card.
+    each); they see who helped on their welcome-back card. The Town list shows how many plots on each farm
+    are thirsty and puts those farms first; on a visit, only the thirsty plots show a water drop.
 
 18. **From a judge-style critique of the screenshots**: "van" everywhere (it said truck in some places),
     one for-sale sign with its price instead of a sign on every locked tile, a compact Seeds list,
