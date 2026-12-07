@@ -14,8 +14,10 @@ To see it locally with the same window sizes: `npm --prefix candy run phone`, th
    your farm"). New players see Granny Taffy waving: "Granny Taffy needs a hand on your new farm".
 2. **Intro**: the same picture and name while the game loads (it is the loading screen), then the camera
    glides down onto the farm and the buttons slide in. Shorter on the second visit of the day.
-3. **Granny Taffy, the guide** (`shots/2-farm-granny.jpg`): a low-poly farmer made in Blender (three
-   poses). Seven short steps, each waiting for you to do the thing: sow, water, the second plot, wait,
+3. **Granny Taffy, the guide** (`shots/2-farm-granny.jpg`): a farmer made in Blender (three poses: talking,
+   pointing, cheering), with a knit shawl, lace collar, glasses with a sparkle, curls and a flower on her
+   hat. As you asked, she rises from the bottom-left corner with the screen edge cutting her off at the
+   waist; the vans park to her right while she talks. Seven short steps, each waiting for you to do the thing: sow, water, the second plot, wait,
    pick, open the van, load it. A ring and an arrow mark the plot she means. Skippable; never repeats.
    Research and options: `guide-granny-taffy.md`.
 4. **New look** (`phase-1-look.md`): Fraunces + DM Sans instead of the rounded kids' fonts, calm cream
@@ -44,6 +46,8 @@ To see it locally with the same window sizes: `npm --prefix candy run phone`, th
 14. **Pine woods** around the farm (zoom out to see them), kept clear of the land you can buy next.
 15. **The swipe "knife"**: dragging a bubble across plots leaves a trail that follows your finger (white
     slash for picking, blue for watering, wheat for sowing).
+17. **Help a neighbour**: on someone's farm, tap a thirsty plot to water it for them (five a day, +2 coins
+    each); they see who helped on their welcome-back card.
 16. **Town**: a new menu button. Visit other Redditors' farms (most recently active first), read-only with
     drag and zoom. Granny Taffy's own 16-plot farm is always there, so a lone judge has something to
     visit on day one (game-made content, labelled as hers, never fake players).
