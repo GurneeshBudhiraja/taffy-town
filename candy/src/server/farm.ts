@@ -93,6 +93,21 @@ export const farmRoutes = (svc: Services) => {
     return c.json(out);
   });
 
+  // A short summary for the feed card: read only, so scrolling past the post changes nothing.
+  r.get('/card', async (c) => {
+    const { name } = await svc.user();
+    if (!name) return c.json({ user: null });
+    const raw = await svc.kv.get(key(name));
+    if (!raw) return c.json({ user: name, fresh: true });
+    const now = svc.now().getTime();
+    const parsed: unknown = JSON.parse(raw);
+    if (!isFarm(parsed)) return c.json({ user: name, fresh: true });
+    const farm = catchUp(normalize(parsed), now).farm;
+    const ripe = farm.plots.filter((p) => p.stage === 'growing' && p.readyAt !== undefined && p.readyAt <= now).length;
+    const growing = farm.plots.filter((p) => p.stage === 'growing' && p.readyAt !== undefined && p.readyAt > now).length;
+    return c.json({ user: name, fresh: false, coins: farm.coins, plots: farm.plots.length, trucks: farm.trucks.length, ripe, growing });
+  });
+
   r.post('/act', async (c) => {
     const { name } = await svc.user();
     if (!name) return c.json({ offline: true }, 401);

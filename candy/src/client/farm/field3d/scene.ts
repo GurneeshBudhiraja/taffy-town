@@ -489,7 +489,7 @@ export class FarmScene {
   }
 
   private place(): void {
-    this.dist = THREE.MathUtils.clamp(this.dist, DIST_MIN, DIST_MAX);
+    this.dist = THREE.MathUtils.clamp(this.dist, DIST_MIN, DIST_MAX * 2);
     const b = this.bounds;
     this.target.x = THREE.MathUtils.clamp(this.target.x, b.minX, b.maxX);
     this.target.z = THREE.MathUtils.clamp(this.target.z, b.minZ, b.maxZ);
@@ -538,11 +538,22 @@ export class FarmScene {
     this.v.set(x * S, OWN_TOP, y * S).project(this.camera);
     return { x: r.left + ((this.v.x + 1) / 2) * this.w, y: r.top + ((1 - this.v.y) / 2) * this.h };
   }
+  /** The opening move: start high and far, then settle on the farm. */
+  glideIn(ms = 1300): void {
+    const end = this.dist;
+    const ease = (k: number) => 1 - Math.pow(1 - k, 3);
+    this.dist = Math.min(DIST_MAX * 1.4, end * 1.9);
+    this.place();
+    this.animate(ms, (k) => {
+      this.dist = end * (1.9 - 0.9 * ease(k));
+      this.place();
+    });
+  }
   getZoom(): number {
     return this.dist;
   }
   setZoom(d: number): void {
-    this.dist = d;
+    this.dist = THREE.MathUtils.clamp(d, DIST_MIN, DIST_MAX);
     this.place();
   }
 

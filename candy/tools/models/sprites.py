@@ -169,71 +169,72 @@ def build_crate():
     return root, parts
 
 
-# ---------------------------------------------------------------- light, camera, render
-world = bpy.data.worlds.new("w")
-scene.world = world
-world.use_nodes = True
-world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.95, 0.93, 0.9, 1)
-world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.9
-sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
-sun.data.energy = 3.2
-sun.data.angle = math.radians(8)
-sun.rotation_euler = (math.radians(42), math.radians(-18), math.radians(-35))
-scene.collection.objects.link(sun)
+if __name__ == "__main__":
+    # ---------------------------------------------------------------- light, camera, render
+    world = bpy.data.worlds.new("w")
+    scene.world = world
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.95, 0.93, 0.9, 1)
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.9
+    sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
+    sun.data.energy = 3.2
+    sun.data.angle = math.radians(8)
+    sun.rotation_euler = (math.radians(42), math.radians(-18), math.radians(-35))
+    scene.collection.objects.link(sun)
 
-cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
-cam.data.type = "ORTHO"
-scene.collection.objects.link(cam)
-scene.camera = cam
-scene.render.engine = "BLENDER_EEVEE"
-scene.render.film_transparent = True
-scene.view_settings.view_transform = "Standard"
-scene.render.image_settings.file_format = "WEBP"
-scene.render.image_settings.color_mode = "RGBA"
-scene.render.image_settings.quality = 88
-
-
-def aim(target, yaw, pitch, dist=12):
-    d = Vector((math.cos(pitch) * math.cos(yaw), math.cos(pitch) * math.sin(yaw), math.sin(pitch)))
-    cam.location = Vector(target) + d * dist
-    cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
+    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
+    cam.data.type = "ORTHO"
+    scene.collection.objects.link(cam)
+    scene.camera = cam
+    scene.render.engine = "BLENDER_EEVEE"
+    scene.render.film_transparent = True
+    scene.view_settings.view_transform = "Standard"
+    scene.render.image_settings.file_format = "WEBP"
+    scene.render.image_settings.color_mode = "RGBA"
+    scene.render.image_settings.quality = 88
 
 
-def render(path, w, h, scale):
-    scene.render.resolution_x, scene.render.resolution_y = w, h
-    cam.data.ortho_scale = scale
-    scene.render.filepath = path
-    bpy.ops.render.render(write_still=True)
+    def aim(target, yaw, pitch, dist=12):
+        d = Vector((math.cos(pitch) * math.cos(yaw), math.cos(pitch) * math.sin(yaw), math.sin(pitch)))
+        cam.location = Vector(target) + d * dist
+        cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
 
 
-def show(objs, on):
-    for o in objs:
-        o.hide_render = not on
+    def render(path, w, h, scale):
+        scene.render.resolution_x, scene.render.resolution_y = w, h
+        cam.data.ortho_scale = scale
+        scene.render.filepath = path
+        bpy.ops.render.render(write_still=True)
 
 
-trucks = {}
-for name, (paint, edge) in PAINTS.items():
-    trucks[name] = build_truck(paint, edge)
-crate = build_crate()
-everything = [p for _, parts in trucks.values() for p in parts] + crate[1]
+    def show(objs, on):
+        for o in objs:
+            o.hide_render = not on
 
-# The truck is seen from the front-right and a little above, nose toward the right of the screen.
-aim((0, 0, 0.95), math.radians(-62), math.radians(20))
-for name, (root, parts) in trucks.items():
+
+    trucks = {}
+    for name, (paint, edge) in PAINTS.items():
+        trucks[name] = build_truck(paint, edge)
+    crate = build_crate()
+    everything = [p for _, parts in trucks.values() for p in parts] + crate[1]
+
+    # The truck is seen from the front-right and a little above, nose toward the right of the screen.
+    aim((0, 0, 0.95), math.radians(-62), math.radians(20))
+    for name, (root, parts) in trucks.items():
+        show(everything, False)
+        show(parts, True)
+        render(os.path.join(OUT, f"truck-{name}.webp"), 520, 340, 3.5)
+
     show(everything, False)
-    show(parts, True)
-    render(os.path.join(OUT, f"truck-{name}.webp"), 520, 340, 3.5)
+    show(crate[1], True)
+    aim((0, 0, 0.3), math.radians(-62), math.radians(24))
+    render(os.path.join(OUT, "crate.webp"), 120, 110, 1.45)
 
-show(everything, False)
-show(crate[1], True)
-aim((0, 0, 0.3), math.radians(-62), math.radians(24))
-render(os.path.join(OUT, "crate.webp"), 120, 110, 1.45)
-
-# Contact sheet for review.
-show(everything, False)
-for i, (root, parts) in enumerate(trucks.values()):
-    root.location.x = (i - 1.5) * 3.2
-    show(parts, True)
-scene.render.image_settings.file_format = "PNG"
-aim((0, 0, 0.95), math.radians(-62), math.radians(20), 30)
-render(os.path.join(HERE, "renders", "sprites.png"), 1400, 420, 14)
+    # Contact sheet for review.
+    show(everything, False)
+    for i, (root, parts) in enumerate(trucks.values()):
+        root.location.x = (i - 1.5) * 3.2
+        show(parts, True)
+    scene.render.image_settings.file_format = "PNG"
+    aim((0, 0, 0.95), math.radians(-62), math.radians(20), 30)
+    render(os.path.join(HERE, "renders", "sprites.png"), 1400, 420, 14)

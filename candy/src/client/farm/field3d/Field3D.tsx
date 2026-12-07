@@ -16,7 +16,22 @@ import { FarmScene } from './scene';
 const STATS = new URLSearchParams(location.search).has('stats');
 type Tool = 'plant' | 'water' | 'harvest';
 
-export const Field = ({ st: fs, farm, now, pops, onSheet }: { st: FarmLike; farm: Farm; now: number; pops: Pop[]; onSheet: (s: Sheet) => void }) => {
+export const Field = ({
+  st: fs,
+  farm,
+  now,
+  pops,
+  onSheet,
+  glide = false,
+}: {
+  st: FarmLike;
+  farm: Farm;
+  now: number;
+  pops: Pop[];
+  onSheet: (s: Sheet) => void;
+  /** Becomes true when the intro fades: the camera glides down onto the farm. */
+  glide?: boolean;
+}) => {
   const box = useRef<HTMLDivElement>(null);
   const overlay = useRef<HTMLDivElement>(null);
   const [scene, setScene] = useState<FarmScene | null>(null);
@@ -39,6 +54,13 @@ export const Field = ({ st: fs, farm, now, pops, onSheet }: { st: FarmLike; farm
   useEffect(() => {
     scene?.setFarm(farm, build);
   }, [scene, farm, build]);
+
+  const glided = useRef(false);
+  useEffect(() => {
+    if (!glide || !scene || glided.current) return;
+    glided.current = true;
+    scene.glideIn();
+  }, [glide, scene]);
 
   const g = useRef<{
     pts: Map<number, { x: number; y: number }>;

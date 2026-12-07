@@ -1,12 +1,55 @@
-// Feed card (phase 1 placeholder; phase 5 makes it show the player's farm).
+// The feed card: the game's name comes in over a picture of a farm, then a line about your own
+// farm (trucks waiting, candy ready) and the Play button. Kept light: no 3D here.
 import '@fontsource-variable/fraunces/soft.css';
 import '@fontsource-variable/dm-sans';
 import './splash.css';
-import { openGame } from './lib/platform';
+import { dayNumber } from '../shared/core';
+import heroUrl from './img/hero.webp';
+import { openGame, postData } from './lib/platform';
 import { startReport } from './lib/report';
 
 startReport('card');
 
+type Card = { user: string | null; fresh?: boolean; coins?: number; plots?: number; trucks?: number; ripe?: number; growing?: number };
+
 const root = document.getElementById('root')!;
-root.innerHTML = `<div class="sp"><h1>Candy Farm</h1><p>Grow candy. Fill the trucks.</p><button id="play" type="button">Play</button></div>`;
+const title = 'Candy Farm'
+  .split('')
+  .map((ch, i) => `<span style="animation-delay:${120 + i * 45}ms">${ch === ' ' ? '&nbsp;' : ch}</span>`)
+  .join('');
+root.innerHTML = `
+  <div class="sp">
+    <img class="sp-hero" src="${heroUrl}" alt="" />
+    <div class="sp-top">
+      <p class="sp-day">Day ${dayNumber(postData.day)}</p>
+      <h1 aria-label="Candy Farm">${title}</h1>
+      <p class="sp-tag">Grow candy. Fill the trucks.</p>
+    </div>
+    <div class="sp-bottom">
+      <p class="sp-status" id="status" hidden></p>
+      <button id="play" type="button">Play</button>
+    </div>
+  </div>`;
 document.getElementById('play')!.addEventListener('click', (e) => openGame(e));
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const say = (c: Card): string | null => {
+  if (!c.user) return null;
+  if (c.fresh) return 'A new farm is waiting for you, and so is a truck';
+  if (c.trucks) return `${plural(c.trucks, 'truck is', 'trucks are')} waiting at your farm`;
+  if (c.ripe) return `${plural(c.ripe, 'plot is', 'plots are')} ready to pick`;
+  if (c.growing) return `${plural(c.growing, 'plot is', 'plots are')} growing`;
+  return `${c.coins ?? 0} coins in the jar · ${plural(c.plots ?? 4, 'plot', 'plots')}`;
+};
+
+void fetch('/api/farm/card')
+  .then((r) => (r.ok ? (r.json() as Promise<Card>) : null))
+  .then((c) => {
+    const text = c && say(c);
+    if (!text) return;
+    const el = document.getElementById('status')!;
+    el.textContent = text;
+    el.hidden = false;
+    document.getElementById('play')!.textContent = 'Open my farm';
+  })
+  .catch(() => {});

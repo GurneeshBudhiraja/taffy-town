@@ -37,6 +37,8 @@ import { MarketSheet, StallSheet } from "./market";
 import { Rush, useRushToday } from "./rush";
 import { store, type FarmLike } from "./store";
 import { Field } from "./field3d/Field3D";
+import { loadModels } from "./field3d/models";
+import { Intro } from "./intro";
 import { Bay, TruckSheet } from "./trucks";
 import { secs } from "./util";
 
@@ -83,6 +85,12 @@ export const App = () => {
   const [banner, setBanner] = useState<string | null>(null);
   const [coinBump, setCoinBump] = useState(0);
   const [rush, setRush] = useState(params.get('rush') === 'result');
+  const [introDone, setIntroDone] = useState(false);
+  const [entering, setEntering] = useState(false);
+  const [modelsReady, setModelsReady] = useState(false);
+  useEffect(() => {
+    void loadModels().then(() => setModelsReady(true));
+  }, []);
   const [today, setToday, reloadToday] = useRushToday();
   const seq = useRef(1);
   useEffect(() => {
@@ -132,17 +140,16 @@ export const App = () => {
     });
   }, []);
 
-  if (!farm) {
-    return (
-      <div className="cf-loading">
-        <CandyArt c="lollipop" size={72} className="cf-spin" />
-        <div>Opening the farm…</div>
-      </div>
-    );
-  }
+  // The intro sits over everything (and stays in the same place in the tree) until the farm and
+  // its models are ready, then fades while the camera glides down and the controls slide in.
+  const intro = introDone ? null : (
+    <Intro ready={ready && modelsReady} onLeave={() => setEntering(true)} onDone={() => setIntroDone(true)} />
+  );
+  if (!farm) return <>{null}{intro}</>;
 
   return (
-    <div className="cf">
+    <>
+    <div className={`cf ${entering ? "entering" : ""}`}>
       <header className="cf-hud">
         <span />
         <button
@@ -180,7 +187,7 @@ export const App = () => {
         </nav>
 
       {/* The Daily Rush has its own field; only one 3D view runs at a time. */}
-      {!rush && <Field st={store} farm={farm} now={now} pops={pops} onSheet={setSheet} />}
+      {!rush && <Field st={store} farm={farm} now={now} pops={pops} onSheet={setSheet} glide={entering} />}
 
       <Hint farm={farm} now={now} />
 
@@ -258,6 +265,8 @@ export const App = () => {
         </div>
       )}
     </div>
+    {intro}
+    </>
   );
 };
 
