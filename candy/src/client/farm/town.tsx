@@ -5,6 +5,7 @@ import type { Farm } from '../../shared/farm/rules';
 import { api } from '../lib/platform';
 import { MenuIcon } from './art';
 import { Field } from './field3d/Field3D';
+import { Guide } from './guide';
 import granny from './img/granny-talk.webp';
 import { CANDY } from '../../shared/farm/candies';
 import { sfx } from './sound';
@@ -67,6 +68,7 @@ export const Visit = ({ name, back }: { name: string; back: () => void }) => {
   }, []);
   const house = name === 'Granny Taffy';
   const [note, setNote] = useState<string | null>(null);
+  const [hello, setHello] = useState(false);
   const help = (i: number) => {
     if (!farm || farm.plots[i]?.stage !== 'dry') return;
     api<{ ok: boolean; msg: string }>('/api/farm/help', { name, i })
@@ -92,6 +94,13 @@ export const Visit = ({ name, back }: { name: string; back: () => void }) => {
           {house ? "Granny Taffy's farm" : `u/${name}'s farm`}
         </span>
       </header>
+      {house && farm && !hello && (
+        <Guide
+          step={{ id: 'granny-farm', say: "Welcome to my farm, dear! Two of my plots are thirsty. Would you water them for me?", pose: 'talk', focus: null, done: true }}
+          finish={() => setHello(true)}
+          ok="Of course!"
+        />
+      )}
       {failed && <p className="cf-visit-msg">That farm could not be found.</p>}
       {farm && (
         <p className="cf-visit-msg">
