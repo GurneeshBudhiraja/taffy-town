@@ -144,6 +144,12 @@ const LEAVES: Record<CandyId, number> = { lollipop: 2, gumdrop: 4, cane: 2, jell
  * One plant. faceCam turns lollipop faces toward the camera.
  * Growth: seeds (g = 0, not yet watered) -> leaves -> the candy swells -> ripe (sways) -> melting (sinks).
  */
+/** Smoothstep: slow at both ends. */
+const soft = (x: number): number => {
+  const k = Math.min(1, Math.max(0, x));
+  return k * k * (3 - 2 * k);
+};
+
 export const makePlant = (c: CandyId, r: () => number, faceCam: number, colour: number): Plant => {
   const root = new THREE.Object3D();
   const seed = part('crumb', SEED);
@@ -170,12 +176,15 @@ export const makePlant = (c: CandyId, r: () => number, faceCam: number, colour: 
         const h = g < 0.03 ? 0.001 : 0.06 + 0.52 * ease((g - 0.12) / 0.88);
         stick.scale.y = h;
         const s = g < 0.12 ? 0.001 : 0.2 + 0.8 * ease((g - 0.25) / 0.75);
-        const sink = melt !== undefined && melt <= 10 ? 1 - melt / 10 : 0;
-        head.scale.set(s, s * (1 - sink * 0.5), s);
-        head.position.y = h + 0.2 * s - sink * 0.25;
+        // Melting is a slow droop: the candy softens, spreads a little and bows its head.
+        const sink = melt !== undefined && melt <= 12 ? soft(1 - melt / 12) : 0;
         const ripe = g >= 1;
-        top.rotation.x = ripe ? Math.sin(t * (sink ? 9 : 2.2) + phase) * (sink ? 0.08 : 0.05) : 0;
-        head.rotation.z = ripe ? Math.sin(t * 1.7 + phase) * 0.08 : 0;
+        const breathe = ripe ? 1 + 0.025 * Math.sin(t * 1.5 + phase) * (1 - sink) : 1;
+        head.scale.set(s * breathe * (1 + sink * 0.15), s * breathe * (1 - sink * 0.45), s * breathe * (1 + sink * 0.15));
+        head.position.y = h + 0.2 * s - sink * 0.22;
+        top.rotation.x = ripe ? Math.sin(t * 0.9 + phase) * 0.035 + sink * 0.35 : 0;
+        head.rotation.z = ripe ? Math.sin(t * 0.8 + phase) * 0.05 : 0;
+        lv.rotation.y = Math.sin(t * 0.6 + phase) * 0.06;
       },
     };
   }
@@ -188,11 +197,14 @@ export const makePlant = (c: CandyId, r: () => number, faceCam: number, colour: 
       seed.visible = g < 0.03;
       lv.scale.setScalar(Math.max(0.001, ease(g / 0.25)));
       const s = g < 0.15 ? 0.001 : 0.15 + 0.85 * ease((g - 0.15) / 0.85);
-      const sink = melt !== undefined && melt <= 10 ? 1 - melt / 10 : 0;
-      body.scale.set(s, s * (1 - sink * 0.6), s);
+      const sink = melt !== undefined && melt <= 12 ? soft(1 - melt / 12) : 0;
       const ripe = g >= 1;
-      body.position.y = ripe ? Math.abs(Math.sin(t * 2.4 + phase)) * 0.02 * (1 - sink) - sink * 0.08 : 0;
-      body.rotation.z = ripe ? Math.sin(t * (sink ? 9 : 1.8) + phase) * (sink ? 0.06 : 0.04) : 0;
+      // Ripe candy breathes gently instead of hopping; melting candy slumps and spreads.
+      const breathe = ripe ? 1 + 0.03 * Math.sin(t * 1.5 + phase) * (1 - sink) : 1;
+      body.scale.set(s * breathe * (1 + sink * 0.22), s * (2 - breathe) * (1 - sink * 0.55), s * breathe * (1 + sink * 0.22));
+      body.position.y = -sink * 0.06;
+      body.rotation.z = ripe ? Math.sin(t * 0.8 + phase) * 0.03 : 0;
+      lv.rotation.y = Math.sin(t * 0.6 + phase) * 0.06;
     },
   };
 };

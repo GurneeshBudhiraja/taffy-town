@@ -58,6 +58,7 @@ test('deliver takes pantry crates first, then the freshest basket crates', () =>
 
 test('a crop that ripens while away gets its full melt time when the player comes back', () => {
   const f = newFarm('melt', T0);
+  f.stats.delivered = 1;
   let r = run(f, [
     { t: 'plant', i: 0, s: 0 },
     { t: 'water', i: 0, s: 0 },

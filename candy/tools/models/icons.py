@@ -206,6 +206,34 @@ place(g, "stick", (0.42, -0.4, 0), scale=(1, 0.45, 1))
 place(g, "disc1", (0.42, -0.4, 0.5), rot=(0, 0, math.radians(30)), scale=0.9)
 icons["town"] = g
 
+
+g = []  # rush: a red stopwatch with a gold button and a white face
+g.append(lathe([(0.0, 0.0), (0.36, 0.0), (0.4, 0.06), (0.4, 0.14), (0.36, 0.2), (0.0, 0.2)], 24, two_tone("#e8473b", "#a82a20"), "watch", at=(0, 0, 0)))
+for o in g[-1:]:
+    o.rotation_euler = (math.pi / 2, 0, 0)
+    o.location = (0, 0.1, 0.42)
+face = lathe([(0.0, 0.0), (0.31, 0.0), (0.31, 0.02), (0.0, 0.02)], 24, solid("#fffdf6"), "face")
+face.rotation_euler = (math.pi / 2, 0, 0)
+face.location = (0, -0.11, 0.42)
+g.append(face)
+g.append(mesh("hand", box(0.035, 0.02, 0.22, (0.0, -0.135, 0.5)), solid("#5a3415")))
+h2 = mesh("hand2", box(0.035, 0.02, 0.15, (0.0, -0.135, 0.42)), solid("#e8473b"))
+h2.rotation_euler = (0, math.radians(-60), 0)
+h2.location = (0.06, 0, 0.03)
+g.append(h2)
+g.append(mesh("crown", box(0.1, 0.1, 0.1, (0, 0, 0.86), 0.02), solid("#ffc83a")))
+g.append(mesh("knob", box(0.2, 0.12, 0.07, (0, 0, 0.94), 0.03), solid("#ffc83a")))
+icons["rush"] = g
+
+g = []  # bell: a golden shop bell with a little clapper
+g.append(lathe([(0.0, 0.08), (0.4, 0.08), (0.38, 0.14), (0.3, 0.24), (0.26, 0.4), (0.24, 0.56), (0.18, 0.66), (0.08, 0.7), (0.0, 0.71)], 20,
+               lambda f: srgb("#ffc83a") if f.normal.z > -0.2 else srgb("#e0a21c"), "bell"))
+bm = bmesh.new()
+bmesh.ops.create_uvsphere(bm, u_segments=10, v_segments=6, radius=0.09, matrix=Matrix.Translation((0, 0, 0.05)))
+g.append(mesh("clapper", bm, solid("#c98d1a")))
+g.append(lathe([(0.0, 0.7), (0.06, 0.7), (0.06, 0.8), (0.0, 0.82)], 10, solid("#e0a21c"), "top"))
+icons["bell"] = g
+
 # ---------------------------------------------------------------- render each group alone
 world = bpy.data.worlds.new("w")
 scene.world = world

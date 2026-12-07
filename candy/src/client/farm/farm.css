@@ -550,3 +550,102 @@ html.skin-shop .cf-menu button, html.skin-shop .cf-coins, html.skin-shop .cf-rus
 .cf-toast { background: var(--cream); color: var(--ink); border: 3px solid var(--rim); border-radius: 14px; box-shadow: var(--shadow-s); }
 .cf-toast.good { border-color: var(--good); box-shadow: 0 3px 0 var(--good-d); }
 .cf-toast.bad { border-color: var(--act); box-shadow: 0 3px 0 var(--act-d); }
+
+/* ================================================================ top right: the bell; the Rush in the menu */
+.cf-hud-r { justify-self: end; display: flex; align-items: center; gap: 8px; }
+.cf-bell { pointer-events: auto; position: relative; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: var(--cream); border: 2px solid var(--rim); box-shadow: 0 2px 0 var(--rim-d), 0 4px 10px rgba(60, 28, 8, 0.12); }
+.cf-bell:active { translate: 0 2px; box-shadow: none; }
+.cf-bell .cf-badge { top: -6px; right: -6px; }
+.cf-bell:has(.cf-badge) img { animation: cf-ring 2.6s ease-in-out infinite; transform-origin: 50% 10%; }
+@keyframes cf-ring { 0%, 70%, 100% { rotate: 0deg; } 75% { rotate: 14deg; } 82% { rotate: -12deg; } 89% { rotate: 7deg; } 95% { rotate: -4deg; } }
+.cf-dot { position: absolute; top: -3px; right: -3px; width: 13px; height: 13px; border-radius: 50%; background: var(--act); border: 2px solid #fff; box-shadow: 0 1px 0 var(--act-d); animation: cf-dot 1.8s ease-in-out infinite; }
+@keyframes cf-dot { 50% { scale: 1.25; } }
+
+/* News */
+.cf-news { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.cf-news li { display: flex; align-items: center; gap: 10px; padding: 7px 12px 7px 8px; background: #fff; border-radius: 16px; box-shadow: inset 0 0 0 2px var(--line); font-size: 15px; }
+.cf-news li > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cf-news-icon { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 12px; background: var(--panel); }
+.cf-news-coins { display: inline-flex; align-items: center; gap: 3px; font-weight: 600; color: var(--good-d); }
+.cf-news small { color: var(--ink-3); font-size: 12px; min-width: 24px; text-align: right; }
+.cf-news-none { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 0 18px; }
+.cf-news-none b { font: 700 19px/1.1 var(--display); }
+.cf-news-none small { color: var(--ink-2); }
+
+/* ================================================================ tiles: picture first, few words */
+.cf-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.cf-tiles.small { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); margin-bottom: 12px; }
+.cf-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 6px 8px; border-radius: 18px; background: #fff; box-shadow: inset 0 0 0 2px var(--line); text-align: center; animation: cf-tile-in 0.35s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+.cf-tiles > :nth-child(2) { animation-delay: 40ms; } .cf-tiles > :nth-child(3) { animation-delay: 80ms; } .cf-tiles > :nth-child(4) { animation-delay: 120ms; } .cf-tiles > :nth-child(5) { animation-delay: 160ms; } .cf-tiles > :nth-child(n + 6) { animation-delay: 200ms; }
+@keyframes cf-tile-in { from { opacity: 0; scale: 0.9; } }
+.cf-tile b { font-weight: 600; font-size: 14px; line-height: 1.15; }
+.cf-tile small { font-size: 12px; color: var(--ink-2); line-height: 1.2; }
+.cf-tile-art { position: relative; display: grid; place-items: center; height: 60px; }
+.cf-tile-art svg { position: absolute; right: -6px; bottom: 2px; }
+.cf-tiles.small .cf-tile-art { height: 50px; }
+.cf-tile.locked { background: #fbf3e4; box-shadow: inset 0 0 0 2px #f1e2c6; }
+.cf-tile-n { position: absolute; top: 6px; right: 7px; padding: 1px 7px; border-radius: 999px; background: var(--panel); box-shadow: inset 0 0 0 1.5px var(--line); font: 600 12px/1.4 var(--ui); font-style: normal; color: var(--ink); }
+.cf-tile-n.zero { background: #ffe4dd; color: var(--act-d); box-shadow: none; }
+.cf-tile-lv { margin-top: 5px; padding: 5px 10px; border-radius: 999px; background: var(--sunk); color: var(--ink-2); font-size: 12px; font-weight: 600; }
+.cf-tile-big { font: 700 24px/1 var(--display) !important; }
+.cf-facts { display: flex; gap: 8px; justify-content: center; font-size: 12px; color: var(--ink-2); font-weight: 500; }
+.cf-facts span { display: inline-flex; align-items: center; gap: 2px; }
+.cf-tile-buy { margin-top: 6px; width: 100%; min-height: 34px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 8px; border-radius: 12px; font: 600 14px/1 var(--ui); color: #fff; background: linear-gradient(#86e06c, var(--good)); border: 2px solid var(--good-d); box-shadow: 0 2px 0 var(--good-d); text-shadow: 0 1px 0 rgba(0, 0, 0, 0.2); }
+.cf-tile-buy span { display: inline-flex; align-items: center; gap: 2px; padding: 2px 6px 2px 3px; border-radius: 999px; background: rgba(0, 0, 0, 0.14); font-size: 13px; }
+.cf-tile-buy.alt { color: var(--ink); background: linear-gradient(#ffe08f, #ffc04a); border-color: #d39a1c; box-shadow: 0 2px 0 #d39a1c; text-shadow: none; }
+.cf-tile-buy.alt span { background: rgba(255, 255, 255, 0.5); }
+.cf-tile-buy.short, .cf-tile-buy:disabled { color: var(--ink-3); background: var(--sunk); border-color: #ecd6b0; box-shadow: none; text-shadow: none; }
+.cf-tile-buy.short span { background: rgba(255, 255, 255, 0.6); }
+.cf-tile-buy:active:not(:disabled) { translate: 0 2px; box-shadow: none; }
+.cf-tile.jar { cursor: pointer; }
+.cf-tile.jar.on { box-shadow: inset 0 0 0 2.5px var(--rim); background: #fff8e6; }
+.cf-tile-acts { display: flex; flex-direction: column; gap: 5px; width: 100%; }
+.cf-tile-acts .cf-tile-buy { margin-top: 0; min-height: 30px; font-size: 13px; }
+.cf-tile.boost { background: #f6f0ff; box-shadow: inset 0 0 0 2px #e4d6fb; }
+button.cf-tile { border: 0; cursor: pointer; font: inherit; color: inherit; }
+button.cf-tile.on { background: #effbe6; box-shadow: inset 0 0 0 3px var(--good); }
+button.cf-tile:active { scale: 0.97; }
+.cf-save { position: relative; height: 26px; margin: 0 0 10px; border-radius: 999px; background: var(--sunk); overflow: hidden; }
+.cf-save i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#ffe08f, #ffc04a); border-radius: 999px; }
+.cf-save span { position: relative; display: flex; align-items: center; justify-content: center; gap: 4px; height: 100%; font-size: 13px; font-weight: 600; }
+.cf-plothead small { display: inline-flex; align-items: center; gap: 4px; }
+
+/* ================================================================ softer: the same warm look, calmer
+   Thinner rims, lighter type, low soft shadows, slower easing. */
+:root { --shadow: 0 3px 0 rgba(184, 96, 15, 0.55), 0 10px 24px rgba(60, 28, 8, 0.16); --shadow-s: 0 2px 0 rgba(184, 96, 15, 0.5), 0 5px 12px rgba(60, 28, 8, 0.12); }
+.cf-coins, .cf-rushbtn, .cf-sound, .cf-menu button, .rs-pill, .rs-clock, .cf-visit-name, .cf-next-truck, .cf-more, .cf-next { border-width: 2px; }
+.cf-coins b { font-weight: 700; font-size: 20px; }
+.cf-menu button { font-weight: 500; font-size: 11px; color: var(--ink-2); }
+.cf-sheet, .rs-card, .cf-say, .cf-basket { border-width: 2.5px; box-shadow: 0 3px 0 rgba(184, 96, 15, 0.5), 0 14px 30px rgba(40, 16, 4, 0.18); }
+@media (min-width: 560px) { .cf-sheet { border-bottom-width: 2.5px; } }
+.cf-sheet h2 { font-weight: 700; font-size: 24px; }
+.rs-card h2 { font-weight: 700; }
+.cf-sheet h3 { font-weight: 600; font-size: 13px; letter-spacing: 0.02em; text-transform: none; margin: 14px 0 8px; }
+.cf-sub { font-size: 14px; color: var(--ink-2); }
+.cf-buy, .cf-list button, .cf-row button, .cf-primary, .rs-go, .cf-say-go, .cf-basket button.sell, .cf-visit-back, .cf-buy.alt, .cf-wide, .cf-basket button, .cf-step button, .cf-pager button, .cf-slots li > button, .cf-coop {
+  border-width: 2px; font-weight: 600; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.15); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), 0 3px 0 var(--good-d); }
+.cf-buy.alt, .cf-wide, .cf-basket button, .cf-step button, .cf-pager button, .cf-slots li > button, .cf-coop { text-shadow: none; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45), 0 3px 0 var(--rim-d); background: linear-gradient(#ffe08f, #ffc04a); border-color: #d39a1c; }
+.cf-wide.cf-primary { border-width: 2px; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), 0 3px 0 var(--good-d); }
+.cf-wide { min-height: 48px; border-radius: 16px; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.rs-go { font-weight: 700; }
+.cf-close { width: 32px; height: 32px; border-width: 2px; box-shadow: 0 2px 0 var(--act-d); font-weight: 600; }
+.cf-banner { -webkit-text-stroke: 5px #6b2f12; text-shadow: 0 4px 0 #6b2f12; font-weight: 700; }
+.b3.pop, .cf-paid { -webkit-text-stroke: 4px #6b2f12; text-shadow: 0 2px 0 #6b2f12; }
+.b3 { box-shadow: 0 0 0 1.5px var(--rim), 0 2px 0 1.5px rgba(184, 96, 15, 0.6); }
+.cf-tag { border-width: 2px; box-shadow: 0 2px 0 rgba(184, 96, 15, 0.6); }
+.cf-toast { border-width: 2px; font-weight: 500; }
+.cf-say p { font-weight: 500; }
+.cf-list li, .cf-row, .cf-grid li, .cf-form label, .cf-slots li, .cf-sales li, .cf-away li, .cf-week, .rs-stats div, .rs-granny-says, .cf-chips button, .cf-tabs button { box-shadow: inset 0 0 0 2px var(--line); }
+.cf-sheet { animation-duration: 0.32s; animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1); }
+
+/* The land for sale: a little wooden sign on two legs, gently bobbing; it glows when you can afford it. */
+.cf-sale { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 7px 7px; border-radius: 12px; background: linear-gradient(#e2ad73, #c98d4e); border: 2px solid #8a5a2b; color: #fff8ea; font: 700 15px/1 var(--display); text-shadow: 0 1px 0 rgba(90, 52, 21, 0.6); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.3), 0 3px 0 #8a5a2b, 0 8px 14px rgba(60, 28, 8, 0.25); translate: -50% -26px; animation: cf-sale 2.6s ease-in-out infinite; pointer-events: none; }
+.cf-sale::before, .cf-sale::after { content: ''; position: absolute; z-index: -1; bottom: -24px; width: 6px; height: 24px; border-radius: 2px; background: #a8723f; box-shadow: inset -2px 0 0 #8a5a2b; }
+.cf-sale::before { left: 22%; } .cf-sale::after { right: 22%; }
+.cf-sale i { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #fff8ea; color: #c98d4e; font: 700 22px/1 var(--display); font-style: normal; text-shadow: none; }
+.cf-sale > span { display: flex; flex-direction: column; gap: 2px; }
+.cf-sale small { display: inline-flex; align-items: center; gap: 3px; font: 600 13px/1 var(--ui); color: #fff3cf; }
+.cf-sale.can { background: linear-gradient(#9be27a, #5fcb45); border-color: #2f8f22; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), 0 3px 0 #2f8f22, 0 0 0 0 rgba(95, 203, 69, 0.6); animation: cf-sale 2.6s ease-in-out infinite, cf-sale-glow 1.8s ease-out infinite; }
+.cf-sale.can i { color: #2f8f22; }
+@keyframes cf-sale { 50% { translate: -50% -31px; } }
+@keyframes cf-sale-glow { 0% { box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), 0 3px 0 #2f8f22, 0 0 0 0 rgba(95, 203, 69, 0.55); } 100% { box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), 0 3px 0 #2f8f22, 0 0 0 14px rgba(95, 203, 69, 0); } }

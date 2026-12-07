@@ -21,6 +21,9 @@ export type ActRequest = { actions: Stamped[] };
 
 export type MarketList = { c: CandyId; today: number; listings: Listing[] };
 export type MyStall = { listings: Listing[] };
+/** One stall on the market street: up to four baskets. */
+export type StreetStall = { name: string; house?: boolean; listings: Listing[] };
+export type Street = { stalls: StreetStall[] };
 export type MarketOp = FarmResponse & { ok: boolean; msg: string };
 
 export type AwaySummary = {

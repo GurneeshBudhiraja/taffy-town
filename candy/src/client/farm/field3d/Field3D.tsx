@@ -269,7 +269,7 @@ export const Field = ({
 
   // Labels over plots: what each plot needs and how long it has left. Locked land carries no label;
   // its sign is enough, and the buy panel shows the price.
-  const labels: { a: string; el: ReactNode }[] = [];
+  const labels: { a: string; el: ReactNode; keep?: boolean }[] = [];
   farm.plots.forEach((p, i) => {
     const a = `${p.x},${p.y}`;
     const ripe = isRipe(p, now);
@@ -342,9 +342,16 @@ export const Field = ({
     const price = plotPrice(farm.plots.length + 1);
     labels.push({
       a: `${sale.x},${sale.y}`,
+      keep: true,
       el: (
-        <span className={`b3 price ${farm.coins >= price ? 'can' : ''}`}>
-          For sale · <Coin size={12} /> {price}
+        <span className={`cf-sale ${farm.coins >= price ? 'can' : ''}`}>
+          <i>+</i>
+          <span>
+            New plot
+            <small>
+              <Coin size={14} /> {price}
+            </small>
+          </span>
         </span>
       ),
     });
@@ -354,7 +361,7 @@ export const Field = ({
       <canvas ref={trailCv} className="cf-trail" aria-hidden="true" />
       <div ref={overlay} className="cf-labels" aria-hidden="true">
         {labels.map((l) => (
-          <div key={l.a} data-a={l.a} className="a3">
+          <div key={l.a} data-a={l.a} data-keep={l.keep ? '' : undefined} className="a3">
             {l.el}
           </div>
         ))}

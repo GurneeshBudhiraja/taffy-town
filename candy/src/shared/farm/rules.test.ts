@@ -40,6 +40,7 @@ test('trucks keep arriving in real time while away, but only fill the gate', () 
 
 test('truck patience only runs while playing; it drives off when it runs out', () => {
   const f = newFarm('u1', T0);
+  f.stats.delivered = 1; // past the first van, when the clock starts to count
   const wait = f.trucks[0]!.waitMax;
   // An hour away: the first truck is still there.
   let r = applyAll(f, [{ t: 'store', at: at(3600) }]);
@@ -53,6 +54,7 @@ test('truck patience only runs while playing; it drives off when it runs out', (
 
 test('a ripe crop melts only after enough play time, never while away', () => {
   const f = newFarm('u1', T0);
+  f.stats.delivered = 1;
   let r = applyAll(f, [
     { t: 'plant', i: 0, at: at(0) },
     { t: 'water', i: 0, at: at(0) },
@@ -113,4 +115,18 @@ test('daily rush: same day gives the same plan, and trucks only come from the pl
   // Nothing counts after the rush ends.
   const late = run(r.farm, [{ t: 'plant', i: 0, at: start + 200_000 }]);
   assert.ok(late.events.some((e) => e.e === 'rejected'));
+});
+
+test('before the first van is loaded (the tour), nothing is lost to the clock', () => {
+  const f = newFarm('u1', T0);
+  let r = applyAll(f, [
+    { t: 'plant', i: 0, at: at(0) },
+    { t: 'water', i: 0, at: at(0) },
+  ]);
+  const ticks: Stamped[] = [];
+  for (let s = 1; s <= 600; s++) ticks.push({ t: 'tick', dt: 1, at: at(s) });
+  r = applyAll(r.farm, ticks);
+  assert.ok(r.farm.trucks.some((t) => t.id === 1), 'the first van is still waiting after 10 minutes');
+  assert.equal(r.farm.plots[0]!.stage, 'growing', 'the ripe lollipop has not melted');
+  assert.equal(r.farm.stats.missed + r.farm.stats.melted, 0);
 });

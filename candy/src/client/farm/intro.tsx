@@ -18,7 +18,7 @@ export const Intro = ({ ready, onLeave, onDone }: { ready: boolean; onLeave: () 
   const [minDone, setMinDone] = useState(false);
 
   useEffect(() => {
-    const id = window.setTimeout(() => setMinDone(true), short ? 500 : 1700);
+    const id = window.setTimeout(() => setMinDone(true), short ? 1800 : 3200);
     return () => window.clearTimeout(id);
   }, [short]);
 

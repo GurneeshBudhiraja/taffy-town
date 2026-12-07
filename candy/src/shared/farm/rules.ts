@@ -330,7 +330,10 @@ export const step = (f: Farm, a: Action, now: number, ev: FarmEvent[]): void => 
     case 'tick': {
       // Only time spent playing counts here: trucks' patience, ripe crops melting, basket fading.
       const dt = Math.max(0, Math.min(10, a.dt));
-      for (const t of f.trucks) t.wait -= dt;
+      // Until the first van is loaded the player is still learning (Granny's tour): nothing is lost
+      // to the clock, so vans keep waiting and ripe candy does not melt.
+      const learning = !f.rush && f.stats.delivered === 0;
+      if (!learning) for (const t of f.trucks) t.wait -= dt;
       for (const t of f.trucks.filter((x) => x.wait <= 0)) {
         ev.push({ e: 'truckLeft', id: t.id });
         f.stats.missed += 1;
@@ -339,7 +342,7 @@ export const step = (f: Farm, a: Action, now: number, ev: FarmEvent[]): void => 
       f.plots.forEach((p, i) => {
         if (!isRipe(p, now)) return;
         if (p.melt === undefined) p.melt = meltAfter(lvBefore, CANDY[p.candy].grow);
-        else p.melt -= dt;
+        else if (!learning) p.melt -= dt;
         if (p.melt <= 0) {
           p.stage = 'empty';
           delete p.readyAt;

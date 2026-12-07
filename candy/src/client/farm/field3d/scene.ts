@@ -370,7 +370,9 @@ export class FarmScene {
 
     // Only one piece of land carries the "for sale" sign; the rest of the ring is plain locked soil.
     const forSale = sale ? featuredLand(farm) : null;
-    for (const t of this.tiles.values()) if (t.sign) t.sign.visible = !!forSale && t.x === forSale.x && t.y === forSale.y;
+    // The wooden "New plot" sign is drawn over the land as a label (Field3D), big enough to read.
+    for (const t of this.tiles.values()) if (t.sign) t.sign.visible = false;
+    void forSale;
 
     this.anchors.clear();
     for (const t of this.tiles.values()) {
@@ -459,20 +461,22 @@ export class FarmScene {
     }
     if (sink) {
       this.animate(
-        900,
+        1600,
         (k) => {
-          crop.node.position.y = -0.5 * k * k;
-          crop.node.scale.set(1 + 0.25 * k, Math.max(0.001, 1 - k), 1 + 0.25 * k);
+          const e = k * k * (3 - 2 * k);
+          crop.node.position.y = -0.35 * e;
+          crop.node.scale.set(1 + 0.3 * e, Math.max(0.001, 1 - e), 1 + 0.3 * e);
         },
         () => t.node.remove(crop.node),
       );
       return;
     }
     this.animate(
-      420,
+      560,
       (k) => {
-        crop.node.position.y = k * 0.9;
-        crop.node.scale.setScalar(Math.max(0.001, 1 - k));
+        const e = 1 - (1 - k) * (1 - k);
+        crop.node.position.y = e * 0.8;
+        crop.node.scale.setScalar(Math.max(0.001, 1 - k * k));
       },
       () => t.node.remove(crop.node),
     );
@@ -774,7 +778,15 @@ export class FarmScene {
       }
       this.v.copy(pos).project(this.camera);
       el.style.visibility = this.v.z < 1 ? 'visible' : 'hidden';
-      el.style.transform = `translate(${((this.v.x + 1) / 2) * this.w}px, ${((1 - this.v.y) / 2) * this.h}px)`;
+      let x = ((this.v.x + 1) / 2) * this.w;
+      let y = ((1 - this.v.y) / 2) * this.h;
+      if (el.dataset.keep !== undefined) {
+        // Signs that must stay readable are kept inside the screen, clear of the menu and the vans.
+        const half = ((el.firstElementChild as HTMLElement | null)?.offsetWidth ?? 0) / 2;
+        x = Math.min(this.w - half - 10, Math.max(half + 76, x));
+        y = Math.min(this.h - 170, Math.max(110, y));
+      }
+      el.style.transform = `translate(${x}px, ${y}px)`;
     }
   }
 

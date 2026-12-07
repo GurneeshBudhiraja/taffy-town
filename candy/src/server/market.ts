@@ -4,7 +4,7 @@
 import { Hono } from 'hono';
 import { CANDY, CANDY_IDS, type CandyId } from '../shared/farm/candies';
 import { HOUSE_NAME, housePrice, priceBand, todayPrice, type Listing, type Sale } from '../shared/farm/market';
-import type { MarketList, MarketOp, MyStall } from '../shared/farm/api';
+import type { MarketList, MarketOp, MyStall, Street, StreetStall } from '../shared/farm/api';
 import { inboxKey, prepareFarm, salesKey, saveFarm } from './farm';
 import type { Services } from './services';
 
@@ -12,6 +12,8 @@ const lstKey = (id: string) => `lst:${id}`;
 const mktKey = (c: CandyId) => `mkt:${c}`;
 const stallKey = (user: string) => `stall:${user}`;
 const SHOW = 25;
+/** How many other players' stalls the market street shows at once. */
+const STREET = 6;
 
 const isCandy = (c: unknown): c is CandyId => typeof c === 'string' && (CANDY_IDS as string[]).includes(c);
 
@@ -37,6 +39,42 @@ export const marketRoutes = (svc: Services) => {
     const rows = (await Promise.all(ids.map((m) => readListing(svc, m.member)))).filter((x): x is Listing => !!x && x.q > 0);
     const house: Listing = { id: `house:${candy}`, seller: '', c: candy, q: 99, price: housePrice(mult, candy), house: true };
     const out: MarketList = { c: candy, today: todayPrice(mult, candy), listings: [...rows, house] };
+    return c.json(out);
+  });
+
+  /**
+   * The market street: a handful of other players' stalls, never the whole town. Sellers of what
+   * your vans need come first, then those with the most cheap stock; the Candy Co-op is always last.
+   */
+  r.get('/street', async (c) => {
+    const user = await who();
+    const now = svc.now().getTime();
+    const farm = user ? await prepareFarm(svc, user, now) : null;
+    const mult = farm?.mult ?? {};
+    const need = new Set(farm?.trucks.flatMap((t) => t.items.map((it) => it.c)) ?? []);
+    const score = new Map<string, number>();
+    const cheap = await Promise.all(CANDY_IDS.map((k) => svc.kv.zLow(mktKey(k), 0, 7)));
+    const seen = await Promise.all(cheap.flat().map((m) => readListing(svc, m.member)));
+    for (const l of seen) {
+      if (!l || l.q <= 0 || l.seller === user) continue;
+      score.set(l.seller, (score.get(l.seller) ?? 0) + (need.has(l.c) ? 10 : 1));
+    }
+    const top = [...score].sort((a, b) => b[1] - a[1]).slice(0, STREET);
+    const stalls: StreetStall[] = await Promise.all(
+      top.map(async ([name]) => {
+        const ids = Object.keys(await svc.kv.hGetAll(stallKey(name)));
+        const rows = (await Promise.all(ids.map((id) => readListing(svc, id)))).filter((x): x is Listing => !!x && x.q > 0);
+        return { name, listings: rows.slice(0, 4) };
+      }),
+    );
+    const unlocked = farm?.unlocked ?? ['lollipop', 'gumdrop'];
+    const order = [...unlocked.filter((k) => need.has(k)), ...unlocked.filter((k) => !need.has(k))].slice(0, 4);
+    stalls.push({
+      name: HOUSE_NAME,
+      house: true,
+      listings: order.map((k) => ({ id: `house:${k}`, seller: '', c: k, q: 99, price: housePrice(mult, k), house: true })),
+    });
+    const out: Street = { stalls };
     return c.json(out);
   });
 

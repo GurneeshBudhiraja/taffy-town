@@ -17,6 +17,8 @@ import marketIcon from './img/icons/market.webp';
 import stallIcon from './img/icons/stall.webp';
 import boostIcon from './img/icons/boost.webp';
 import townIcon from './img/icons/town.webp';
+import rushIcon from './img/icons/rush.webp';
+import bellIcon from './img/icons/bell.webp';
 
 type P = { size?: number; className?: string };
 
@@ -45,7 +47,7 @@ export const CandyArt = ({ c, size = 40, className }: P & { c: CandyId }) => (
   <img src={CANDY_ICON[c]} width={size} height={size} className={`cf-icon ${className ?? ''}`} alt="" draggable={false} />
 );
 
-const MENU_ICON = { seeds: seedsIcon, pantry: pantryIcon, market: marketIcon, stall: stallIcon, boost: boostIcon, town: townIcon } as const;
+const MENU_ICON = { seeds: seedsIcon, pantry: pantryIcon, market: marketIcon, stall: stallIcon, boost: boostIcon, town: townIcon, rush: rushIcon, bell: bellIcon } as const;
 /** Menu icons rendered the same way: seed sack, pantry jar, market basket, stall. */
 export const MenuIcon = ({ name, size = 30 }: { name: keyof typeof MENU_ICON; size?: number }) => (
   <img src={MENU_ICON[name]} width={size} height={size} className="cf-icon" alt="" draggable={false} />
@@ -72,5 +74,12 @@ export const Lock = ({ size = 18 }: P) => (
     <rect x="14" y="28" width="36" height="28" rx="6" fill="#6b5a73" />
     <path d="M22 28 v-8 a10 10 0 0 1 20 0 v8" fill="none" stroke="#6b5a73" strokeWidth="6" />
     <circle cx="32" cy="41" r="4" fill="#fff" />
+  </Svg>
+);
+
+export const Clock = ({ size = 16 }: P) => (
+  <Svg size={size}>
+    <circle cx="32" cy="34" r="25" fill="#fffdf6" stroke="#8a5a2a" strokeWidth="5" />
+    <path d="M32 20 V34 L42 40" fill="none" stroke="#8a5a2a" strokeWidth="5" strokeLinecap="round" />
   </Svg>
 );

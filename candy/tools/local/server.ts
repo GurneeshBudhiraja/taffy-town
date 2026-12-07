@@ -44,6 +44,27 @@ root.get('/local/posts', async (c) => {
   });
   return c.json(out);
 });
+// Local-only test data (refused through the public tunnel): candy and coins for ?u=, and two
+// pretend neighbours' stalls, so the market can be tried without playing for an hour first.
+root.get('/local/give', async (c) => {
+  if (!/^(localhost|127\.0\.0\.1)(:|$)/.test(c.req.header('host') ?? '')) return c.text('local only', 403);
+  const u = c.req.query('u') ?? 'alice';
+  const raw = await kv.get(`farm:${u}`);
+  if (!raw) return c.text('open the game as that user first', 404);
+  const f = JSON.parse(raw) as { coins: number; pantry: Record<string, number>; unlocked: string[] };
+  f.coins += 120;
+  f.pantry.lollipop = (f.pantry.lollipop ?? 0) + 8;
+  f.pantry.gumdrop = (f.pantry.gumdrop ?? 0) + 6;
+  await kv.set(`farm:${u}`, JSON.stringify(f));
+  const stalls: [string, string, number, number][] = [['bea', 'gumdrop', 4, 7], ['bea', 'lollipop', 3, 5], ['cam', 'cane', 5, 10], ['cam', 'lollipop', 2, 4], ['cam', 'gumdrop', 6, 6]];
+  for (const [seller, candy, q, price] of stalls) {
+    const id = String(await kv.incrBy('lstseq', 1));
+    await kv.hSet(`lst:${id}`, { seller, c: candy, q: String(q), price: String(price) });
+    await kv.zAdd(`mkt:${candy}`, { member: id, score: price + Number(id) / 1e9 });
+    await kv.hSet(`stall:${seller}`, { [id]: '1' });
+  }
+  return c.text('ok');
+});
 root.get('/', (c) => c.redirect('/phone.html'));
 // Local-only page: the game inside a phone-sized frame, as it opens in the Reddit app.
 root.get('/phone.html', async (c) => {

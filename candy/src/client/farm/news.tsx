@@ -1,0 +1,57 @@
+// The bell: what happened while you were busy. Sales from your stall and neighbours who watered your plots.
+import { useEffect, type ReactNode } from 'react';
+import type { Farm } from '../../shared/farm/rules';
+import { CandyArt, Coin, Drop, MenuIcon } from './art';
+import { store } from './store';
+
+const ago = (ms: number): string => {
+  const m = Math.round(ms / 60000);
+  if (m < 1) return 'now';
+  if (m < 60) return `${m}m`;
+  const h = Math.round(m / 60);
+  return h < 24 ? `${h}h` : `${Math.round(h / 24)}d`;
+};
+
+type Item = { at: number; key: string; icon: ReactNode; who: string; what: string; coins?: number };
+
+export const NewsSheet = ({ farm }: { farm: Farm }) => {
+  useEffect(() => {
+    if (store.farm.unread) store.act({ t: 'seen' });
+  }, []);
+  const items: Item[] = [
+    ...farm.sales.map((s, k) => ({ at: s.at, key: `s${s.at}${k}`, icon: <CandyArt c={s.c} size={34} />, who: `u/${s.buyer}`, what: `bought ${s.q}`, coins: s.coins })),
+    ...(farm.helps ?? []).map((h, k) => ({ at: h.at, key: `h${h.at}${k}`, icon: <Drop size={30} />, who: `u/${h.by}`, what: 'watered a plot' })),
+  ]
+    .sort((a, b) => b.at - a.at)
+    .slice(0, 20);
+  const now = store.now();
+  return (
+    <>
+      <h2>News</h2>
+      {items.length ? (
+        <ul className="cf-news">
+          {items.map((it) => (
+            <li key={it.key}>
+              <span className="cf-news-icon">{it.icon}</span>
+              <span>
+                <b>{it.who}</b> {it.what}
+              </span>
+              {it.coins !== undefined && (
+                <span className="cf-news-coins">
+                  +{it.coins} <Coin size={14} />
+                </span>
+              )}
+              <small>{ago(now - it.at)}</small>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="cf-news-none">
+          <MenuIcon name="bell" size={56} />
+          <b>All quiet</b>
+          <small>Sales from your stall show up here</small>
+        </div>
+      )}
+    </>
+  );
+};
