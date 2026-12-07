@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Farm } from '../../shared/farm/rules';
 import { api } from '../lib/platform';
-import { MenuIcon } from './art';
+import { Drop, MenuIcon } from './art';
 import { Field } from './field3d/Field3D';
 import { Guide } from './guide';
 import granny from './img/granny-talk.webp';
@@ -11,7 +11,7 @@ import { CANDY } from '../../shared/farm/candies';
 import { sfx } from './sound';
 import { store, type FarmLike } from './store';
 
-type Neighbour = { name: string; level: number; plots: number; delivered: number; house?: boolean };
+type Neighbour = { name: string; level: number; plots: number; delivered: number; thirsty: number; house?: boolean };
 
 export const TownSheet = ({ visit }: { visit: (name: string) => void }) => {
   const [list, setList] = useState<Neighbour[] | null>(null);
@@ -52,6 +52,11 @@ export const TownSheet = ({ visit }: { visit: (name: string) => void }) => {
                 <small>
                   Level {n.level} · {n.plots} plots · {n.delivered} vans filled
                 </small>
+                {n.thirsty > 0 && (
+                  <span className="cf-thirsty">
+                    <Drop size={12} /> {n.thirsty} thirsty {n.thirsty === 1 ? 'plot' : 'plots'}
+                  </span>
+                )}
               </div>
               <button type="button" className="cf-buy alt" onClick={() => visit(n.name)}>
                 Visit

@@ -454,3 +454,5 @@ html.skin-shop .cf-menu button, html.skin-shop .cf-coins, html.skin-shop .cf-rus
 .cf-sheet, .rs-card, .cf-say { background: repeating-linear-gradient(-45deg, var(--act) 0 7px, #fffaf2 7px 14px) top / 100% 5px no-repeat, var(--panel); }
 html.skin-dark .cf-sheet, html.skin-dark .rs-card, html.skin-dark .cf-say { background: repeating-linear-gradient(-45deg, var(--act) 0 7px, rgba(255, 255, 255, 0.85) 7px 14px) top / 100% 4px no-repeat, var(--panel); }
 html.skin-shop .cf-sheet, html.skin-shop .rs-card { background: var(--panel); }
+
+.cf-thirsty { display: inline-flex; align-items: center; gap: 3px; margin-top: 3px; width: fit-content; padding: 2px 7px; border-radius: 999px; background: #e6f2fb; color: #2d6fa6; font-size: 11px; font-weight: 700; }

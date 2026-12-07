@@ -127,7 +127,7 @@ export const townWeek = async (svc: Services, now: number): Promise<{ vans: numb
 const HELPS_A_DAY = 5;
 const HELP_COINS = 2;
 /** Who you can visit: Granny Taffy's farm first, then the most recently active players. */
-export type Neighbour = { name: string; level: number; plots: number; delivered: number; house?: boolean };
+export type Neighbour = { name: string; level: number; plots: number; delivered: number; thirsty: number; house?: boolean };
 
 export const farmRoutes = (svc: Services) => {
   const r = new Hono();
@@ -190,14 +190,21 @@ export const farmRoutes = (svc: Services) => {
     const { name } = await svc.user();
     const now = svc.now().getTime();
     const granny = showcaseFarm(now);
-    const out: Neighbour[] = [{ name: 'Granny Taffy', level: level(granny), plots: granny.plots.length, delivered: granny.stats.delivered, house: true }];
+    const out: Neighbour[] = [
+      { name: 'Granny Taffy', level: level(granny), plots: granny.plots.length, delivered: granny.stats.delivered, thirsty: granny.plots.filter((p) => p.stage === 'dry').length, house: true },
+    ];
     for (const m of await svc.kv.zTop(TOWN, 0, 24)) {
       if (m.member === name || out.length >= 13) continue;
       const f = await readFarm(svc, m.member);
       if (!f) continue;
-      out.push({ name: m.member, level: level(f), plots: f.plots.length, delivered: f.stats.delivered });
+      const helped = new Set(Object.keys(await svc.kv.hGetAll(helpQueue(m.member))).map((k) => k.split(':')[1]));
+      const thirsty = f.plots.filter((p, i) => p.stage === 'dry' && !helped.has(String(i))).length;
+      out.push({ name: m.member, level: level(f), plots: f.plots.length, delivered: f.stats.delivered, thirsty });
     }
-    return c.json({ farmers: out, week: await townWeek(svc, now) });
+    // Farms that need water first (after Granny's), then the most recently active.
+    const [house, ...rest] = out;
+    const sorted = [house!, ...rest.map((n, k) => ({ n, k })).sort((a, b) => b.n.thirsty - a.n.thirsty || a.k - b.k).map((x) => x.n)];
+    return c.json({ farmers: sorted, week: await townWeek(svc, now) });
   });
 
   r.get('/visit', async (c) => {
