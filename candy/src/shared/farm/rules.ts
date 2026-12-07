@@ -122,9 +122,10 @@ export const newFarm = (seed: string, now: number): Farm => {
     plots: [
       { x: 0, y: 0, candy: 'lollipop', stage: 'empty' },
       { x: 1, y: 0, candy: 'lollipop', stage: 'empty' },
-      // The gumdrops are already coming up, so a new farm is not bare dirt (the tour sows the lollipops).
-      { x: 0, y: 1, candy: 'gumdrop', stage: 'growing', readyAt: now + 45_000 },
-      { x: 1, y: 1, candy: 'gumdrop', stage: 'growing', readyAt: now + 55_000 },
+      // The gumdrops are already coming up, so a new farm is not bare dirt; they ripen about when the
+      // tour (which sows the lollipops) is over, so nothing melts while Granny is talking.
+      { x: 0, y: 1, candy: 'gumdrop', stage: 'growing', readyAt: now + 150_000 },
+      { x: 1, y: 1, candy: 'gumdrop', stage: 'growing', readyAt: now + 170_000 },
     ],
     trucks: [],
     truckSeq: 0,

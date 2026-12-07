@@ -22,7 +22,7 @@ export const count = (n: number, name: string, lower = false): string => {
 
 /**
  * The one piece of locked land that carries the "for sale" sign: of the land touching your plots on a
- * side, the one nearest the camera (largest x + y), so it is always in view.
+ * side, the one furthest right on screen, so it stays in view and clear of the guide and menu.
  */
 export const featuredLand = (f: Farm): { x: number; y: number } | null => {
   const taken = new Set(f.plots.map((p) => `${p.x},${p.y}`));
@@ -37,7 +37,8 @@ export const featuredLand = (f: Farm): { x: number; y: number } | null => {
       const x = p.x + dx;
       const y = p.y + dy;
       if (taken.has(`${x},${y}`)) continue;
-      if (!best || x + y > best.x + best.y || (x + y === best.x + best.y && x > best.x)) best = { x, y };
+      // Prefer land to the right (it shows on the right of the screen, clear of Granny and the menu).
+      if (!best || x - y > best.x - best.y || (x - y === best.x - best.y && x > best.x)) best = { x, y };
     }
   return best;
 };
