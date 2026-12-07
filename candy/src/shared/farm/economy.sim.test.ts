@@ -17,6 +17,7 @@ const broke = (): Farm => {
   f.pantry = {};
   f.basket = [];
   f.trucks = [];
+  f.plots = f.plots.map(({ x, y, candy }) => ({ x, y, candy, stage: 'empty' as const }));
   return f;
 };
 
