@@ -10,6 +10,7 @@ import { CandyArt, Drop } from '../art';
 import type { Pop, Sheet } from '../App';
 import type { FarmLike } from '../store';
 import { secs, toolFor } from '../util';
+import { sfx } from '../sound';
 import { loadModels } from './models';
 import { FarmScene } from './scene';
 
@@ -87,6 +88,7 @@ export const Field = ({
     const p = f.plots[i];
     if (!p || toolFor(f, p, fs.now()) !== tool) return false;
     fs.act({ t: tool, i });
+    sfx(tool);
     return true;
   };
   const mid = () => {

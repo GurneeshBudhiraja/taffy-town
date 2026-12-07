@@ -9,6 +9,7 @@ import { Basket, type Pop } from './App';
 import { Field } from './field3d/Field3D';
 import { store, type FarmLike } from './store';
 import { Bay, VanIcon } from './trucks';
+import { sfx } from './sound';
 import { count } from './util';
 
 /** Runs a rush on this device; the server replays the same actions to score it. */
@@ -214,7 +215,11 @@ const RushPlay = ({ rs, onEnd }: { rs: RushStore; onEnd: () => void }) => {
             setPops((p) => [...p, { id, i: e.i, text: `+${e.n}` }]);
             window.setTimeout(() => setPops((p) => p.filter((x) => x.id !== id)), 900);
           }
-          if (e.e === 'delivered') setFlash(`+${e.coins}`);
+          if (e.e === 'delivered') {
+            setFlash(`+${e.coins}`);
+            sfx('coins');
+          }
+          if (e.e === 'truckIn') sfx('horn');
           if (e.e === 'truckLeft') setFlash('Missed one!');
           if (e.e === 'melted') setFlash('Melted!');
         }

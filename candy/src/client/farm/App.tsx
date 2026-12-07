@@ -34,6 +34,7 @@ import { Field } from "./field3d/Field3D";
 import { loadModels } from "./field3d/models";
 import { AwayCard } from "./away";
 import { Guide, guideStep, useGuide } from "./guide";
+import { onSound, setSound, sfx, soundOn } from "./sound";
 import { Intro } from "./intro";
 import type { AwaySummary } from "../../shared/farm/api";
 import { Bay, TruckSheet } from "./trucks";
@@ -123,7 +124,10 @@ export const App = () => {
     return store.onEvents((evs: FarmEvent[]) => {
       for (const e of evs) {
         if (e.e === "harvested") pop(e.i, `+${e.n}`);
+        if (e.e === "truckIn") sfx("horn");
+        if (e.e === "melted") sfx("melt");
         if (e.e === "delivered") {
+          sfx("coins");
           toast(
             e.tip ? `+${e.coins} coins (tip ${e.tip})` : `+${e.coins} coins`,
             "good",
@@ -153,7 +157,7 @@ export const App = () => {
     <>
     <div className={`cf ${entering ? "entering" : ""} ${step?.focus && "ui" in step.focus ? `guide-${step.focus.ui}` : ""}`}>
       <header className="cf-hud">
-        <span />
+        <SoundButton />
         <button
           type="button"
           className={`cf-rushbtn ${today?.result ? "done" : ""}`}
@@ -597,5 +601,27 @@ const BuySheet = ({
         )}
       </button>
     </>
+  );
+};
+
+/** Speaker button: sound on or off, remembered on this device. */
+const SoundButton = () => {
+  const on = useSyncExternalStore(onSound, soundOn);
+  return (
+    <button
+      type="button"
+      className="cf-sound"
+      aria-label={on ? "Turn sound off" : "Turn sound on"}
+      aria-pressed={on}
+      onClick={() => {
+        setSound(!on);
+        if (!on) sfx("tap");
+      }}
+    >
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" />
+        {on ? <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" /> : <path d="M17 9l5 6M22 9l-5 6" />}
+      </svg>
+    </button>
   );
 };

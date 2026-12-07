@@ -180,11 +180,9 @@ function render() {
   } else {
     screen.innerHTML = `${island}${statusBar(d)}
       <div class="game">
-        <button class="x" id="close" title="Close" style="top:${d.top + 12}px">✕</button>
         <iframe class="full" id="full" src="game.html?${q}" allow="fullscreen"></iframe>
         <div style="height:${d.bottom}px;background:#000;flex:none"></div>
       </div>${home}`;
-    $('close').onclick = () => setView('feed');
   }
   fit();
   dev.value = st.device;
