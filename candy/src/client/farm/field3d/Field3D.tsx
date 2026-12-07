@@ -25,6 +25,7 @@ export const Field = ({
   onSheet,
   glide = false,
   focus = null,
+  readOnly = false,
 }: {
   st: FarmLike;
   farm: Farm;
@@ -35,6 +36,8 @@ export const Field = ({
   glide?: boolean;
   /** A plot the guide is pointing at. */
   focus?: number | null;
+  /** Someone else's farm: look around (drag, zoom), but taps do nothing. */
+  readOnly?: boolean;
 }) => {
   const box = useRef<HTMLDivElement>(null);
   const trailCv = useRef<HTMLCanvasElement>(null);
@@ -127,6 +130,13 @@ export const Field = ({
       return;
     }
     st.start = { x: e.clientX, y: e.clientY };
+    if (readOnly) {
+      scene.panStart(e.clientX, e.clientY);
+      st.mode = 'pan';
+      st.plot = null;
+      st.frontier = null;
+      return;
+    }
     st.done = new Set();
     st.longFired = false;
     st.last = null;
@@ -257,7 +267,9 @@ export const Field = ({
     const a = `${p.x},${p.y}`;
     const ripe = isRipe(p, now);
     let el: ReactNode = null;
-    if (p.stage === 'empty') {
+    if (readOnly) {
+      if (p.stage === 'growing' && !ripe) el = <span className="b3 time">{secs((p.readyAt ?? now) - now)}</span>;
+    } else if (p.stage === 'empty') {
       const none = (farm.seeds[p.candy] ?? 0) < 1;
       el = (
         <span className={`b3 seed ${none ? 'none' : ''}`} data-tool={none ? undefined : 'plant'}>

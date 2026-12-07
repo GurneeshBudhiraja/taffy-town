@@ -16,6 +16,7 @@ import pantryIcon from './img/icons/pantry.webp';
 import marketIcon from './img/icons/market.webp';
 import stallIcon from './img/icons/stall.webp';
 import boostIcon from './img/icons/boost.webp';
+import townIcon from './img/icons/town.webp';
 
 type P = { size?: number; className?: string };
 
@@ -44,7 +45,7 @@ export const CandyArt = ({ c, size = 40, className }: P & { c: CandyId }) => (
   <img src={CANDY_ICON[c]} width={size} height={size} className={`cf-icon ${className ?? ''}`} alt="" draggable={false} />
 );
 
-const MENU_ICON = { seeds: seedsIcon, pantry: pantryIcon, market: marketIcon, stall: stallIcon, boost: boostIcon } as const;
+const MENU_ICON = { seeds: seedsIcon, pantry: pantryIcon, market: marketIcon, stall: stallIcon, boost: boostIcon, town: townIcon } as const;
 /** Menu icons rendered the same way: seed sack, pantry jar, market basket, stall. */
 export const MenuIcon = ({ name, size = 30 }: { name: keyof typeof MENU_ICON; size?: number }) => (
   <img src={MENU_ICON[name]} width={size} height={size} className="cf-icon" alt="" draggable={false} />

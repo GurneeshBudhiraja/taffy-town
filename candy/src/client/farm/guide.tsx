@@ -199,6 +199,12 @@ const TIPS: { id: string; when: (s: TipState) => boolean; say: (s: TipState) => 
     pose: "point",
   },
   {
+    id: "town",
+    when: (s) => s.farm.stats.delivered >= 3,
+    say: () => "Curious what the neighbours grow? Tap Town to walk around their farms. Mine is there too!",
+    pose: "cheer",
+  },
+  {
     id: "coop",
     when: (s) => CANDIES.some((c) => (s.farm.pantry[c.id] ?? 0) >= 8),
     say: () => "Your pantry is filling up. The Candy Co-op buys extra candy in the Pantry, or list it in your stall.",

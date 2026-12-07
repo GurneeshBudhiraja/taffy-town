@@ -142,6 +142,36 @@ export const newFarm = (seed: string, now: number): Farm => {
 
 export const level = (f: Farm): number => levelFor(f.xp);
 
+/**
+ * Granny Taffy's own farm, for the town list: game-made content (never presented as a player), so a
+ * lone visitor on day one still has a big farm to look at. Its crops cycle with the clock, so it is
+ * always partly ripe, partly growing.
+ */
+export const showcaseFarm = (now: number): Farm => {
+  const f = newFarm('granny-taffy', now);
+  f.trucks = [];
+  f.xp = 240;
+  f.coins = 0;
+  f.unlocked = CANDY_IDS.slice(0, 8);
+  const layout: CandyId[][] = [
+    ['lollipop', 'lollipop', 'gumdrop', 'gumdrop'],
+    ['cane', 'jellybean', 'jellybean', 'cotton'],
+    ['choco', 'cane', 'cotton', 'marsh'],
+    ['marsh', 'lollipop', 'choco', 'gumdrop'],
+  ];
+  f.plots = layout.flatMap((row, y) =>
+    row.map((candy, x) => {
+      const grow = CANDY[candy].grow * 1000;
+      // Each plot started at a different moment of a repeating cycle: some ripe, some growing.
+      const phase = ((x * 7 + y * 13) % 10) / 10;
+      const start = now - ((now / 1000 + phase * CANDY[candy].grow * 1.6) % (CANDY[candy].grow * 1.6)) * 1000;
+      return { x: x - 1, y: y - 1, candy, stage: 'growing' as const, readyAt: start + grow };
+    }),
+  );
+  f.stats = { delivered: 212, harvested: 640, trucks: 230, missed: 9, melted: 4 };
+  return f;
+};
+
 export const isRipe = (p: Plot, now: number): boolean => p.stage === 'growing' && p.readyAt !== undefined && now >= p.readyAt;
 
 /** Crates of a candy you could hand over right now (pantry plus basket). */

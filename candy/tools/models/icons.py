@@ -191,6 +191,21 @@ for v in bm.verts:
 g.append(mesh("label", bm, solid("#fbf6ee")))
 icons["boost"] = g
 
+g = []  # town: a little farmhouse with a red roof, a door and a window, and a lollipop by the door
+g.append(mesh("walls", box(0.8, 0.6, 0.5, (0, 0, 0.25), 0.02), two_tone("#f7f0e3", "#e2d7c3")))
+bm = bmesh.new()
+v = [bm.verts.new(p) for p in [(-0.48, -0.36, 0.48), (0.48, -0.36, 0.48), (0.48, 0.36, 0.48), (-0.48, 0.36, 0.48), (-0.48, 0, 0.84), (0.48, 0, 0.84)]]
+for f in [(v[0], v[1], v[5], v[4]), (v[2], v[3], v[4], v[5]), (v[1], v[2], v[5]), (v[3], v[0], v[4]), (v[0], v[3], v[2], v[1])]:
+    bm.faces.new(f)
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+g.append(mesh("roof", bm, lambda f: srgb("#c8364f") if f.normal.z > 0.2 else srgb("#a52740")))
+g.append(mesh("door", box(0.18, 0.03, 0.3, (0.12, -0.31, 0.15)), solid("#8a5a2b")))
+g.append(mesh("window", box(0.2, 0.03, 0.16, (-0.2, -0.31, 0.3)), solid("#9fd3f0")))
+g.append(mesh("chimney", box(0.1, 0.1, 0.2, (0.24, 0.12, 0.82)), solid("#a52740")))
+place(g, "stick", (0.42, -0.4, 0), scale=(1, 0.45, 1))
+place(g, "disc1", (0.42, -0.4, 0.5), rot=(0, 0, math.radians(30)), scale=0.9)
+icons["town"] = g
+
 # ---------------------------------------------------------------- render each group alone
 world = bpy.data.worlds.new("w")
 scene.world = world

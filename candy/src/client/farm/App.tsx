@@ -36,6 +36,7 @@ import { AwayCard } from "./away";
 import { Guide, guideStep, useGuide, useTips } from "./guide";
 import { onSound, setSound, sfx, soundOn } from "./sound";
 import { Intro } from "./intro";
+import { TownSheet, Visit } from "./town";
 import type { AwaySummary } from "../../shared/farm/api";
 import { Bay, TruckSheet } from "./trucks";
 import { secs } from "./util";
@@ -58,7 +59,8 @@ export type Sheet =
   | { k: "stall" }
   | { k: "plot"; i: number }
   | { k: "buy"; x: number; y: number }
-  | { k: "truck"; id: number };
+  | { k: "truck"; id: number }
+  | { k: "town" };
 type Toast = { id: number; text: string; tone?: "good" | "bad" };
 export type Pop = { id: number; i: number; text: string };
 
@@ -87,6 +89,7 @@ export const App = () => {
   const [coinBump, setCoinBump] = useState(0);
   const [rush, setRush] = useState(params.get('rush') === 'result');
   const [rushPlaying, setRushPlaying] = useState(false);
+  const [visiting, setVisiting] = useState<string | null>(null);
   const [introDone, setIntroDone] = useState(false);
   const [entering, setEntering] = useState(false);
   const [modelsReady, setModelsReady] = useState(false);
@@ -210,6 +213,10 @@ export const App = () => {
             <MenuIcon name="market" size={30} />
             <span>Market</span>
           </button>
+          <button type="button" onClick={() => setSheet({ k: "town" })}>
+            <MenuIcon name="town" size={30} />
+            <span>Town</span>
+          </button>
           <button type="button" onClick={() => setSheet({ k: "stall" })}>
             <MenuIcon name="stall" size={30} />
             <span>Stall</span>
@@ -218,7 +225,7 @@ export const App = () => {
         </nav>
 
       {/* The Daily Rush has its own field; while it is being played the farm's field is put away. */}
-      {!rushPlaying && <Field st={store} farm={farm} now={now} pops={pops} onSheet={setSheet} glide={entering} focus={step?.focus && "plot" in step.focus ? step.focus.plot : null} />}
+      {!rushPlaying && !visiting && <Field st={store} farm={farm} now={now} pops={pops} onSheet={setSheet} glide={entering} focus={step?.focus && "plot" in step.focus ? step.focus.plot : null} />}
 
       {step ? (
         introDone && !away && !sheet && <Guide step={step} finish={tour ? guide.finish : tips.dismiss} ok={tour ? "Thanks, Granny!" : "Got it"} />
@@ -244,6 +251,7 @@ export const App = () => {
       </div>
       {banner && <div className="cf-banner">{banner}</div>}
       {introDone && away && <AwayCard s={away} close={() => setAwaySeen(true)} />}
+      {visiting && <Visit name={visiting} back={() => setVisiting(null)} />}
       {rush && (
         <Rush
           today={today}
@@ -274,6 +282,14 @@ export const App = () => {
               <MarketSheet farm={farm} start={sheet.c} toast={toast} />
             )}
             {sheet.k === "stall" && <StallSheet farm={farm} toast={toast} />}
+            {sheet.k === "town" && (
+              <TownSheet
+                visit={(name) => {
+                  setSheet(null);
+                  setVisiting(name);
+                }}
+              />
+            )}
             {sheet.k === "truck" && (
               <TruckSheet
                 farm={farm}

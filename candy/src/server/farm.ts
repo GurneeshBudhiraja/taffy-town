@@ -4,7 +4,7 @@ import { Hono } from 'hono';
 import { addDays, todayUTC } from '../shared/core';
 import type { CandyId } from '../shared/farm/candies';
 import { dailyMult, type Sale } from '../shared/farm/market';
-import { applyAll, catchUp, isFarm, newFarm, normalize, type Farm, type Stamped } from '../shared/farm/rules';
+import { applyAll, catchUp, isFarm, level, newFarm, normalize, showcaseFarm, type Farm, type Stamped } from '../shared/farm/rules';
 import type { ActRequest, FarmResponse } from '../shared/farm/api';
 import type { Services } from './services';
 
@@ -74,7 +74,14 @@ export const prepareFarm = async (svc: Services, user: string, now: number): Pro
   return f;
 };
 
-export const saveFarm = (svc: Services, user: string, f: Farm): Promise<void> => svc.kv.set(key(user), JSON.stringify(f));
+export const saveFarm = async (svc: Services, user: string, f: Farm): Promise<void> => {
+  await svc.kv.set(key(user), JSON.stringify(f));
+  // Recently active farmers, for the town list.
+  await svc.kv.zAdd(TOWN, { member: user, score: f.lastAt });
+};
+const TOWN = 'town:farmers';
+/** Who you can visit: Granny Taffy's farm first, then the most recently active players. */
+export type Neighbour = { name: string; level: number; plots: number; delivered: number; house?: boolean };
 
 export const farmRoutes = (svc: Services) => {
   const r = new Hono();
@@ -128,6 +135,33 @@ export const farmRoutes = (svc: Services) => {
     const ripe = farm.plots.filter((p) => p.stage === 'growing' && p.readyAt !== undefined && p.readyAt <= now).length;
     const growing = farm.plots.filter((p) => p.stage === 'growing' && p.readyAt !== undefined && p.readyAt > now).length;
     return c.json({ user: name, fresh: false, coins: farm.coins, plots: farm.plots.length, trucks: farm.trucks.length, ripe, growing, special: top });
+  });
+
+  r.get('/town', async (c) => {
+    const { name } = await svc.user();
+    const now = svc.now().getTime();
+    const granny = showcaseFarm(now);
+    const out: Neighbour[] = [{ name: 'Granny Taffy', level: level(granny), plots: granny.plots.length, delivered: granny.stats.delivered, house: true }];
+    for (const m of await svc.kv.zTop(TOWN, 0, 24)) {
+      if (m.member === name || out.length >= 13) continue;
+      const raw = await svc.kv.get(key(m.member));
+      const f: unknown = raw ? JSON.parse(raw) : null;
+      if (!isFarm(f)) continue;
+      out.push({ name: m.member, level: level(f), plots: f.plots.length, delivered: f.stats.delivered });
+    }
+    return c.json({ farmers: out });
+  });
+
+  r.get('/visit', async (c) => {
+    const who = (c.req.query('name') ?? '').slice(0, 40);
+    const now = svc.now().getTime();
+    if (who === 'Granny Taffy') return c.json({ name: who, farm: showcaseFarm(now), house: true });
+    const raw = who ? await svc.kv.get(key(who)) : undefined;
+    const f: unknown = raw ? JSON.parse(raw) : null;
+    if (!isFarm(f)) return c.json({ error: 'not found' }, 404);
+    // Only what can be seen from the road: land and crops, not coins or stores.
+    const seen = catchUp(normalize(f), now).farm;
+    return c.json({ name: who, farm: { ...seen, coins: 0, pantry: {}, basket: [], seeds: {}, sales: [], trucks: [] } });
   });
 
   r.post('/act', async (c) => {
