@@ -33,4 +33,7 @@ export type AwaySummary = {
   sold: number;
   earned: number;
   stored: boolean;
+  /** Neighbours who watered plots here while you were away. */
+  helpers?: string[];
+  helped?: number;
 };

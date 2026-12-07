@@ -6,6 +6,8 @@ import { api } from '../lib/platform';
 import { MenuIcon } from './art';
 import { Field } from './field3d/Field3D';
 import granny from './img/granny-talk.webp';
+import { CANDY } from '../../shared/farm/candies';
+import { sfx } from './sound';
 import { store, type FarmLike } from './store';
 
 type Neighbour = { name: string; level: number; plots: number; delivered: number; house?: boolean };
@@ -64,9 +66,23 @@ export const Visit = ({ name, back }: { name: string; back: () => void }) => {
     return () => window.clearInterval(id);
   }, []);
   const house = name === 'Granny Taffy';
+  const [note, setNote] = useState<string | null>(null);
+  const help = (i: number) => {
+    if (!farm || farm.plots[i]?.stage !== 'dry') return;
+    api<{ ok: boolean; msg: string }>('/api/farm/help', { name, i })
+      .then((r) => {
+        setNote(r.msg);
+        if (!r.ok) return;
+        sfx('water');
+        // Show it watered straight away (the server has the real copy).
+        const grow = CANDY[farm.plots[i]!.candy].grow * 1000;
+        setFarm({ ...farm, plots: farm.plots.map((p, k) => (k === i ? { ...p, stage: 'growing', readyAt: store.now() + grow } : p)) });
+      })
+      .catch(() => setNote('Could not reach the farm. Try again.'));
+  };
   return (
     <div className="cf cf-visit">
-      {farm && st && <Field st={st} farm={farm} now={now} pops={[]} onSheet={() => {}} readOnly />}
+      {farm && st && <Field st={st} farm={farm} now={now} pops={[]} onSheet={() => {}} readOnly onPlotTap={help} />}
       <header className="cf-visit-bar">
         <button type="button" className="cf-visit-back" onClick={back}>
           ‹ Home
@@ -77,7 +93,14 @@ export const Visit = ({ name, back }: { name: string; back: () => void }) => {
         </span>
       </header>
       {failed && <p className="cf-visit-msg">That farm could not be found.</p>}
-      {farm && <p className="cf-visit-msg">Drag to look around · {farm.plots.length} plots · {farm.stats.delivered} trucks filled</p>}
+      {farm && (
+        <p className="cf-visit-msg">
+          {note ??
+            (farm.plots.some((p) => p.stage === 'dry')
+              ? 'Thirsty plots! Tap one to water it for them (+2 coins)'
+              : `Drag to look around · ${farm.plots.length} plots · ${farm.stats.delivered} trucks filled`)}
+        </p>
+      )}
     </div>
   );
 };

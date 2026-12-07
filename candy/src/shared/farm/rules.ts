@@ -67,6 +67,8 @@ export type Farm = {
   mult: Partial<Record<CandyId, number>>;
   sales: Sale[];
   unread: number;
+  /** Neighbours who watered a plot here (newest last, the last 20). */
+  helps?: { by: string; at: number }[];
   /** Set only on a Daily Rush farm: trucks come from the day's fixed plan instead of the clock. */
   rush?: { day: string; start: number; end: number; next: number };
 };
@@ -168,6 +170,12 @@ export const showcaseFarm = (now: number): Farm => {
       return { x: x - 1, y: y - 1, candy, stage: 'growing' as const, readyAt: start + grow };
     }),
   );
+  // Two plots are always sown and thirsty, so a visitor can try lending a hand.
+  for (const i of [5, 10]) {
+    const p = f.plots[i]!;
+    p.stage = 'dry';
+    delete p.readyAt;
+  }
   f.stats = { delivered: 212, harvested: 640, trucks: 230, missed: 9, melted: 4 };
   return f;
 };

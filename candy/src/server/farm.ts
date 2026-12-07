@@ -80,6 +80,8 @@ export const saveFarm = async (svc: Services, user: string, f: Farm): Promise<vo
   await svc.kv.zAdd(TOWN, { member: user, score: f.lastAt });
 };
 const TOWN = 'town:farmers';
+const HELPS_A_DAY = 5;
+const HELP_COINS = 2;
 /** Who you can visit: Granny Taffy's farm first, then the most recently active players. */
 export type Neighbour = { name: string; level: number; plots: number; delivered: number; house?: boolean };
 
@@ -108,6 +110,8 @@ export const farmRoutes = (svc: Services) => {
         trucksIn: caught.events.filter((e) => e.e === 'truckIn').length,
         trucksLeft: caught.events.filter((e) => e.e === 'truckLeft').length,
         ripe: farm.plots.filter((p) => p.stage === 'growing' && p.readyAt !== undefined && p.readyAt <= now).length,
+        helpers: [...new Set((farm.helps ?? []).filter((h) => h.at > since).map((h) => h.by))].slice(0, 3),
+        helped: (farm.helps ?? []).filter((h) => h.at > since).length,
         sold: sales.reduce((n, x) => n + x.q, 0),
         earned: sales.reduce((n, x) => n + x.coins, 0),
         stored: away,
@@ -162,6 +166,36 @@ export const farmRoutes = (svc: Services) => {
     // Only what can be seen from the road: land and crops, not coins or stores.
     const seen = catchUp(normalize(f), now).farm;
     return c.json({ name: who, farm: { ...seen, coins: 0, pantry: {}, basket: [], seeds: {}, sales: [], trucks: [] } });
+  });
+
+  // Lend a hand: water one dry plot on a neighbour's farm. Five times a day; 2 coins each.
+  r.post('/help', async (c) => {
+    const { name } = await svc.user();
+    if (!name) return c.json({ ok: false, msg: 'Log in to help' }, 401);
+    const body = (await c.req.json().catch(() => ({}))) as { name?: unknown; i?: unknown };
+    const who = typeof body.name === 'string' ? body.name.slice(0, 40) : '';
+    const i = typeof body.i === 'number' && Number.isInteger(body.i) ? body.i : -1;
+    if (!who || who === name) return c.json({ ok: false, msg: 'Pick a neighbour' });
+    const now = svc.now().getTime();
+    const used = await svc.kv.incrBy(`help:${todayUTC(new Date(now))}:${name}`, 1);
+    if (used > HELPS_A_DAY) return c.json({ ok: false, msg: `You have helped ${HELPS_A_DAY} times today. Thank you!` });
+    if (who === 'Granny Taffy') {
+      await svc.kv.hIncrBy(inboxKey(name), 'coins', HELP_COINS);
+      return c.json({ ok: true, msg: 'Granny thanks you, dear!' });
+    }
+    const raw = await svc.kv.get(key(who));
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    if (!isFarm(parsed)) return c.json({ ok: false, msg: 'That farm is gone' });
+    const f = normalize(parsed);
+    if (f.plots[i]?.stage !== 'dry') return c.json({ ok: false, msg: 'Someone already watered it' });
+    const { farm: next, events } = applyAll(f, [{ t: 'water', i, at: now }]);
+    if (events.some((e) => e.e === 'rejected')) return c.json({ ok: false, msg: 'That plot cannot be watered' });
+    // The owner's own clock (lastAt) is left alone, so their "while you were away" stays right.
+    next.lastAt = f.lastAt;
+    next.helps = [...(f.helps ?? []), { by: name, at: now }].slice(-20);
+    await svc.kv.set(key(who), JSON.stringify(next));
+    await svc.kv.hIncrBy(inboxKey(name), 'coins', HELP_COINS);
+    return c.json({ ok: true, msg: `You watered u/${who}'s ${next.plots[i]!.candy === 'cotton' ? 'cotton candy' : 'plot'}. +${HELP_COINS} coins` });
   });
 
   r.post('/act', async (c) => {

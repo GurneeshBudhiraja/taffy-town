@@ -26,6 +26,7 @@ export const Field = ({
   glide = false,
   focus = null,
   readOnly = false,
+  onPlotTap,
 }: {
   st: FarmLike;
   farm: Farm;
@@ -38,6 +39,8 @@ export const Field = ({
   focus?: number | null;
   /** Someone else's farm: look around (drag, zoom), but taps do nothing. */
   readOnly?: boolean;
+  /** Read-only farms: a tap on a plot (used to water a neighbour's dry plot). */
+  onPlotTap?: (i: number) => void;
 }) => {
   const box = useRef<HTMLDivElement>(null);
   const trailCv = useRef<HTMLCanvasElement>(null);
@@ -133,7 +136,8 @@ export const Field = ({
     if (readOnly) {
       scene.panStart(e.clientX, e.clientY);
       st.mode = 'pan';
-      st.plot = null;
+      const hit = scene.pick(e.clientX, e.clientY);
+      st.plot = hit && 'plot' in hit ? hit.plot : null;
       st.frontier = null;
       return;
     }
@@ -228,6 +232,8 @@ export const Field = ({
       // A tap: do the plot's next step, or open its card to explain why it cannot be done.
       if (st.tool) doTool(st.plot, st.tool);
       else onSheet({ k: 'plot', i: st.plot });
+    } else if (readOnly && st.mode === 'pan' && st.plot !== null && tap) {
+      onPlotTap?.(st.plot);
     } else if (st.mode === 'pan' && st.frontier && tap) {
       onSheet({ k: 'buy', ...st.frontier });
     }
@@ -269,6 +275,12 @@ export const Field = ({
     let el: ReactNode = null;
     if (readOnly) {
       if (p.stage === 'growing' && !ripe) el = <span className="b3 time">{secs((p.readyAt ?? now) - now)}</span>;
+      else if (p.stage === 'dry' && onPlotTap)
+        el = (
+          <span className="b3 water">
+            <Drop size={18} />
+          </span>
+        );
     } else if (p.stage === 'empty') {
       const none = (farm.seeds[p.candy] ?? 0) < 1;
       el = (

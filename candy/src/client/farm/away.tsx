@@ -1,7 +1,7 @@
 // "While you were away": one short card when a player comes back after a while.
 import type { ReactNode } from 'react';
 import type { AwaySummary } from '../../shared/farm/api';
-import { CandyArt, Coin, MenuIcon } from './art';
+import { CandyArt, Coin, Drop, MenuIcon } from './art';
 import { VanIcon } from './trucks';
 
 const ago = (mins: number): string => {
@@ -15,6 +15,11 @@ const ago = (mins: number): string => {
 export const AwayCard = ({ s, close }: { s: AwaySummary; close: () => void }) => {
   const rows: { icon: ReactNode; text: string }[] = [];
   if (s.trucksIn) rows.push({ icon: <VanIcon size={34} />, text: `${s.trucksIn === 1 ? 'A truck' : `${s.trucksIn} trucks`} pulled up` });
+  if (s.helped && s.helpers?.length) {
+    const who = s.helpers.map((h) => `u/${h}`);
+    const names = who.length > 1 ? `${who.slice(0, -1).join(', ')} and ${who[who.length - 1]}` : who[0];
+    rows.push({ icon: <Drop size={26} />, text: `${names} watered ${s.helped === 1 ? 'a plot' : `${s.helped} plots`} for you` });
+  }
   if (s.ripe) rows.push({ icon: <CandyArt c="lollipop" size={30} />, text: `${s.ripe === 1 ? 'A plot is' : `${s.ripe} plots are`} ripe and waiting` });
   if (s.sold) rows.push({ icon: <MenuIcon name="stall" size={30} />, text: `Your stall sold ${s.sold} candy for ${s.earned} coins` });
   if (s.stored) rows.push({ icon: <MenuIcon name="pantry" size={30} />, text: 'Your basket went into the pantry, still fresh' });
