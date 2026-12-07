@@ -44,6 +44,9 @@ export const dailyMult = (day: string, soldYesterday: Partial<Record<CandyId, nu
 
 export const todayPrice = (mult: Partial<Record<CandyId, number>>, c: CandyId): number => Math.max(1, Math.round(CANDY[c].price * (mult[c] ?? 1)));
 
+/** What the Candy Co-op pays for a stored crate: half today's price. */
+export const coopPrice = (mult: Partial<Record<CandyId, number>>, c: CandyId): number => Math.max(1, Math.floor(todayPrice(mult, c) / 2));
+
 /** The lowest and highest price a player may ask for a crate. */
 export const priceBand = (mult: Partial<Record<CandyId, number>>, c: CandyId): [number, number] => {
   const p = todayPrice(mult, c);

@@ -371,3 +371,6 @@ button:disabled { cursor: default; }
 .cf-sound { pointer-events: auto; justify-self: start; width: 40px; height: 40px; display: grid; place-items: center; background: var(--panel); color: var(--ink-2); border-radius: 3px; box-shadow: var(--shadow-s), var(--hi); }
 .cf-sound[aria-pressed='false'] { color: var(--ink-3); }
 .cf-sound:active { translate: 0 1px; }
+
+.cf-coop { margin-top: 6px; display: flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; color: var(--ink); background: var(--sunk); padding: 5px 8px; border-radius: 3px; }
+.cf-coop:active { translate: 0 1px; }

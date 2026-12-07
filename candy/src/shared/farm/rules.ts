@@ -1,7 +1,7 @@
 // The farm's rules as one pure reducer. The client runs it straight away (so taps feel instant);
 // the server runs the same actions on its own copy and that copy is the truth.
 import { makeRng } from '../core';
-import { STALL_MAX, STALL_START, slotPrice, todayPrice, type Sale } from './market';
+import { STALL_MAX, STALL_START, coopPrice, slotPrice, todayPrice, type Sale } from './market';
 import { RUSH_GATE, rushPlan } from './rush';
 import {
   BASKET_FADE,
@@ -85,6 +85,7 @@ export type Action =
   | { t: 'buyPlot'; x: number; y: number; c: CandyId }
   | { t: 'setCandy'; i: number; c: CandyId }
   | { t: 'buyFert'; n: number }
+  | { t: 'sellCoop'; c: CandyId; n: number }
   | { t: 'fert'; i: number }
   | { t: 'buySlot' }
   | { t: 'seen' };
@@ -101,7 +102,8 @@ export type FarmEvent =
   | { e: 'levelUp'; level: number }
   | { e: 'stored'; n: number; auto: boolean }
   | { e: 'rejected'; t: Action['t']; why: string }
-  | { e: 'gift'; c: CandyId; n: number };
+  | { e: 'gift'; c: CandyId; n: number }
+  | { e: 'soldCoop'; c: CandyId; n: number; coins: number };
 
 /** A new farm: two lollipop and two gumdrop plots, a few seeds, and a truck already waiting. */
 export const newFarm = (seed: string, now: number): Farm => {
@@ -264,6 +266,8 @@ export const validAction = (a: Action): boolean => {
       return isCandy(a.c) && isInt(a.i, 0, 10_000);
     case 'buyFert':
       return isInt(a.n, 1, 20);
+    case 'sellCoop':
+      return isCandy(a.c) && isInt(a.n, 1, 999);
     case 'store':
     case 'away':
     case 'buySlot':
@@ -412,6 +416,16 @@ export const step = (f: Farm, a: Action, now: number, ev: FarmEvent[]): void => 
       if (!p || p.stage !== 'empty') return reject(ev, a.t, 'not empty');
       if (!f.unlocked.includes(a.c)) return reject(ev, a.t, 'locked');
       p.candy = a.c;
+      break;
+    }
+    case 'sellCoop': {
+      // The Candy Co-op always takes stored candy, at half today's price: a floor, never the best deal.
+      const n = Math.min(a.n, f.pantry[a.c] ?? 0);
+      if (n < 1) return reject(ev, a.t, 'none');
+      const coins = n * coopPrice(f.mult, a.c);
+      f.pantry[a.c] = (f.pantry[a.c] ?? 0) - n;
+      f.coins += coins;
+      ev.push({ e: 'soldCoop', c: a.c, n, coins });
       break;
     }
     case 'buyFert': {

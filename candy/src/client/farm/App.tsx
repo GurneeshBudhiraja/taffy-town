@@ -26,6 +26,7 @@ import {
   Lock,
   MenuIcon,
 } from "./art";
+import { coopPrice } from "../../shared/farm/market";
 import { MarketSheet, StallSheet } from "./market";
 import { Rush, useRushToday } from "./rush";
 import { store, type FarmLike } from "./store";
@@ -124,6 +125,11 @@ export const App = () => {
       for (const e of evs) {
         if (e.e === "harvested") pop(e.i, `+${e.n}`);
         if (e.e === "truckIn") sfx("horn");
+        if (e.e === "soldCoop") {
+          toast(`+${e.coins} coins from the Candy Co-op`, "good");
+          sfx("coins");
+          setCoinBump((n) => n + 1);
+        }
         if (e.e === "gift")
           toast(`Granny left you ${e.n} ${CANDY[e.c].name.toLowerCase()} seeds. Grow them, sell them, start again!`, "good");
         if (e.e === "melted") sfx("melt");
@@ -439,17 +445,29 @@ const PantrySheet = ({ farm }: { farm: Farm }) => {
     <>
       <h2>Pantry</h2>
       <p className="cf-sub">
-        Candy in the pantry stays fresh. Trucks take from here first.
+        Candy in the pantry stays fresh. Trucks take from here first, and pay
+        best. Too much? The Candy Co-op buys it at half price.
       </p>
       {rows.length ? (
         <ul className="cf-grid">
-          {rows.map((c) => (
-            <li key={c.id}>
-              <CandyArt c={c.id} size={40} />
-              <b>{farm.pantry[c.id]}</b>
-              <small>{c.name}</small>
-            </li>
-          ))}
+          {rows.map((c) => {
+            const n = farm.pantry[c.id] ?? 0;
+            return (
+              <li key={c.id}>
+                <CandyArt c={c.id} size={40} />
+                <b>{n}</b>
+                <small>{c.name}</small>
+                <button
+                  type="button"
+                  className="cf-coop"
+                  title="The Candy Co-op buys stored candy at half today's price"
+                  onClick={() => store.act({ t: "sellCoop", c: c.id, n })}
+                >
+                  Sell <Coin size={12} /> {n * coopPrice(farm.mult, c.id)}
+                </button>
+              </li>
+            );
+          })}
         </ul>
       ) : (
         <p className="cf-empty">

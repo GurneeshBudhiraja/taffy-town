@@ -255,3 +255,14 @@ test('daily rush: the same actions replayed give the same result (what /finish r
   assert.ok(a.stats.delivered > 0);
   assert.ok(Number.isFinite(a.coins));
 });
+
+test('the Candy Co-op buys stored candy at half price, and only what is stored', () => {
+  const f = newFarm('coop', T0);
+  f.pantry = { lollipop: 3 };
+  const before = f.coins;
+  const r = run(f, [{ t: 'sellCoop', c: 'lollipop', n: 5, s: 1 }]);
+  assert.equal(r.farm.pantry.lollipop, 0);
+  assert.equal(r.farm.coins, before + 3 * Math.max(1, Math.floor(CANDY.lollipop.price / 2)));
+  const again = run(r.farm, [{ t: 'sellCoop', c: 'lollipop', n: 1, s: 2 }]);
+  assert.ok(again.events.some((e) => e.e === 'rejected'));
+});
