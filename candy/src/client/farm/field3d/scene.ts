@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { CANDY, type CandyId } from '../../../shared/farm/candies';
 import type { Farm, Plot } from '../../../shared/farm/rules';
 import type { Models } from './models';
+import { featuredLand } from '../util';
 import { makePlant, part, WHITE, type Kind, type Plant } from './plants';
 
 const S = 2; // one plot
@@ -154,6 +155,7 @@ type Tile = {
   crop: { candy: CandyId; node: THREE.Object3D; plants: Plant[] } | null;
   /** Locked land on a corner: it rounds off the outline but cannot be bought yet, so it has no sign. */
   deco?: boolean;
+  sign?: THREE.Object3D;
 };
 
 type Anim = { t0: number; dur: number; step: (k: number) => void; done?: () => void };
@@ -364,6 +366,10 @@ export class FarmScene {
       }
     }
 
+    // Only one piece of land carries the "for sale" sign; the rest of the ring is plain locked soil.
+    const sale = featuredLand(farm);
+    for (const t of this.tiles.values()) if (t.sign) t.sign.visible = !!sale && t.x === sale.x && t.y === sale.y;
+
     this.anchors.clear();
     for (const t of this.tiles.values()) {
       this.anchors.set(key(t.x, t.y), new THREE.Vector3(t.x * S, t.open ? 1.4 : LOCK_TOP + 1.05, t.y * S));
@@ -408,14 +414,15 @@ export class FarmScene {
         w.scale.setScalar(0.6 + r() * 0.5);
         n.add(w);
       }
-      if (!deco) {
-        const sign = part('sign');
-        sign.position.y = LOCK_TOP;
-        sign.rotation.y = FACE_CAM;
-        n.add(sign);
-      }
     }
-    const t: Tile = { x, y, open, node: n, surface, crop: null, deco };
+    let sign: THREE.Object3D | undefined;
+    if (!open && !deco) {
+      sign = part('sign');
+      sign.position.y = LOCK_TOP;
+      sign.rotation.y = FACE_CAM;
+      n.add(sign);
+    }
+    const t: Tile = { x, y, open, node: n, surface, crop: null, deco, sign };
     n.userData.tile = t;
     this.tiles.set(key(x, y), t);
     this.root.add(n);

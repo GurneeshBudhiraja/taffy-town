@@ -32,7 +32,7 @@ export const guideStep = (
   if (f.stats.delivered > 0)
     return {
       id: "done",
-      say: "Splendid! Coins buy seeds, land and new candy. And every day there is a Daily Rush: the same trucks for everyone. Off you go!",
+      say: "Splendid! Coins buy seeds, land and new candy. And every day there is a Daily Rush: the same vans for everyone. Off you go!",
       pose: "cheer",
       focus: { ui: "rush" },
       done: true,
@@ -194,7 +194,7 @@ const TIPS: { id: string; when: (s: TipState) => boolean; say: (s: TipState) => 
   {
     id: "rush",
     when: (s) => s.farm.stats.delivered >= 2 && !s.rushDone,
-    say: () => "Have you tried today's Daily Rush? Everyone gets the same trucks. Three minutes, three stars.",
+    say: () => "Have you tried today's Daily Rush? Everyone gets the same vans. Three minutes, three stars.",
     focus: { ui: "rush" },
     pose: "point",
   },

@@ -36,7 +36,7 @@ root.innerHTML = `
     <div class="sp-top">
       <p class="sp-day">Day ${dayNumber(postData.day)}</p>
       <h1 aria-label="Candy Farm">${title}</h1>
-      <p class="sp-tag">Grow candy. Fill the trucks.</p>
+      <p class="sp-tag">Grow candy. Fill the vans.</p>
       <p class="sp-special" id="special" hidden></p>
     </div>
     <img class="sp-granny" id="granny" src="${grannyUrl}" alt="" hidden />
@@ -51,7 +51,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 const say = (c: Card): string | null => {
   if (!c.user) return null;
   if (c.fresh) return 'Granny Taffy needs a hand on your new farm';
-  if (c.trucks) return `${plural(c.trucks, 'truck is', 'trucks are')} waiting at your farm`;
+  if (c.trucks) return `${plural(c.trucks, 'van is', 'vans are')} waiting at your farm`;
   if (c.ripe) return `${plural(c.ripe, 'plot is', 'plots are')} ready to pick`;
   if (c.growing) return `${plural(c.growing, 'plot is', 'plots are')} growing`;
   return `${c.coins ?? 0} coins in the jar · ${plural(c.plots ?? 4, 'plot', 'plots')}`;

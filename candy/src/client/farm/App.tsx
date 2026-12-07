@@ -163,8 +163,8 @@ export const App = () => {
           setCoinBump((n) => n + 1);
         }
         if (e.e === "truckLeft")
-          toast("A truck got tired of waiting and left", "bad");
-        if (e.e === "truckIn") toast("A truck pulled up!");
+          toast("A van got tired of waiting and left", "bad");
+        if (e.e === "truckIn") toast("A van pulled up!");
         if (e.e === "melted") toast("A ripe candy melted into the soil", "bad");
         if (e.e === "levelUp") {
           setBanner(`Level ${e.level}!`);
@@ -292,6 +292,7 @@ export const App = () => {
             )}
             {sheet.k === "truck" && (
               <TruckSheet
+                key={sheet.id}
                 farm={farm}
                 id={sheet.id}
                 close={() => setSheet(null)}
@@ -379,7 +380,7 @@ export const Basket = ({
 const Hint = ({ farm, now }: { farm: Farm; now: number }) => {
   let text: string | null = null;
   if (farm.stats.delivered === 0 && farm.trucks.some((t) => canFill(farm, t)))
-    text = "The truck is ready: tap it to load";
+    text = "The van is ready: tap it to load";
   else if (farm.stats.harvested === 0) {
     const p = farm.plots[0]!;
     if (p.stage === "empty") text = "Tap a plot to plant";
@@ -426,7 +427,7 @@ const SeedsSheet = ({ farm }: { farm: Farm }) => {
     <>
       <h2>Seeds</h2>
       <ul className="cf-list">
-        {CANDIES.map((c) => {
+        {CANDIES.filter((c) => farm.unlocked.includes(c.id) || c.level <= lv + 1).map((c) => {
           const open = farm.unlocked.includes(c.id);
           if (open) {
             return (
@@ -442,7 +443,7 @@ const SeedsSheet = ({ farm }: { farm: Farm }) => {
                   {farm.seeds[c.id] ?? 0} left
                 </span>
                 <BuyButton cost={c.seed * 5} coins={farm.coins} onClick={() => store.act({ t: "buySeeds", c: c.id, n: 5 })}>
-                  Buy 5
+                  Buy 5 seeds
                 </BuyButton>
               </li>
             );
@@ -471,6 +472,14 @@ const SeedsSheet = ({ farm }: { farm: Farm }) => {
           );
         })}
       </ul>
+      {CANDIES.some((c) => c.level > lv + 1) && (
+        <p className="cf-more-candy">
+          {CANDIES.filter((c) => c.level > lv + 1).map((c) => (
+            <CandyArt key={c.id} c={c.id} size={22} className="cf-dim" />
+          ))}
+          <span>{CANDIES.filter((c) => c.level > lv + 1).length} more candies as your farm grows</span>
+        </p>
+      )}
     </>
   );
 };

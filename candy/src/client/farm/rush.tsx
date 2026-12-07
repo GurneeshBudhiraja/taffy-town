@@ -13,7 +13,7 @@ import grannyCheer from './img/granny-cheer.webp';
 import grannyTalk from './img/granny-talk.webp';
 
 const GRANNY_SAYS = [
-  'Every farmer has slow days, dear. Same trucks tomorrow, fresh start!',
+  'Every farmer has slow days, dear. Same vans tomorrow, fresh start!',
   'A fine start! Plant the next crop before you pick the last.',
   'Lovely work! Keep a few candies ready before the vans arrive.',
   'Three stars! I could not have done better myself.',
@@ -163,8 +163,8 @@ export const Rush = ({
           <>
             <img src={grannyCheer} alt="" className="rs-granny" />
             <small className="rs-eyebrow">Daily Rush · Day {dayNumber(day)}</small>
-            <h2>Fill the trucks!</h2>
-            <p>Three minutes. Everyone gets the same trucks today. How many can you fill?</p>
+            <h2>Fill the vans!</h2>
+            <p>Three minutes. Everyone gets the same vans today. How many can you fill?</p>
             <div className="rs-crops">
               {plan.candies.map((c) => (
                 <span key={c}>
@@ -303,7 +303,7 @@ const RushResultCard = ({ today, local, day, close, practice }: { today: RushTod
       </small>
       <Stars n={stars} />
       <h2>
-        {trucks} of {plan.trucks.length} trucks
+        {trucks} of {plan.trucks.length} vans
       </h2>
       <p className="rs-granny-says">
         <img src={grannyTalk} alt="" />
@@ -330,7 +330,7 @@ const RushResultCard = ({ today, local, day, close, practice }: { today: RushTod
           </div>
           <div>
             <b>{today.town.trucks}</b>
-            <small>trucks by the town</small>
+            <small>vans filled by the town</small>
           </div>
         </div>
       )}
@@ -344,10 +344,18 @@ const RushResultCard = ({ today, local, day, close, practice }: { today: RushTod
       </button>
       {res && (
         <button type="button" className="rs-link small" onClick={practice}>
-          Practise again (not scored)
+          Practice again (not scored)
         </button>
       )}
-      <small className="rs-next">New rush tomorrow</small>
+      <small className="rs-next">Next rush in {untilTomorrow()}</small>
     </>
   );
+};
+
+/** Time left until the next Daily Rush (a new one starts at midnight UTC), e.g. "6h 12m". */
+const untilTomorrow = (): string => {
+  const now = store.now();
+  const next = Math.ceil(now / 86_400_000) * 86_400_000;
+  const m = Math.max(1, Math.round((next - now) / 60_000));
+  return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
 };

@@ -19,3 +19,25 @@ export const count = (n: number, name: string, lower = false): string => {
   const word = n === 1 ? name : (PLURAL[name] ?? `${name}s`);
   return `${n} ${lower ? word.toLowerCase() : word}`;
 };
+
+/**
+ * The one piece of locked land that carries the "for sale" sign: of the land touching your plots on a
+ * side, the one nearest the camera (largest x + y), so it is always in view.
+ */
+export const featuredLand = (f: Farm): { x: number; y: number } | null => {
+  const taken = new Set(f.plots.map((p) => `${p.x},${p.y}`));
+  let best: { x: number; y: number } | null = null;
+  for (const p of f.plots)
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      const x = p.x + dx;
+      const y = p.y + dy;
+      if (taken.has(`${x},${y}`)) continue;
+      if (!best || x + y > best.x + best.y || (x + y === best.x + best.y && x > best.x)) best = { x, y };
+    }
+  return best;
+};

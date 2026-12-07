@@ -14,7 +14,7 @@ const ago = (mins: number): string => {
 
 export const AwayCard = ({ s, close }: { s: AwaySummary; close: () => void }) => {
   const rows: { icon: ReactNode; text: string }[] = [];
-  if (s.trucksIn) rows.push({ icon: <VanIcon size={34} />, text: `${s.trucksIn === 1 ? 'A truck' : `${s.trucksIn} trucks`} pulled up` });
+  if (s.trucksIn) rows.push({ icon: <VanIcon size={34} />, text: `${s.trucksIn === 1 ? 'A van' : `${s.trucksIn} vans`} pulled up` });
   if (s.helped && s.helpers?.length) {
     const who = s.helpers.map((h) => `u/${h}`);
     const names = who.length > 1 ? `${who.slice(0, -1).join(', ')} and ${who[who.length - 1]}` : who[0];

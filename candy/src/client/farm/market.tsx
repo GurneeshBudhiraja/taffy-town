@@ -99,7 +99,7 @@ export const MarketSheet = ({ farm, start, toast }: { farm: Farm; start?: CandyI
             </span>
             <span>
               You have <b>{mine}</b>
-              {need > mine ? ` · trucks want ${need - mine} more` : ''}
+              {need > mine ? ` · vans want ${need - mine} more` : ''}
             </span>
           </div>
           {!data ? (

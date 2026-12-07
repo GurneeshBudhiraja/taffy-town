@@ -6,10 +6,11 @@
 // In a Daily Rush the land hardly moves, so any drag that starts on a plot is a swipe.
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode, type RefObject, type WheelEvent } from 'react';
 import { isRipe, type Farm } from '../../../shared/farm/rules';
-import { CandyArt, Drop } from '../art';
+import { plotPrice } from '../../../shared/farm/candies';
+import { CandyArt, Coin, Drop } from '../art';
 import type { Pop, Sheet } from '../App';
 import type { FarmLike } from '../store';
-import { secs, toolFor } from '../util';
+import { featuredLand, secs, toolFor } from '../util';
 import { sfx } from '../sound';
 import { loadModels } from './models';
 import { FarmScene } from './scene';
@@ -335,6 +336,19 @@ export const Field = ({
         ),
       });
   });
+  // The one piece of land for sale carries its price.
+  const sale = build && !readOnly ? featuredLand(farm) : null;
+  if (sale) {
+    const price = plotPrice(farm.plots.length + 1);
+    labels.push({
+      a: `${sale.x},${sale.y}`,
+      el: (
+        <span className={`b3 price ${farm.coins >= price ? 'can' : ''}`}>
+          For sale · <Coin size={12} /> {price}
+        </span>
+      ),
+    });
+  }
   return (
     <div ref={box} className="cf-field cf-field3d" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onWheel={wheel}>
       <canvas ref={trailCv} className="cf-trail" aria-hidden="true" />

@@ -35,7 +35,7 @@ export const TownSheet = ({ visit }: { visit: (name: string) => void }) => {
               <div>
                 <b>{n.house ? "Granny Taffy's farm" : `u/${n.name}`}</b>
                 <small>
-                  Level {n.level} · {n.plots} plots · {n.delivered} trucks filled
+                  Level {n.level} · {n.plots} plots · {n.delivered} vans filled
                 </small>
               </div>
               <button type="button" className="cf-buy alt" onClick={() => visit(n.name)}>
@@ -102,12 +102,12 @@ export const Visit = ({ name, back }: { name: string; back: () => void }) => {
         />
       )}
       {failed && <p className="cf-visit-msg">That farm could not be found.</p>}
-      {farm && (
+      {farm && !(house && !hello) && (
         <p className="cf-visit-msg">
           {note ??
             (farm.plots.some((p) => p.stage === 'dry')
               ? 'Thirsty plots! Tap one to water it for them (+2 coins)'
-              : `Drag to look around · ${farm.plots.length} plots · ${farm.stats.delivered} trucks filled`)}
+              : `Drag to look around · ${farm.plots.length} plots · ${farm.stats.delivered} vans filled`)}
         </p>
       )}
     </div>

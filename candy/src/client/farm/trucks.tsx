@@ -147,7 +147,7 @@ export const Bay = ({
           </button>
         )}
       </div>
-      {next !== null && <span className="cf-next-truck">Next truck {secs(next)}</span>}
+      {next !== null && <span className="cf-next-truck">Next van {secs(next)}</span>}
     </div>
   );
 };
@@ -166,11 +166,12 @@ export const TruckSheet = ({
   shop: (c: CandyId) => void;
   show: (id: number) => void;
 }) => {
+  const [skipping, setSkipping] = useState(false);
   const t = farm.trucks.find((x) => x.id === id);
   if (!t)
     return (
       <>
-        <h2>The truck has gone</h2>
+        <h2>The van has gone</h2>
         <p className="cf-sub">It drove off. Another one will pull up soon.</p>
         <button type="button" className="cf-wide" onClick={close}>
           Back to the farm
@@ -195,13 +196,13 @@ export const TruckSheet = ({
         </div>
         {farm.trucks.length > 1 && (
           <span className="cf-pager">
-            <button type="button" aria-label="Previous truck" disabled={k === 0} onClick={() => show(farm.trucks[k - 1]!.id)}>
+            <button type="button" aria-label="Previous van" disabled={k === 0} onClick={() => show(farm.trucks[k - 1]!.id)}>
               ‹
             </button>
             <small>
               {k + 1} of {farm.trucks.length}
             </small>
-            <button type="button" aria-label="Next truck" disabled={k === farm.trucks.length - 1} onClick={() => show(farm.trucks[k + 1]!.id)}>
+            <button type="button" aria-label="Next van" disabled={k === farm.trucks.length - 1} onClick={() => show(farm.trucks[k + 1]!.id)}>
               ›
             </button>
           </span>
@@ -231,7 +232,7 @@ export const TruckSheet = ({
                     {h}/{it.q}
                   </span>
                   <button type="button" className="cf-buy alt" onClick={() => shop(it.c)}>
-                    Buy
+                    Buy {it.q - h}
                   </button>
                 </>
               )}
@@ -240,8 +241,8 @@ export const TruckSheet = ({
         })}
       </ul>
       <p className="cf-payline">
-        Pays <Coin size={14} /> {t.pay}
-        {tip > 0 && <> · +{tip} for being quick</>}
+        Pays <Coin size={14} /> {t.pay + tip}
+        {tip > 0 && <> · includes +{tip} for being quick</>}
       </p>
       <button
         type="button"
@@ -264,11 +265,13 @@ export const TruckSheet = ({
         type="button"
         className="cf-textbtn"
         onClick={() => {
+          // Two taps: the first asks, the second sends the van away.
+          if (!skipping) return setSkipping(true);
           store.act({ t: 'dismiss', id: t.id });
           close();
         }}
       >
-        Send this truck away
+        {skipping ? 'Tap again to send this van away' : 'Skip this van'}
       </button>
     </>
   );
