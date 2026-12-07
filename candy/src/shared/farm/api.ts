@@ -10,6 +10,8 @@ export type FarmResponse = {
   farm: Farm;
   /** True when the basket was put away because the player had left. */
   away?: boolean;
+  /** What happened while the player was gone (sent when they were away a few minutes or more). */
+  back?: AwaySummary;
   /** How many of the sent actions the server refused (the client then takes the server's copy). */
   rejected?: number;
 };
@@ -20,3 +22,15 @@ export type ActRequest = { actions: Stamped[] };
 export type MarketList = { c: CandyId; today: number; listings: Listing[] };
 export type MyStall = { listings: Listing[] };
 export type MarketOp = FarmResponse & { ok: boolean; msg: string };
+
+export type AwaySummary = {
+  /** Minutes since the player last did anything. */
+  mins: number;
+  trucksIn: number;
+  trucksLeft: number;
+  /** Plots ripe and waiting now. */
+  ripe: number;
+  sold: number;
+  earned: number;
+  stored: boolean;
+};

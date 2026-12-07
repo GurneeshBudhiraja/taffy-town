@@ -1,7 +1,7 @@
 // Keeps the farm in step with the server. Taps change the farm at once (the same rules run here);
 // actions are sent in small batches and the server's copy replaces ours when it answers.
 import { applyAll, newFarm, step, type Action, type Farm, type FarmEvent, type Stamped } from '../../shared/farm/rules';
-import type { FarmResponse, MarketOp } from '../../shared/farm/api';
+import type { AwaySummary, FarmResponse, MarketOp } from '../../shared/farm/api';
 import { onReddit } from '../lib/platform';
 import { demoFarm } from './demo';
 
@@ -10,6 +10,8 @@ type EventListener = (ev: FarmEvent[]) => void;
 
 const LOCAL_KEY = 'candyfarm:offline';
 const FLUSH_MS = 700;
+/** Clock ticks alone are sent less often; any real action sends them along at once. */
+const TICK_FLUSH_MS = 5000;
 const TICK_MS = 1000;
 
 /** What the farm screen needs from whatever runs the farm (your farm, or a Daily Rush). */
@@ -26,6 +28,8 @@ export class FarmStore implements FarmLike {
   ready = false;
   /** Set when the server put the basket away because the player had been gone. */
   cameBack = false;
+  /** What happened while the player was gone, when they were gone a while. */
+  back: AwaySummary | null = null;
   private confirmed!: Farm;
   private inflight: Stamped[] = [];
   private pending: Stamped[] = [];
@@ -63,6 +67,7 @@ export class FarmStore implements FarmLike {
       this.offset = data.now - Date.now();
       this.confirmed = data.farm;
       this.cameBack = !!data.away;
+      this.back = data.back ?? null;
     } catch {
       // Logged out (or the server is unreachable): play on this device only.
       this.offline = true;
@@ -127,7 +132,7 @@ export class FarmStore implements FarmLike {
     this.cache = f;
     this.emit();
     if (ev.length) this.eventListeners.forEach((fn) => fn(ev));
-    this.scheduleFlush();
+    this.scheduleFlush(a.t === 'tick' && !ev.length ? TICK_FLUSH_MS : FLUSH_MS);
     return ev;
   }
 
@@ -139,12 +144,18 @@ export class FarmStore implements FarmLike {
     this.act({ t: 'tick', dt });
   }
 
-  private scheduleFlush(): void {
-    if (this.flushTimer !== null) return;
+  private flushDue = 0;
+  private scheduleFlush(ms = FLUSH_MS): void {
+    const due = Date.now() + ms;
+    if (this.flushTimer !== null) {
+      if (due >= this.flushDue) return;
+      window.clearTimeout(this.flushTimer);
+    }
+    this.flushDue = due;
     this.flushTimer = window.setTimeout(() => {
       this.flushTimer = null;
       void this.flush();
-    }, FLUSH_MS);
+    }, ms);
   }
 
   private async flush(): Promise<void> {

@@ -11,6 +11,8 @@ import type { Services } from './services';
 const key = (user: string) => `farm:${user}`;
 /** After this long without any action, anything left in the basket is put away for the player. */
 const AWAY_MS = 90_000;
+/** Away at least this long and the game opens with a short "while you were away" card. */
+const BACK_MS = 5 * 60_000;
 const MAX_ACTIONS = 300;
 const SALES_KEEP = 30;
 
@@ -82,14 +84,28 @@ export const farmRoutes = (svc: Services) => {
     if (!name) return c.json({ offline: true }, 401);
     const now = svc.now().getTime();
     let farm = await prepareFarm(svc, name, now);
+    const since = farm.lastAt;
     let away = false;
     if (farm.basket.length && now - farm.lastAt > AWAY_MS) {
       farm = applyAll(farm, [{ t: 'away', at: now }]).farm;
       away = true;
     }
-    farm = catchUp(farm, now).farm;
+    const caught = catchUp(farm, now);
+    farm = caught.farm;
     await saveFarm(svc, name, farm);
     const out: FarmResponse = { user: name, now, farm, away };
+    if (now - since > BACK_MS && farm.stats.harvested + farm.stats.delivered > 0) {
+      const sales = farm.sales.filter((x) => x.at > since);
+      out.back = {
+        mins: Math.round((now - since) / 60_000),
+        trucksIn: caught.events.filter((e) => e.e === 'truckIn').length,
+        trucksLeft: caught.events.filter((e) => e.e === 'truckLeft').length,
+        ripe: farm.plots.filter((p) => p.stage === 'growing' && p.readyAt !== undefined && p.readyAt <= now).length,
+        sold: sales.reduce((n, x) => n + x.q, 0),
+        earned: sales.reduce((n, x) => n + x.coins, 0),
+        stored: away,
+      };
+    }
     return c.json(out);
   });
 

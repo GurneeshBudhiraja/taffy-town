@@ -32,7 +32,9 @@ import { Rush, useRushToday } from "./rush";
 import { store, type FarmLike } from "./store";
 import { Field } from "./field3d/Field3D";
 import { loadModels } from "./field3d/models";
+import { AwayCard } from "./away";
 import { Intro } from "./intro";
+import type { AwaySummary } from "../../shared/farm/api";
 import { Bay, TruckSheet } from "./trucks";
 import { secs } from "./util";
 
@@ -107,8 +109,10 @@ export const App = () => {
   };
 
   const ready = farm !== null;
+  const [awaySeen, setAwaySeen] = useState(false);
+  const away: AwaySummary | null = ready && !awaySeen ? store.back : null;
   useEffect(() => {
-    if (ready && store.cameBack)
+    if (ready && !store.back && store.cameBack)
       toast("Welcome back! Your basket was put away safely.", "good");
   }, [ready]);
 
@@ -203,6 +207,7 @@ export const App = () => {
         ))}
       </div>
       {banner && <div className="cf-banner">{banner}</div>}
+      {introDone && away && <AwayCard s={away} close={() => setAwaySeen(true)} />}
       {rush && (
         <Rush
           today={today}

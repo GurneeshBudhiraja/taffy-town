@@ -17,35 +17,34 @@ export const Intro = ({ ready, onLeave, onDone }: { ready: boolean; onLeave: () 
     }
   });
   const [minDone, setMinDone] = useState(false);
-  const [leaving, setLeaving] = useState(false);
-  const skip = useRef(false);
 
   useEffect(() => {
     const id = window.setTimeout(() => setMinDone(true), short ? 500 : 1700);
     return () => window.clearTimeout(id);
   }, [short]);
 
+  // The parent passes new callbacks on every render; keep the latest without restarting timers.
+  const cb = useRef({ onLeave, onDone });
   useEffect(() => {
-    if (!ready || leaving || !(minDone || skip.current)) return;
-    setLeaving(true);
-    onLeave();
+    cb.current = { onLeave, onDone };
+  });
+
+  // It leaves once the farm is ready and the name has had its moment (or the player tapped).
+  const leaving = ready && minDone;
+  useEffect(() => {
+    if (!leaving) return;
+    cb.current.onLeave();
     try {
       localStorage.setItem(SEEN, todayUTC());
     } catch {
       /* private mode */
     }
-    const id = window.setTimeout(onDone, 650);
+    const id = window.setTimeout(() => cb.current.onDone(), 650);
     return () => window.clearTimeout(id);
-  }, [ready, minDone, leaving, onLeave, onDone]);
+  }, [leaving]);
 
   return (
-    <div
-      className={`cf-intro ${leaving ? 'out' : ''} ${short ? 'short' : ''}`}
-      onPointerDown={() => {
-        skip.current = true;
-        setMinDone(true);
-      }}
-    >
+    <div className={`cf-intro ${leaving ? 'out' : ''} ${short ? 'short' : ''}`} onPointerDown={() => setMinDone(true)}>
       <img src={heroUrl} alt="" />
       <div className="cf-intro-title">
         <p>Day {dayNumber(postData.day)}</p>
