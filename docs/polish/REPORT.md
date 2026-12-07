@@ -52,6 +52,11 @@ To see it locally with the same window sizes: `npm --prefix candy run phone`, th
 17. **Help a neighbour**: on someone's farm, tap a thirsty plot to water it for them (five a day, +2 coins
     each); they see who helped on their welcome-back card.
 
+18. **From a judge-style critique of the screenshots**: "van" everywhere (it said truck in some places),
+    one for-sale sign with its price instead of a sign on every locked tile, a compact Seeds list,
+    clearer buttons ("Buy 5 seeds", "Buy 2", "Skip this van" asks once), a countdown to the next Rush,
+    your rank in the shared comment, Granny presenting the Rush and reacting to your stars.
+
 ## Bugs found and fixed
 - The intro never told the game it had finished, so later cards (like "while you were away") never
   showed. Fixed.

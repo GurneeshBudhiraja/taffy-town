@@ -29,6 +29,8 @@ with your candy and your coins.
 - **Stalls between Redditors.** List your spare candy in your stall; other players buy it from the
   market while you are offline, and you see who bought what. A player who is short of gumdrops for a van
   can buy them from you.
+- **A town you can walk around.** Visit other Redditors' farms, and water their thirsty plots for them
+  (five a day). They see who helped. Granny Taffy's own farm is always there to visit.
 - **One town, one counter.** The Daily Rush result shows how many trucks the whole subreddit filled today.
 - **Share your result** as a comment with one button (posted as you, only when you press it), so the
   thread under each day's post becomes the scoreboard and the place to swap tips.
@@ -60,7 +62,7 @@ that each wait for you to do the thing. Everything on screen was modelled for th
 - Teaching the game without a wall of text.
 
 ## What's next
-- A town view where you can visit other players' farms.
+- A weekly town goal (vans filled together by the whole subreddit).
 - Seasonal candies and weekly events on the daily post.
 
 ## Video (under one minute): shot list
@@ -70,7 +72,7 @@ that each wait for you to do the thing. Everything on screen was modelled for th
 3. (20–30 s) A van pulls up; open its checklist; load it; crates, coins, it drives off.
 4. (30–45 s) The Daily Rush: a few seconds of play, then the result card with stars, rank, streak and the
    town counter; press Share.
-5. (45–55 s) The stall: list candy; switch to another account and buy it from the market.
+5. (45–55 s) Town: visit Granny's farm and water a thirsty plot; then a stall sale between two accounts.
 6. (55–60 s) Back on the farm, zoom out over the land you have bought. Title.
 
 ## Still to do before submitting (the owner's part)
