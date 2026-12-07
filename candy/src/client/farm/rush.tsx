@@ -9,6 +9,15 @@ import { Basket, type Pop } from './App';
 import { Field } from './field3d/Field3D';
 import { store, type FarmLike } from './store';
 import { Bay, VanIcon } from './trucks';
+import grannyCheer from './img/granny-cheer.webp';
+import grannyTalk from './img/granny-talk.webp';
+
+const GRANNY_SAYS = [
+  'Every farmer has slow days, dear. Same trucks tomorrow, fresh start!',
+  'A fine start! Plant the next crop before you pick the last.',
+  'Lovely work! Keep a few candies ready before the vans arrive.',
+  'Three stars! I could not have done better myself.',
+];
 import { sfx } from './sound';
 import { count } from './util';
 
@@ -152,6 +161,7 @@ export const Rush = ({
       <div className="rs-card">
         {phase.k === 'intro' && (
           <>
+            <img src={grannyCheer} alt="" className="rs-granny" />
             <small className="rs-eyebrow">Daily Rush · Day {dayNumber(day)}</small>
             <h2>Fill the trucks!</h2>
             <p>Three minutes. Everyone gets the same trucks today. How many can you fill?</p>
@@ -165,7 +175,7 @@ export const Rush = ({
             </div>
             <ul className="rs-how">
               <li>Swipe plots to plant, water and harvest</li>
-              <li>Tap Load when a truck has everything</li>
+              <li>Tap a van when its tag turns green</li>
             </ul>
             <button type="button" className="rs-go" onClick={() => setPhase({ k: 'count', n: 3 })}>
               Start
@@ -295,6 +305,10 @@ const RushResultCard = ({ today, local, day, close, practice }: { today: RushTod
       <h2>
         {trucks} of {plan.trucks.length} trucks
       </h2>
+      <p className="rs-granny-says">
+        <img src={grannyTalk} alt="" />
+        {GRANNY_SAYS[stars]}
+      </p>
       <p className="rs-coins">
         <Coin size={18} /> {coins} coins
         {res && !local ? (

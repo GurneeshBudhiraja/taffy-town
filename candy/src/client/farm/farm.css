@@ -430,3 +430,9 @@ html.skin-shop .cf-menu button, html.skin-shop .cf-coins, html.skin-shop .cf-rus
 .cf-visit-msg { position: absolute; z-index: 5; left: 0; right: 0; bottom: calc(16px + env(safe-area-inset-bottom)); margin: 0 auto; width: fit-content; padding: 7px 14px; border-radius: 999px; background: rgba(43, 33, 24, 0.86); color: #fff; font-size: 13px; font-weight: 600; }
 .cf-town-granny { width: 40px; height: 40px; object-fit: cover; object-position: 50% 15%; border-radius: 50%; background: #fbe7ee; flex: none; }
 .cf-list li.cf-town-empty { justify-content: center; color: var(--ink-2); font-size: 13px; background: transparent; }
+
+/* Granny on the Daily Rush cards */
+.rs-granny { width: 96px; height: auto; margin: -64px 0 -6px; filter: drop-shadow(0 6px 8px rgba(43, 33, 24, 0.25)); }
+.rs-wrap .rs-card { overflow: visible; }
+.rs-granny-says { display: flex; align-items: center; gap: 8px; text-align: left; font-size: 13px !important; background: var(--raised); border-radius: 12px; padding: 6px 12px 6px 6px; box-shadow: inset 0 0 0 1px var(--line); }
+.rs-granny-says img { width: 40px; height: 40px; object-fit: cover; object-position: 38% 30%; border-radius: 50%; background: #fbe7ee; flex: none; }
