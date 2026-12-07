@@ -366,7 +366,7 @@ export class FarmScene {
     if (changed) {
       this.refreshBounds(build);
       this.scatterGrass();
-      if (first) this.fit();
+      if (first) this.fit(build);
     }
   }
 
@@ -526,7 +526,7 @@ export class FarmScene {
   }
 
   /** Frames the plots so they fill the screen between the top bar and the bottom panel. */
-  private fit(): void {
+  private fit(build = true): void {
     const ps = this.farm?.plots ?? [];
     if (!ps.length) return;
     const x0 = Math.min(...ps.map((p) => p.x)) * S - S / 2;
@@ -550,7 +550,9 @@ export class FarmScene {
       }
       // The land shows as a diamond, so its left and right tips may run a little off the edges:
       // that way the soil, not the sky, fills the screen.
-      const fill = Math.max((r - l) / 2 / 1.12, (t - b) / 2 / 0.66);
+      // On the farm the tips may run off the edges (you can drag to them); in a Daily Rush the land
+      // barely moves, so every plot must be on screen.
+      const fill = build ? Math.max((r - l) / 2 / 1.12, (t - b) / 2 / 0.66) : Math.max((r - l) / 2 / 0.94, (t - b) / 2 / 0.6);
       this.dist = THREE.MathUtils.clamp(this.dist * fill, DIST_MIN, DIST_MAX);
     }
     this.place();
