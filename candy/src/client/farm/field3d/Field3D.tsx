@@ -5,9 +5,8 @@
 //   every plot it crosses
 // In a Daily Rush the land hardly moves, so any drag that starts on a plot is a swipe.
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode, type WheelEvent } from 'react';
-import { plotPrice } from '../../../shared/farm/candies';
 import { isRipe, type Farm } from '../../../shared/farm/rules';
-import { CandyArt, Coin, Drop } from '../art';
+import { CandyArt, Drop } from '../art';
 import type { Pop, Sheet } from '../App';
 import type { FarmLike } from '../store';
 import { secs, toolFor } from '../util';
@@ -207,8 +206,8 @@ export const Field = ({ st: fs, farm, now, pops, onSheet }: { st: FarmLike; farm
     scene?.setZoom(scene.getZoom() * (1 + e.deltaY * 0.0012));
   };
 
-  // Labels over plots: what each plot needs, how long it has left, prices on locked land.
-  const nextPrice = plotPrice(farm.plots.length + 1);
+  // Labels over plots: what each plot needs and how long it has left. Locked land carries no label;
+  // its sign is enough, and the buy panel shows the price.
   const labels: { a: string; el: ReactNode }[] = [];
   farm.plots.forEach((p, i) => {
     const a = `${p.x},${p.y}`;
@@ -258,30 +257,6 @@ export const Field = ({ st: fs, farm, now, pops, onSheet }: { st: FarmLike; farm
         ),
       });
   });
-  // Locked land shows its price only when you can afford it; otherwise its sign is enough.
-  if (build && farm.coins >= nextPrice) {
-    const taken = new Set(farm.plots.map((p) => `${p.x},${p.y}`));
-    const seen = new Set<string>();
-    for (const p of farm.plots)
-      for (const [dx, dy] of [
-        [1, 0],
-        [-1, 0],
-        [0, 1],
-        [0, -1],
-      ] as const) {
-        const a = `${p.x + dx},${p.y + dy}`;
-        if (taken.has(a) || seen.has(a)) continue;
-        seen.add(a);
-        labels.push({
-          a,
-          el: (
-            <span className="b3 price">
-              <Coin size={13} /> {nextPrice}
-            </span>
-          ),
-        });
-      }
-  }
   return (
     <div ref={box} className="cf-field cf-field3d" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onWheel={wheel}>
       <div ref={overlay} className="cf-labels" aria-hidden="true">

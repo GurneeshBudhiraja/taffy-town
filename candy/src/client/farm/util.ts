@@ -12,3 +12,10 @@ export const toolFor = (f: Farm, p: Plot, now: number): 'plant' | 'water' | 'har
   if (isRipe(p, now)) return 'harvest';
   return null;
 };
+
+const PLURAL: Record<string, string> = { 'Cotton candy': 'Cotton candies', 'Rock candy': 'Rock candies', Licorice: 'Licorice twists' };
+/** "1 lollipop", "2 lollipops", "3 cotton candies". */
+export const count = (n: number, name: string, lower = false): string => {
+  const word = n === 1 ? name : (PLURAL[name] ?? `${name}s`);
+  return `${n} ${lower ? word.toLowerCase() : word}`;
+};

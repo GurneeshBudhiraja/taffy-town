@@ -37,6 +37,7 @@ import { MarketSheet, StallSheet } from "./market";
 import { Rush, useRushToday } from "./rush";
 import { store, type FarmLike } from "./store";
 import { Field } from "./field3d/Field3D";
+import { Bay, TruckSheet } from "./trucks";
 import { secs } from "./util";
 
 const params = new URLSearchParams(location.search);
@@ -53,7 +54,8 @@ export type Sheet =
   | { k: "market"; c?: CandyId }
   | { k: "stall" }
   | { k: "plot"; i: number }
-  | { k: "buy"; x: number; y: number };
+  | { k: "buy"; x: number; y: number }
+  | { k: "truck"; id: number };
 type Toast = { id: number; text: string; tone?: "good" | "bad" };
 export type Pop = { id: number; i: number; text: string };
 
@@ -188,12 +190,7 @@ export const App = () => {
           farm={farm}
           onSell={() => setSheet({ k: "stall" })}
         />
-        <Trucks
-          st={store}
-          farm={farm}
-          now={now}
-          onShop={(c) => setSheet({ k: "market", c })}
-        />
+        <Bay farm={farm} now={now} onOpen={(id) => setSheet({ k: "truck", id })} />
       </div>
 
       <div className="cf-toasts" aria-live="polite">
@@ -232,6 +229,15 @@ export const App = () => {
               <MarketSheet farm={farm} start={sheet.c} toast={toast} />
             )}
             {sheet.k === "stall" && <StallSheet farm={farm} toast={toast} />}
+            {sheet.k === "truck" && (
+              <TruckSheet
+                farm={farm}
+                id={sheet.id}
+                close={() => setSheet(null)}
+                shop={(c) => setSheet({ k: "market", c })}
+                show={(id) => setSheet({ k: "truck", id })}
+              />
+            )}
             {sheet.k === "plot" && (
               <PlotSheet
                 farm={farm}
@@ -391,7 +397,7 @@ export const Trucks = ({
 const Hint = ({ farm, now }: { farm: Farm; now: number }) => {
   let text: string | null = null;
   if (farm.stats.delivered === 0 && farm.trucks.some((t) => canFill(farm, t)))
-    text = "The truck is ready: tap Load";
+    text = "The truck is ready: tap it to load";
   else if (farm.stats.harvested === 0) {
     const p = farm.plots[0]!;
     if (p.stage === "empty") text = "Tap a plot to plant";
@@ -400,6 +406,8 @@ const Hint = ({ farm, now }: { farm: Farm; now: number }) => {
     else text = "Ripe! Tap to pick, or drag the basket";
   } else if (farm.stats.delivered === 0 && farm.basket.length)
     text = "Grow one more, or tap Store";
+  else if (farm.plots.length === 4 && farm.coins >= plotPrice(5))
+    text = `Land for sale: tap a sign to buy it (${plotPrice(5)} coins)`;
   if (!text) return null;
   return <div className="cf-hint">{text}</div>;
 };
