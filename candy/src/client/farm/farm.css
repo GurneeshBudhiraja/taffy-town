@@ -52,8 +52,8 @@ button:disabled { cursor: default; }
 .cf-badge { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--act); color: #fff; font-style: normal; font-size: 11px; font-weight: 700; display: grid; place-items: center; box-shadow: 0 0 0 2px var(--panel); }
 
 /* First-time hint */
-.cf-hint { position: absolute; z-index: 6; left: 0; right: 0; top: calc(max(10px, env(safe-area-inset-top)) + 54px); margin: 0 auto; width: fit-content; max-width: calc(100% - 150px); text-align: center; background: rgba(43, 33, 24, 0.88); color: #fff; padding: 7px 14px; border-radius: 999px; font-weight: 600; font-size: 14px; pointer-events: none; box-shadow: var(--shadow-s); animation: cf-in 0.35s ease-out; }
-@keyframes cf-in { from { opacity: 0; translate: 0 -4px; } }
+.cf-hint { position: absolute; z-index: 6; left: 0; right: 0; bottom: calc(150px + env(safe-area-inset-bottom)); margin: 0 auto; width: fit-content; max-width: calc(100% - 150px); text-align: center; background: rgba(43, 33, 24, 0.88); color: #fff; padding: 7px 14px; border-radius: 999px; font-weight: 600; font-size: 14px; pointer-events: none; box-shadow: var(--shadow-s); animation: cf-in 0.35s ease-out; }
+@keyframes cf-in { from { opacity: 0; translate: 0 4px; } }
 
 /* ---------------------------------------------------------------- bottom: basket and trucks */
 .cf-bottom { position: relative; z-index: 4; flex: none; display: flex; flex-direction: column; gap: 6px; padding: 0 0 max(10px, env(safe-area-inset-bottom)); pointer-events: none; }
@@ -276,6 +276,7 @@ button:disabled { cursor: default; }
 .cf-more { align-self: center; margin-bottom: 30px; font-size: 12px; font-weight: 700; color: var(--ink-2); background: var(--panel); border-radius: 999px; padding: 5px 10px; box-shadow: var(--shadow-s); }
 .cf-next-truck { position: absolute; right: 12px; bottom: 50px; font-size: 12px; font-weight: 700; color: var(--ink-2); background: rgba(251, 246, 238, 0.92); border-radius: 999px; padding: 5px 10px; box-shadow: var(--shadow-s); }
 @media (max-width: 559px) {
+  .cf-hint { bottom: calc(150px + env(safe-area-inset-bottom)); }
   .cf-bay { height: 116px; }
   .cf-lot { right: 12px; bottom: 14px; }
   .cf-slot, .cf-van { width: 118px; }

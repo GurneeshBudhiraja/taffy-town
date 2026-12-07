@@ -8,7 +8,7 @@
 // - Labels (timers, prices, "+3") are ordinary page elements that this scene moves to sit over
 //   their plot each frame; React decides what they say.
 import * as THREE from 'three';
-import { CANDY } from '../../../shared/farm/candies';
+import { CANDY, type CandyId } from '../../../shared/farm/candies';
 import type { Farm, Plot } from '../../../shared/farm/rules';
 import type { Models } from './models';
 import { makePlant, part, WHITE, type Kind, type Plant } from './plants';
@@ -151,7 +151,9 @@ type Tile = {
   open: boolean;
   node: THREE.Object3D;
   surface: THREE.Object3D;
-  crop: { candy: string; node: THREE.Object3D; plants: Plant[] } | null;
+  crop: { candy: CandyId; node: THREE.Object3D; plants: Plant[] } | null;
+  /** Locked land on a corner: it rounds off the outline but cannot be bought yet, so it has no sign. */
+  deco?: boolean;
 };
 
 type Anim = { t0: number; dur: number; step: (k: number) => void; done?: () => void };
@@ -193,6 +195,7 @@ export class FarmScene {
   private v = new THREE.Vector3();
   /** How far up (share of the height) the farm's centre sits; the bottom panel covers the rest. */
   private lift = 0.06;
+  private meltedSeen = 0;
   /** Numbers for ?stats. */
   stats = { fps: 0, draws: 0, tris: 0, dpr: 1 };
 
@@ -283,6 +286,9 @@ export class FarmScene {
   /** Brings the scene in line with the farm: plots, the land you can buy (build), and crops. */
   setFarm(farm: Farm, build: boolean): void {
     const first = this.farm === null;
+    // A crop that disappears because candy melted sinks into the soil instead of flying up.
+    const melted = !first && farm.stats.melted > this.meltedSeen;
+    this.meltedSeen = farm.stats.melted;
     this.farm = farm;
     this.plotAt.clear();
     farm.plots.forEach((p, i) => this.plotAt.set(key(p.x, p.y), i));
@@ -299,8 +305,23 @@ export class FarmScene {
           if (!this.plotAt.has(k)) frontier.add(k);
         }
 
+    // Corner land (touching a plot only at a corner) is drawn too, so the locked ring is a clean
+    // outline instead of a jagged one.
+    const deco = new Set<string>();
+    if (build)
+      for (const p of farm.plots)
+        for (const [dx, dy] of [
+          [1, 1],
+          [1, -1],
+          [-1, 1],
+          [-1, -1],
+        ] as const) {
+          const k = key(p.x + dx, p.y + dy);
+          if (!this.plotAt.has(k) && !frontier.has(k)) deco.add(k);
+        }
+
     for (const [k, t] of this.tiles)
-      if (!this.plotAt.has(k) && !frontier.has(k)) {
+      if ((!this.plotAt.has(k) && !frontier.has(k) && !deco.has(k)) || (t.deco && frontier.has(k))) {
         this.root.remove(t.node);
         this.tiles.delete(k);
       }
@@ -320,13 +341,13 @@ export class FarmScene {
         }
       }
       const want = p.stage === 'empty' ? null : p.candy;
-      if (t.crop && t.crop.candy !== want) this.clearCrop(t, !first);
+      if (t.crop && t.crop.candy !== want) this.clearCrop(t, !first, melted);
       if (want && !t.crop) this.plant(t, p, i);
     }
-    for (const k of frontier) {
+    for (const k of [...frontier, ...deco]) {
       if (this.tiles.has(k)) continue;
       const [x, y] = k.split(',').map(Number) as [number, number];
-      const t = this.buildTile(x, y, false);
+      const t = this.buildTile(x, y, false, undefined, deco.has(k));
       changed = true;
       if (!first) {
         const n = t.node;
@@ -336,7 +357,7 @@ export class FarmScene {
     }
 
     this.anchors.clear();
-    for (const t of this.tiles.values()) this.anchors.set(key(t.x, t.y), new THREE.Vector3(t.x * S, t.open ? 1.0 : LOCK_TOP + 1.05, t.y * S));
+    for (const t of this.tiles.values()) this.anchors.set(key(t.x, t.y), new THREE.Vector3(t.x * S, t.open ? 1.4 : LOCK_TOP + 1.05, t.y * S));
 
     if (changed) {
       this.refreshBounds(build);
@@ -345,7 +366,7 @@ export class FarmScene {
     }
   }
 
-  private buildTile(x: number, y: number, open: boolean, old?: Tile): Tile {
+  private buildTile(x: number, y: number, open: boolean, old?: Tile, deco = false): Tile {
     if (old) this.root.remove(old.node);
     const n = new THREE.Object3D();
     n.position.set(x * S, 0, y * S);
@@ -375,12 +396,14 @@ export class FarmScene {
         w.scale.setScalar(0.6 + r() * 0.5);
         n.add(w);
       }
-      const sign = part('sign');
-      sign.position.y = LOCK_TOP;
-      sign.rotation.y = FACE_CAM;
-      n.add(sign);
+      if (!deco) {
+        const sign = part('sign');
+        sign.position.y = LOCK_TOP;
+        sign.rotation.y = FACE_CAM;
+        n.add(sign);
+      }
     }
-    const t: Tile = { x, y, open, node: n, surface, crop: null };
+    const t: Tile = { x, y, open, node: n, surface, crop: null, deco };
     n.userData.tile = t;
     this.tiles.set(key(x, y), t);
     this.root.add(n);
@@ -397,6 +420,7 @@ export class FarmScene {
         const z = (b - 1) * ROW;
         const pl = makePlant(p.candy, r, FACE_CAM, a + b * 2);
         pl.root.position.set(x, OWN_TOP + tilledHeight(x, z), z);
+        pl.root.scale.setScalar(1.2);
         node.add(pl.root);
         plants.push(pl);
       }
@@ -404,12 +428,23 @@ export class FarmScene {
     t.crop = { candy: p.candy, node, plants };
   }
 
-  /** Takes a crop away: picked crops fly up, others just go. */
-  private clearCrop(t: Tile, animate: boolean): void {
+  /** Takes a crop away: picked crops fly up, melted ones sink into the soil. */
+  private clearCrop(t: Tile, animate: boolean, sink = false): void {
     const crop = t.crop!;
     t.crop = null;
     if (!animate) {
       t.node.remove(crop.node);
+      return;
+    }
+    if (sink) {
+      this.animate(
+        900,
+        (k) => {
+          crop.node.position.y = -0.5 * k * k;
+          crop.node.scale.set(1 + 0.25 * k, Math.max(0.001, 1 - k), 1 + 0.25 * k);
+        },
+        () => t.node.remove(crop.node),
+      );
       return;
     }
     this.animate(
@@ -419,6 +454,35 @@ export class FarmScene {
         crop.node.scale.setScalar(Math.max(0.001, 1 - k));
       },
       () => t.node.remove(crop.node),
+    );
+    this.burst(t, crop.candy);
+  }
+
+  /** A little burst of candy-coloured bits when a crop is picked. */
+  private burst(t: Tile, candy: CandyId): void {
+    const colour = new THREE.Color(CANDY[candy].color);
+    const r = rng(Date.now() & 0xffff);
+    const bits: { o: THREE.Object3D; vx: number; vy: number; vz: number }[] = [];
+    for (let k = 0; k < 10; k++) {
+      const o = part('crumb', colour.clone().offsetHSL(0, 0, (r() - 0.5) * 0.2));
+      o.position.set(0, OWN_TOP + 0.4, 0);
+      o.scale.setScalar(0.06 + r() * 0.04);
+      const a = r() * Math.PI * 2;
+      const sp = 1.2 + r() * 1.2;
+      bits.push({ o, vx: Math.cos(a) * sp, vy: 2.6 + r() * 1.6, vz: Math.sin(a) * sp });
+      t.node.add(o);
+    }
+    this.animate(
+      700,
+      (k) => {
+        const s = k * 0.7;
+        for (const b of bits) {
+          b.o.position.set(b.vx * s, OWN_TOP + 0.4 + b.vy * s - 5 * s * s, b.vz * s);
+          b.o.rotation.set(s * 9, s * 7, 0);
+          b.o.scale.setScalar(Math.max(0.001, 0.09 * (1 - k)));
+        }
+      },
+      () => bits.forEach((b) => t.node.remove(b.o)),
     );
   }
 
@@ -582,9 +646,10 @@ export class FarmScene {
     return t ? this.hitFor(t) : null;
   }
 
-  private hitFor(t: Tile): Hit {
+  private hitFor(t: Tile): Hit | null {
     const i = this.plotAt.get(key(t.x, t.y));
-    return i !== undefined ? { plot: i } : { frontier: { x: t.x, y: t.y } };
+    if (i !== undefined) return { plot: i };
+    return t.deco ? null : { frontier: { x: t.x, y: t.y } };
   }
 
   // ---------------------------------------------------------------- frames
