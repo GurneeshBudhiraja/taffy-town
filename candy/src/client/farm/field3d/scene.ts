@@ -198,6 +198,8 @@ export class FarmScene {
   private v = new THREE.Vector3();
   /** How far up (share of the height) the farm's centre sits; the bottom panel covers the rest. */
   private lift = 0.06;
+  /** On narrow screens the farm sits a little right of centre, clear of the menu column. */
+  private shifted = false;
   private meltedSeen = 0;
   /** Numbers for ?stats. */
   stats = { fps: 0, draws: 0, tris: 0, dpr: 1 };
@@ -574,6 +576,10 @@ export class FarmScene {
     const z0 = Math.min(...ps.map((p) => p.y)) * S - S / 2;
     const z1 = Math.max(...ps.map((p) => p.y)) * S + S / 2;
     this.target.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
+    if (build !== this.shifted) {
+      this.shifted = build;
+      this.resize();
+    }
     const corners = [new THREE.Vector3(x0, OWN_TOP, z0), new THREE.Vector3(x1, OWN_TOP, z0), new THREE.Vector3(x0, OWN_TOP, z1), new THREE.Vector3(x1, OWN_TOP, z1)];
     this.dist = 12;
     // The size on screen shrinks about in step with distance, so a few corrections settle it.
@@ -618,8 +624,10 @@ export class FarmScene {
     this.camera.aspect = this.w / this.h;
     this.camera.fov = this.camera.aspect < 0.8 ? 38 : 30; // phones get a wider view so the land fits across
     // The bottom panel (basket, trucks, buttons) covers the lower part of the screen, so the middle of
-    // the farm is drawn a little above the screen's centre.
-    this.camera.setViewOffset(this.w, this.h, 0, this.h * this.lift, this.w, this.h);
+    // the farm is drawn a little above the screen's centre. On a narrow screen the menu column covers
+    // the left edge, so the farm also moves a little to the right.
+    const shift = this.shifted && this.w < 560 ? -Math.round(this.w * 0.08) : 0;
+    this.camera.setViewOffset(this.w, this.h, shift, this.h * this.lift, this.w, this.h);
     this.camera.updateProjectionMatrix();
   }
 
