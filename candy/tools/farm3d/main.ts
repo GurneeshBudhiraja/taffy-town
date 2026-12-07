@@ -9,6 +9,7 @@
 // - Sharpness drops automatically if the phone can't keep up. Add ?stats to see the numbers.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import glbUrl from '../../src/client/farm/field3d/candy.glb?url';
 
 // ---------- sizes ----------
 const S = 2; // one plot
@@ -570,7 +571,7 @@ const watchSpeed = (now: number): void => {
 
 // ---------- start ----------
 const start = async (): Promise<void> => {
-  const gltf = await new GLTFLoader().loadAsync('models/candy.glb');
+  const gltf = await new GLTFLoader().loadAsync(glbUrl);
   const geo = (name: string): THREE.BufferGeometry => {
     const m = gltf.scene.getObjectByName(name);
     if (!(m instanceof THREE.Mesh)) throw new Error(`model ${name} missing`);

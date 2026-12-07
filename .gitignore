@@ -5,4 +5,4 @@ dist
 # leftover from the games branch checkout
 /arcade/
 .claude/worktrees/
-tools/models/*.blend*
+candy/tools/models/*.blend*
