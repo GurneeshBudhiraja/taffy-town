@@ -23,6 +23,7 @@ export const Field = ({
   pops,
   onSheet,
   glide = false,
+  focus = null,
 }: {
   st: FarmLike;
   farm: Farm;
@@ -31,6 +32,8 @@ export const Field = ({
   onSheet: (s: Sheet) => void;
   /** Becomes true when the intro fades: the camera glides down onto the farm. */
   glide?: boolean;
+  /** A plot the guide is pointing at. */
+  focus?: number | null;
 }) => {
   const box = useRef<HTMLDivElement>(null);
   const overlay = useRef<HTMLDivElement>(null);
@@ -264,6 +267,16 @@ export const Field = ({
       );
     }
     const pp = pops.filter((x) => x.i === i);
+    if (focus === i)
+      labels.push({
+        a: `${a},g`,
+        el: (
+          <span className="cf-target">
+            <i />
+            <b />
+          </span>
+        ),
+      });
     if (el || pp.length)
       labels.push({
         a,

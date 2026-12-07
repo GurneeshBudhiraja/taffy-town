@@ -33,6 +33,7 @@ import { store, type FarmLike } from "./store";
 import { Field } from "./field3d/Field3D";
 import { loadModels } from "./field3d/models";
 import { AwayCard } from "./away";
+import { Guide, guideStep, useGuide } from "./guide";
 import { Intro } from "./intro";
 import type { AwaySummary } from "../../shared/farm/api";
 import { Bay, TruckSheet } from "./trucks";
@@ -109,6 +110,8 @@ export const App = () => {
   };
 
   const ready = farm !== null;
+  const guide = useGuide(farm);
+  const step = guide.on && farm ? guideStep(farm, now, sheet?.k === "truck") : null;
   const [awaySeen, setAwaySeen] = useState(false);
   const away: AwaySummary | null = ready && !awaySeen ? store.back : null;
   useEffect(() => {
@@ -148,7 +151,7 @@ export const App = () => {
 
   return (
     <>
-    <div className={`cf ${entering ? "entering" : ""}`}>
+    <div className={`cf ${entering ? "entering" : ""} ${step?.focus && "ui" in step.focus ? `guide-${step.focus.ui}` : ""}`}>
       <header className="cf-hud">
         <span />
         <button
@@ -186,9 +189,9 @@ export const App = () => {
         </nav>
 
       {/* The Daily Rush has its own field; while it is being played the farm's field is put away. */}
-      {!rushPlaying && <Field st={store} farm={farm} now={now} pops={pops} onSheet={setSheet} glide={entering} />}
+      {!rushPlaying && <Field st={store} farm={farm} now={now} pops={pops} onSheet={setSheet} glide={entering} focus={step?.focus && "plot" in step.focus ? step.focus.plot : null} />}
 
-      <Hint farm={farm} now={now} />
+      {step ? introDone && !away && <Guide step={step} finish={guide.finish} /> : <Hint farm={farm} now={now} />}
 
       <div className="cf-bottom">
         <Basket

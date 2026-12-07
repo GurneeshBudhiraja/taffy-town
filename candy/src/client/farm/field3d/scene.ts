@@ -357,7 +357,11 @@ export class FarmScene {
     }
 
     this.anchors.clear();
-    for (const t of this.tiles.values()) this.anchors.set(key(t.x, t.y), new THREE.Vector3(t.x * S, t.open ? 1.4 : LOCK_TOP + 1.05, t.y * S));
+    for (const t of this.tiles.values()) {
+      this.anchors.set(key(t.x, t.y), new THREE.Vector3(t.x * S, t.open ? 1.4 : LOCK_TOP + 1.05, t.y * S));
+      // The middle of the soil, for pointers that sit on the plot itself.
+      this.anchors.set(`${key(t.x, t.y)},g`, new THREE.Vector3(t.x * S, t.open ? OWN_TOP : LOCK_TOP, t.y * S));
+    }
 
     if (changed) {
       this.refreshBounds(build);
