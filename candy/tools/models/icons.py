@@ -181,6 +181,16 @@ place(g, "disc2", (-0.18, -0.12, 0.42), rot=(0, 0, math.radians(30)), scale=1.1)
 place(g, "gum", (0.18, -0.1, 0.42), tint="#39d12f", scale=1.1)
 icons["stall"] = g
 
+g = []  # grow boost: a round glass bottle of purple tonic with a cork and a little label
+g.append(lathe([(0.0, 0.0), (0.26, 0.0), (0.33, 0.12), (0.34, 0.3), (0.26, 0.46), (0.1, 0.54), (0.09, 0.7), (0.0, 0.7)], 12,
+               lambda f: srgb("#9b6ee6") if f.center.z < 0.42 else srgb("#d9ccf5"), "bottle"))
+g.append(lathe([(0.0, 0.68), (0.085, 0.68), (0.09, 0.84), (0.0, 0.86)], 8, solid("#c98d4e"), "cork"))
+bm = box(0.3, 0.04, 0.16, (0, -0.33, 0.22), 0.01)
+for v in bm.verts:
+    v.co.y += v.co.x * v.co.x * 1.2
+g.append(mesh("label", bm, solid("#fbf6ee")))
+icons["boost"] = g
+
 # ---------------------------------------------------------------- render each group alone
 world = bpy.data.worlds.new("w")
 scene.world = world

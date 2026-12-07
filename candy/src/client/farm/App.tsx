@@ -21,7 +21,6 @@ import {
   type Plot,
 } from "../../shared/farm/rules";
 import {
-  Bottle,
   CandyArt,
   Coin,
   Lock,
@@ -195,7 +194,7 @@ export const App = () => {
       {/* The Daily Rush has its own field; while it is being played the farm's field is put away. */}
       {!rushPlaying && <Field st={store} farm={farm} now={now} pops={pops} onSheet={setSheet} glide={entering} focus={step?.focus && "plot" in step.focus ? step.focus.plot : null} />}
 
-      {step ? introDone && !away && <Guide step={step} finish={guide.finish} /> : <Hint farm={farm} now={now} />}
+      {step ? introDone && !away && !sheet && <Guide step={step} finish={guide.finish} /> : <Hint farm={farm} now={now} />}
 
       <div className="cf-bottom">
         <Basket
@@ -456,7 +455,7 @@ const PantrySheet = ({ farm }: { farm: Farm }) => {
         </p>
       )}
       <div className="cf-row">
-        <Bottle size={34} />
+        <MenuIcon name="boost" size={38} />
         <div>
           <b>Grow boost ×{farm.fert}</b>
           <small>Hold a growing plot to use: twice as fast, two crates.</small>
@@ -542,7 +541,7 @@ const PlotSheet = ({
             close();
           }}
         >
-          <Bottle size={18} /> Use a grow boost ({farm.fert} left)
+          <MenuIcon name="boost" size={20} /> Use a grow boost ({farm.fert} left)
         </button>
       )}
     </>

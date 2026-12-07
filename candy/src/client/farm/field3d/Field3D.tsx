@@ -99,7 +99,11 @@ export const Field = ({
   const down = (e: PointerEvent) => {
     if (!scene) return;
     const st = g.current;
-    box.current?.setPointerCapture(e.pointerId);
+    try {
+      box.current?.setPointerCapture(e.pointerId);
+    } catch {
+      /* some browsers refuse capture (e.g. a pen lifted at once); the gesture still works */
+    }
     st.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (st.pts.size === 2) {
       const m = mid();
