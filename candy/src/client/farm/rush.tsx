@@ -1,13 +1,15 @@
 // The Daily Rush: an intro, three minutes of play on the day's farm, and one result card.
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { dayNumber } from '../../shared/core';
 import { CANDY } from '../../shared/farm/candies';
-import { newRushFarm, step, type Action, type Farm, type FarmEvent, type Stamped } from '../../shared/farm/rules';
+import { canFill, have, newRushFarm, step, type Action, type Farm, type FarmEvent, type Stamped } from '../../shared/farm/rules';
 import { rushPlan, type RushToday } from '../../shared/farm/rush';
-import { CandyArt, Coin, TruckArt } from './art';
-import { Basket, Trucks, type Pop } from './App';
+import { CandyArt, Coin } from './art';
+import { Basket, type Pop } from './App';
 import { Field } from './field3d/Field3D';
 import { store, type FarmLike } from './store';
+import { Bay, VanIcon } from './trucks';
+import { count } from './util';
 
 /** Runs a rush on this device; the server replays the same actions to score it. */
 class RushStore implements FarmLike {
@@ -94,7 +96,18 @@ export const useRushToday = () => {
 
 type Phase = { k: 'intro' } | { k: 'count'; n: number } | { k: 'play'; rs: RushStore } | { k: 'sending' } | { k: 'done'; local?: { trucks: number; coins: number } };
 
-export const Rush = ({ today, setToday, close }: { today: RushToday | null; setToday: (t: RushToday) => void; close: () => void }) => {
+export const Rush = ({
+  today,
+  setToday,
+  close,
+  onPlaying,
+}: {
+  today: RushToday | null;
+  setToday: (t: RushToday) => void;
+  close: () => void;
+  /** Tells the farm when the Rush's own field is on screen, so only one 3D view runs at a time. */
+  onPlaying?: (playing: boolean) => void;
+}) => {
   const day = today?.day ?? new Date(store.now()).toISOString().slice(0, 10);
   const plan = rushPlan(day);
   const [phase, setPhase] = useState<Phase>(today?.result ? { k: 'done' } : { k: 'intro' });
@@ -127,6 +140,10 @@ export const Rush = ({ today, setToday, close }: { today: RushToday | null; setT
     }
   };
 
+  const playing = phase.k === 'play';
+  useEffect(() => {
+    onPlaying?.(playing);
+  }, [playing, onPlaying]);
   if (phase.k === 'play') return <RushPlay rs={phase.rs} onEnd={() => void finish(phase.rs)} />;
 
   return (
@@ -175,6 +192,7 @@ const RushPlay = ({ rs, onEnd }: { rs: RushStore; onEnd: () => void }) => {
   const [flash, setFlash] = useState<string | null>(null);
   const seq = useRef(1);
   const ended = useRef(false);
+  const listen = useCallback((fn: (evs: FarmEvent[]) => void) => rs.onEvents(fn), [rs]);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -215,7 +233,7 @@ const RushPlay = ({ rs, onEnd }: { rs: RushStore; onEnd: () => void }) => {
     <div className="cf rs-play">
       <header className="rs-hud">
         <div className="rs-pill">
-          <TruckArt size={26} /> {farm.stats.delivered}
+          <VanIcon size={34} /> {farm.stats.delivered}
         </div>
         <div className={`rs-clock ${secs <= 10 ? 'hurry' : ''}`}>
           {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, '0')}
@@ -228,7 +246,21 @@ const RushPlay = ({ rs, onEnd }: { rs: RushStore; onEnd: () => void }) => {
       {flash && <div className="rs-flash">{flash}</div>}
       <div className="cf-bottom">
         <Basket st={rs} farm={farm} />
-        <Trucks st={rs} farm={farm} now={now} />
+        <Bay
+          farm={farm}
+          now={now}
+          listen={listen}
+          onOpen={(id) => {
+            // In the Rush a full van loads with one tap; a van still waiting says what it needs.
+            const t = farm.trucks.find((x) => x.id === id);
+            if (!t) return;
+            if (canFill(farm, t)) rs.act({ t: 'deliver', id });
+            else {
+              const need = t.items.filter((it) => have(farm, it.c) < it.q).map((it) => count(it.q - have(farm, it.c), CANDY[it.c].name, true));
+              setFlash(`Needs ${need.join(' and ')}`);
+            }
+          }}
+        />
       </div>
     </div>
   );

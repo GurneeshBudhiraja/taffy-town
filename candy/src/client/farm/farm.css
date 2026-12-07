@@ -214,7 +214,8 @@ button:disabled { cursor: default; }
 .rs-pill { display: flex; align-items: center; gap: 6px; background: var(--panel); border-radius: 999px; padding: 6px 12px; font-weight: 700; font-size: 16px; box-shadow: var(--shadow-s), var(--hi); }
 .rs-clock { font-family: var(--display); font-variation-settings: 'SOFT' 100; font-size: 30px; font-weight: 800; color: var(--ink); background: var(--panel); border-radius: 14px; padding: 2px 14px; box-shadow: var(--shadow-s), var(--hi); }
 .rs-clock.hurry { color: var(--warn); }
-.rs-flash { position: absolute; z-index: 6; left: 50%; top: 36%; translate: -50% 0; font-family: var(--display); font-variation-settings: 'SOFT' 100; font-size: 34px; font-weight: 800; color: #fff; text-shadow: 0 2px 8px rgba(43, 33, 24, 0.45); animation: cf3-rise 0.9s ease-out forwards; pointer-events: none; }
+.rs-flash { position: absolute; z-index: 6; left: 50%; top: 34%; translate: -50% 0; padding: 8px 16px; border-radius: 999px; background: rgba(43, 33, 24, 0.86); font-family: var(--display); font-variation-settings: 'SOFT' 100; font-size: 22px; font-weight: 800; color: #fff; white-space: nowrap; box-shadow: var(--shadow); animation: rs-flash 1s ease-out forwards; pointer-events: none; }
+@keyframes rs-flash { 0% { opacity: 0; transform: translateY(6px) scale(0.96); } 12% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-14px); } }
 
 /* ---------------------------------------------------------------- 3D field and its labels */
 .cf-field { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; touch-action: none; cursor: grab; }

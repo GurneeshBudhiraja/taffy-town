@@ -82,19 +82,6 @@ export const Coin = ({ size = 20 }: P) => (
   </Svg>
 );
 
-export const TruckArt = ({ size = 56, tint = '#ff8fb1' }: P & { tint?: string }) => (
-  <svg viewBox="0 0 96 64" width={size} height={(size * 64) / 96} aria-hidden="true">
-    <rect x="4" y="14" width="56" height="34" rx="6" fill={tint} stroke="#7a2c47" strokeWidth="2.5" />
-    <path d="M4 22 h56" stroke="#fff" strokeWidth="4" opacity="0.6" />
-    <path d="M60 24 h18 l12 12 v12 h-30 z" fill="#fff4d6" stroke="#7a2c47" strokeWidth="2.5" strokeLinejoin="round" />
-    <rect x="66" y="28" width="12" height="9" rx="2" fill="#9fd8ff" stroke="#7a2c47" strokeWidth="2" />
-    <circle cx="20" cy="50" r="7" fill="#3b2a30" stroke="#fff" strokeWidth="2" />
-    <circle cx="74" cy="50" r="7" fill="#3b2a30" stroke="#fff" strokeWidth="2" />
-    <circle cx="32" cy="10" r="6" fill="#fff" stroke="#7a2c47" strokeWidth="2" />
-    <circle cx="32" cy="10" r="3" fill="#ff5c8a" />
-  </svg>
-);
-
 export const Lock = ({ size = 18 }: P) => (
   <Svg size={size}>
     <rect x="14" y="28" width="36" height="28" rx="6" fill="#6b5a73" />

@@ -10,15 +10,12 @@ import {
   CANDIES,
   FERTILISER_PRICE,
   plotPrice,
-  truckRules,
   type CandyId,
 } from "../../shared/farm/candies";
 import {
   canFill,
-  have,
   isRipe,
   level,
-  tipFor,
   type Farm,
   type FarmEvent,
   type Plot,
@@ -29,7 +26,6 @@ import {
   Coin,
   Lock,
   MenuIcon,
-  TruckArt,
 } from "./art";
 import { MarketSheet, StallSheet } from "./market";
 import { Rush, useRushToday } from "./rush";
@@ -83,6 +79,7 @@ export const App = () => {
   const [banner, setBanner] = useState<string | null>(null);
   const [coinBump, setCoinBump] = useState(0);
   const [rush, setRush] = useState(params.get('rush') === 'result');
+  const [rushPlaying, setRushPlaying] = useState(false);
   const [introDone, setIntroDone] = useState(false);
   const [entering, setEntering] = useState(false);
   const [modelsReady, setModelsReady] = useState(false);
@@ -184,8 +181,8 @@ export const App = () => {
           </button>
         </nav>
 
-      {/* The Daily Rush has its own field; only one 3D view runs at a time. */}
-      {!rush && <Field st={store} farm={farm} now={now} pops={pops} onSheet={setSheet} glide={entering} />}
+      {/* The Daily Rush has its own field; while it is being played the farm's field is put away. */}
+      {!rushPlaying && <Field st={store} farm={farm} now={now} pops={pops} onSheet={setSheet} glide={entering} />}
 
       <Hint farm={farm} now={now} />
 
@@ -210,8 +207,10 @@ export const App = () => {
         <Rush
           today={today}
           setToday={setToday}
+          onPlaying={setRushPlaying}
           close={() => {
             setRush(false);
+            setRushPlaying(false);
             void reloadToday();
           }}
         />
@@ -268,7 +267,7 @@ export const App = () => {
   );
 };
 
-/* ---------------------------------------------------------------- basket, trucks */
+/* ---------------------------------------------------------------- basket */
 
 export const Basket = ({
   st,
@@ -313,87 +312,6 @@ export const Basket = ({
         >
           Sell
         </button>
-      )}
-    </div>
-  );
-};
-
-const TINTS = [
-  "#ff8fb1",
-  "#8fd3ff",
-  "#ffd36b",
-  "#b7f0a0",
-  "#c9b3ff",
-  "#ffb38f",
-];
-
-export const Trucks = ({
-  st,
-  farm,
-  now,
-  onShop,
-}: {
-  st: FarmLike;
-  farm: Farm;
-  now: number;
-  onShop?: (c: CandyId) => void;
-}) => {
-  const gate = truckRules(level(farm)).gate;
-  const next =
-    farm.trucks.length < gate && !farm.rush ? farm.nextTruckAt - now : null;
-  return (
-    <div className="cf-trucks">
-      {farm.trucks.map((t) => {
-        const ok = canFill(farm, t);
-        const pct = Math.max(0, t.wait / t.waitMax);
-        return (
-          <div
-            key={t.id}
-            className={`cf-truck ${ok ? "ready" : ""} ${pct < 0.25 ? "hurry" : ""}`}
-          >
-            <button
-              type="button"
-              className="cf-x"
-              aria-label="Send this truck away"
-              onClick={() => st.act({ t: "dismiss", id: t.id })}
-            >
-              ×
-            </button>
-            <TruckArt size={46} tint={TINTS[t.id % TINTS.length]} />
-            <div className="cf-order">
-              {t.items.map((it) => {
-                const h = have(farm, it.c);
-                return (
-                  <span
-                    key={it.c}
-                    className={h >= it.q ? "got" : ""}
-                    onClick={() => h < it.q && onShop?.(it.c)}
-                  >
-                    <CandyArt c={it.c} size={22} />
-                    {Math.min(h, it.q)}/{it.q}
-                  </span>
-                );
-              })}
-            </div>
-            <div className="cf-wait">
-              <i style={{ width: `${pct * 100}%` }} />
-            </div>
-            <button
-              type="button"
-              className="cf-load"
-              disabled={!ok}
-              onClick={() => st.act({ t: "deliver", id: t.id })}
-            >
-              {ok ? "Load" : "Pays"} <Coin size={14} /> {t.pay + tipFor(t)}
-            </button>
-          </div>
-        );
-      })}
-      {next !== null && (
-        <div className="cf-next">
-          <TruckArt size={40} tint="#e6dcef" />
-          <span>Next truck {secs(next)}</span>
-        </div>
       )}
     </div>
   );
@@ -660,9 +578,15 @@ const BuySheet = ({
           close();
         }}
       >
-        {farm.coins < price
-          ? `Need ${price - farm.coins} more coins`
-          : `Buy plot · ${price} coins`}
+        {farm.coins < price ? (
+          <>
+            Costs <Coin size={15} /> {price} · need {price - farm.coins} more
+          </>
+        ) : (
+          <>
+            Buy this plot · <Coin size={15} /> {price}
+          </>
+        )}
       </button>
     </>
   );

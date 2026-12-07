@@ -289,7 +289,15 @@ export const StallSheet = ({ farm, toast }: { farm: Farm; toast: (t: string, ton
       </ul>
       {farm.stallSlots < STALL_MAX && (
         <button type="button" className="cf-wide" disabled={farm.coins < slotPrice(farm.stallSlots)} onClick={() => store.act({ t: 'buySlot' })}>
-          Add a slot · <Coin size={14} /> {slotPrice(farm.stallSlots)}
+          {farm.coins < slotPrice(farm.stallSlots) ? (
+            <>
+              Another slot costs <Coin size={14} /> {slotPrice(farm.stallSlots)} · need {slotPrice(farm.stallSlots) - farm.coins} more
+            </>
+          ) : (
+            <>
+              Add a slot · <Coin size={14} /> {slotPrice(farm.stallSlots)}
+            </>
+          )}
         </button>
       )}
       <h3>Sales</h3>

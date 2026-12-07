@@ -2,7 +2,7 @@
 // a tag. Tapping a truck opens its checklist, where one button loads it.
 import { useEffect, useRef, useState } from 'react';
 import { CANDY, truckRules, type CandyId } from '../../shared/farm/candies';
-import { canFill, have, level, tipFor, type Farm, type Truck } from '../../shared/farm/rules';
+import { canFill, have, level, tipFor, type Farm, type FarmEvent, type Truck } from '../../shared/farm/rules';
 import { CandyArt, Coin } from './art';
 import crateUrl from './img/crate.webp';
 import butterUrl from './img/truck-butter.webp';
@@ -22,19 +22,23 @@ const paint = (id: number) => PAINTS[id % PAINTS.length]!;
 export const truckName = (id: number): string => `${paint(id).name} van`;
 
 type Leaving = { t: Truck; loaded: boolean; coins: number };
+type Listen = (fn: (evs: FarmEvent[]) => void) => () => void;
+
+/** A small van picture for counters (the Daily Rush's trucks-filled pill). */
+export const VanIcon = ({ size = 34 }: { size?: number }) => <img src={roseUrl} width={size} height={Math.round(size * 0.65)} alt="" draggable={false} />;
 
 /** Trucks that just drove off stay on screen for a moment so they can leave properly. */
-const useLeaving = (trucks: Truck[]): Leaving[] => {
+const useLeaving = (trucks: Truck[], listen: Listen): Leaving[] => {
   const [leaving, setLeaving] = useState<Leaving[]>([]);
   const prev = useRef<Truck[]>(trucks);
   const paid = useRef(new Map<number, number>());
   useEffect(
     () =>
-      store.onEvents((evs) => {
+      listen((evs) => {
         for (const e of evs) if (e.e === 'delivered') paid.current.set(e.id, e.coins);
         setLeaving((l) => l.map((x) => (paid.current.has(x.t.id) ? { ...x, loaded: true, coins: paid.current.get(x.t.id)! } : x)));
       }),
-    [],
+    [listen],
   );
   useEffect(() => {
     const ids = new Set(trucks.map((t) => t.id));
@@ -54,8 +58,10 @@ const fits = () => {
   return w < 560 ? Math.max(1, Math.floor((w - 24) / 124)) : Math.max(1, Math.floor((w - 140) / 158));
 };
 
-export const Bay = ({ farm, now, onOpen }: { farm: Farm; now: number; onOpen: (id: number) => void }) => {
-  const leaving = useLeaving(farm.trucks);
+const listenMain: Listen = (fn) => store.onEvents(fn);
+
+export const Bay = ({ farm, now, onOpen, listen = listenMain }: { farm: Farm; now: number; onOpen: (id: number) => void; listen?: Listen }) => {
+  const leaving = useLeaving(farm.trucks, listen);
   const [room, setRoom] = useState(fits);
   useEffect(() => {
     const on = () => setRoom(fits());
