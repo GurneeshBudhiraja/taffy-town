@@ -4,6 +4,7 @@ import '@fontsource-variable/fraunces/soft.css';
 import '@fontsource-variable/dm-sans';
 import './splash.css';
 import { dayNumber } from '../shared/core';
+import grannyUrl from './farm/img/granny-cheer.webp';
 import heroUrl from './img/hero.webp';
 import { openGame, postData } from './lib/platform';
 import { startReport } from './lib/report';
@@ -25,6 +26,7 @@ root.innerHTML = `
       <h1 aria-label="Candy Farm">${title}</h1>
       <p class="sp-tag">Grow candy. Fill the trucks.</p>
     </div>
+    <img class="sp-granny" id="granny" src="${grannyUrl}" alt="" hidden />
     <div class="sp-bottom">
       <p class="sp-status" id="status" hidden></p>
       <button id="play" type="button">Play</button>
@@ -35,7 +37,7 @@ document.getElementById('play')!.addEventListener('click', (e) => openGame(e));
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const say = (c: Card): string | null => {
   if (!c.user) return null;
-  if (c.fresh) return 'A new farm is waiting for you, and so is a truck';
+  if (c.fresh) return 'Granny Taffy needs a hand on your new farm';
   if (c.trucks) return `${plural(c.trucks, 'truck is', 'trucks are')} waiting at your farm`;
   if (c.ripe) return `${plural(c.ripe, 'plot is', 'plots are')} ready to pick`;
   if (c.growing) return `${plural(c.growing, 'plot is', 'plots are')} growing`;
@@ -50,6 +52,7 @@ void fetch('/api/farm/card')
     const el = document.getElementById('status')!;
     el.textContent = text;
     el.hidden = false;
+    if (c?.fresh) document.getElementById('granny')!.hidden = false;
     document.getElementById('play')!.textContent = 'Open my farm';
   })
   .catch(() => {});
