@@ -1,12 +1,8 @@
 import {
   useEffect,
-  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
-  type CSSProperties,
-  type PointerEvent,
-  type WheelEvent,
 } from "react";
 import {
   CANDY,
@@ -31,18 +27,17 @@ import {
   Bottle,
   CandyArt,
   Coin,
-  Drop,
   Jar,
   Lock,
   Sack,
-  SeedMound,
-  Sprout,
   Stall,
   TruckArt,
 } from "./art";
 import { MarketSheet, StallSheet } from "./market";
 import { Rush, useRushToday } from "./rush";
 import { store, type FarmLike } from "./store";
+import { Field } from "./field3d/Field3D";
+import { secs } from "./util";
 
 const params = new URLSearchParams(location.search);
 /** The art direction. Chosen in phase 4; ?look= switches it for comparing. */
@@ -53,16 +48,6 @@ const initialSheet = ((): Sheet => {
   if (k === 'market' || k === 'stall' || k === 'seeds' || k === 'pantry') return { k };
   return null;
 })();
-
-const CELL = 92;
-const PLOT = 84;
-
-const secs = (ms: number): string => {
-  const s = Math.max(0, Math.ceil(ms / 1000));
-  return s >= 60
-    ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`
-    : `${s}s`;
-};
 
 export type Sheet =
   | null
@@ -88,18 +73,6 @@ const useClock = (ms = 250): number => {
     return () => window.clearInterval(id);
   }, [ms]);
   return t;
-};
-
-/** What a tap or swipe does to a plot right now. */
-const toolFor = (
-  f: Farm,
-  p: Plot,
-  now: number,
-): "plant" | "water" | "harvest" | null => {
-  if (p.stage === "empty") return (f.seeds[p.candy] ?? 0) > 0 ? "plant" : null;
-  if (p.stage === "dry") return "water";
-  if (isRipe(p, now)) return "harvest";
-  return null;
 };
 
 export const App = () => {
@@ -194,7 +167,8 @@ export const App = () => {
         </div>
       </header>
 
-      <Field st={store} farm={farm} now={now} pops={pops} onSheet={setSheet} />
+      {/* The Daily Rush has its own field; only one 3D view runs at a time. */}
+      {!rush && <Field st={store} farm={farm} now={now} pops={pops} onSheet={setSheet} />}
 
       <Hint farm={farm} now={now} />
 
@@ -283,375 +257,6 @@ export const App = () => {
           </div>
         </div>
       )}
-    </div>
-  );
-};
-
-/* ---------------------------------------------------------------- the field */
-
-export const Field = ({
-  st: fs,
-  farm,
-  now,
-  pops,
-  onSheet,
-}: {
-  st: FarmLike;
-  farm: Farm;
-  now: number;
-  pops: Pop[];
-  onSheet: (s: Sheet) => void;
-}) => {
-  const build = !farm.rush;
-  const box = useMemo(() => {
-    const xs = farm.plots.map((p) => p.x);
-    const ys = farm.plots.map((p) => p.y);
-    const m = build ? 1 : 0;
-    return {
-      minX: Math.min(...xs) - m,
-      maxX: Math.max(...xs) + m,
-      minY: Math.min(...ys) - m,
-      maxY: Math.max(...ys) + m,
-    };
-  }, [farm.plots, build]);
-  const frontier = useMemo(() => {
-    const taken = new Set(farm.plots.map((p) => `${p.x},${p.y}`));
-    const out = new Map<string, { x: number; y: number }>();
-    for (const p of farm.plots)
-      for (const [dx, dy] of [
-        [1, 0],
-        [-1, 0],
-        [0, 1],
-        [0, -1],
-      ] as const) {
-        const k = `${p.x + dx},${p.y + dy}`;
-        if (!taken.has(k)) out.set(k, { x: p.x + dx, y: p.y + dy });
-      }
-    return [...out.values()];
-  }, [farm.plots]);
-
-  const vp = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState({ x: 0, y: 0, s: 1 });
-  const centred = useRef(false);
-  useEffect(() => {
-    if (centred.current || !vp.current) return;
-    const r = vp.current.getBoundingClientRect();
-    const w = (box.maxX - box.minX + 1) * CELL;
-    const h = (box.maxY - box.minY + 1) * CELL;
-    const s = Math.min(
-      1.15,
-      Math.max(0.6, Math.min(r.width / (w + 20), r.height / (h + 20))),
-    );
-    setView({ s, x: (r.width - w * s) / 2, y: (r.height - h * s) / 2 });
-    centred.current = true;
-  }, [box]);
-
-  // Pointer handling: a drag that starts on a plot is a swipe (plant / water / harvest everything it
-  // crosses); a drag that starts on the ground moves the field; two fingers zoom; a long press on a
-  // plot opens its card.
-  const g = useRef<{
-    pts: Map<number, { x: number; y: number }>;
-    mode: "none" | "pan" | "swipe" | "pinch" | "press";
-    start: { x: number; y: number };
-    view: { x: number; y: number; s: number };
-    plot: number | null;
-    frontier: { x: number; y: number } | null;
-    tool: "plant" | "water" | "harvest" | null;
-    done: Set<number>;
-    timer: number | null;
-    pinch0: number;
-    longFired: boolean;
-    last: { x: number; y: number } | null;
-  }>({
-    pts: new Map(),
-    mode: "none",
-    start: { x: 0, y: 0 },
-    view,
-    plot: null,
-    frontier: null,
-    tool: null,
-    done: new Set(),
-    timer: null,
-    pinch0: 0,
-    longFired: false,
-    last: null,
-  });
-
-  const doTool = (i: number, tool: "plant" | "water" | "harvest"): boolean => {
-    const f = fs.farm;
-    const p = f.plots[i];
-    if (!p || toolFor(f, p, fs.now()) !== tool) return false;
-    fs.act({ t: tool, i });
-    return true;
-  };
-
-  const plotAt = (x: number, y: number): number | null => {
-    const el = document.elementFromPoint(x, y)?.closest("[data-plot]");
-    return el ? Number(el.getAttribute("data-plot")) : null;
-  };
-
-  const down = (e: PointerEvent) => {
-    const st = g.current;
-    vp.current?.setPointerCapture(e.pointerId);
-    st.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (st.pts.size === 2) {
-      const [a, b] = [...st.pts.values()];
-      st.mode = "pinch";
-      st.pinch0 = Math.hypot(a!.x - b!.x, a!.y - b!.y);
-      st.view = view;
-      if (st.timer) window.clearTimeout(st.timer);
-      return;
-    }
-    st.start = { x: e.clientX, y: e.clientY };
-    st.view = view;
-    st.done = new Set();
-    st.longFired = false;
-    st.last = null;
-    const target = (e.target as Element).closest("[data-plot],[data-frontier]");
-    st.plot = target?.hasAttribute("data-plot")
-      ? Number(target.getAttribute("data-plot"))
-      : null;
-    const fr = target?.getAttribute("data-frontier");
-    st.frontier = fr
-      ? { x: Number(fr.split(",")[0]), y: Number(fr.split(",")[1]) }
-      : null;
-    st.mode = st.plot !== null ? "press" : "pan";
-    if (st.plot !== null) {
-      const i = st.plot;
-      st.tool = toolFor(fs.farm, fs.farm.plots[i]!, fs.now());
-      if (st.tool === "water" || st.tool === "harvest") {
-        // Act at once: a tap and the start of a swipe feel the same and nothing waits on a timer.
-        if (doTool(i, st.tool)) st.done.add(i);
-        st.mode = "swipe";
-      } else if (st.tool === "plant") {
-        // Empty plots wait for the finger to lift or move, so a long press can open the plot's card
-        // (to grow something else there).
-        st.timer = window.setTimeout(() => {
-          if (st.mode === "press") {
-            st.longFired = true;
-            st.mode = "none";
-            onSheet({ k: "plot", i });
-          }
-        }, 600);
-      }
-    }
-  };
-
-  const move = (e: PointerEvent) => {
-    const st = g.current;
-    if (!st.pts.has(e.pointerId)) return;
-    st.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (st.mode === "pinch" && st.pts.size >= 2) {
-      const [a, b] = [...st.pts.values()];
-      const d = Math.hypot(a!.x - b!.x, a!.y - b!.y);
-      const s = Math.min(
-        1.8,
-        Math.max(0.45, (st.view.s * d) / (st.pinch0 || d)),
-      );
-      const r = vp.current!.getBoundingClientRect();
-      const cx = (a!.x + b!.x) / 2 - r.left;
-      const cy = (a!.y + b!.y) / 2 - r.top;
-      setView({
-        s,
-        x: cx - ((cx - st.view.x) * s) / st.view.s,
-        y: cy - ((cy - st.view.y) * s) / st.view.s,
-      });
-      return;
-    }
-    const dx = e.clientX - st.start.x;
-    const dy = e.clientY - st.start.y;
-    const far = Math.hypot(dx, dy) > 8;
-    if (st.mode === "press" && far) {
-      if (st.timer) window.clearTimeout(st.timer);
-      if (st.tool) {
-        st.mode = "swipe";
-        if (doTool(st.plot!, st.tool)) st.done.add(st.plot!);
-      } else {
-        st.mode = "pan";
-      }
-    }
-    if (st.mode === "swipe" && st.tool) {
-      // Check points along the finger's path so a fast swipe does not skip plots between samples.
-      const from = st.last ?? st.start;
-      const n = Math.max(
-        1,
-        Math.ceil(Math.hypot(e.clientX - from.x, e.clientY - from.y) / 16),
-      );
-      for (let k = 1; k <= n; k++) {
-        const i = plotAt(
-          from.x + ((e.clientX - from.x) * k) / n,
-          from.y + ((e.clientY - from.y) * k) / n,
-        );
-        if (i !== null && !st.done.has(i) && doTool(i, st.tool)) st.done.add(i);
-      }
-      st.last = { x: e.clientX, y: e.clientY };
-    } else if (st.mode === "pan") {
-      setView({ ...st.view, x: st.view.x + dx, y: st.view.y + dy });
-    }
-  };
-
-  const up = (e: PointerEvent) => {
-    const st = g.current;
-    st.pts.delete(e.pointerId);
-    if (st.timer) window.clearTimeout(st.timer);
-    if (st.mode === "press" && !st.longFired && st.plot !== null) {
-      // A tap: do the plot's next step, or explain why it cannot be done.
-      const i = st.plot;
-      const f = fs.farm;
-      const p = f.plots[i]!;
-      if (st.tool) doTool(i, st.tool);
-      else if (p) onSheet({ k: "plot", i });
-    } else if (
-      st.mode === "pan" &&
-      st.frontier &&
-      Math.hypot(e.clientX - st.start.x, e.clientY - st.start.y) < 8
-    ) {
-      onSheet({ k: "buy", ...st.frontier });
-    }
-    if (st.pts.size === 0) st.mode = "none";
-  };
-
-  const wheel = (e: WheelEvent) => {
-    const r = vp.current!.getBoundingClientRect();
-    const s = Math.min(
-      1.8,
-      Math.max(0.45, view.s * (e.deltaY < 0 ? 1.1 : 0.9)),
-    );
-    const cx = e.clientX - r.left;
-    const cy = e.clientY - r.top;
-    setView({
-      s,
-      x: cx - ((cx - view.x) * s) / view.s,
-      y: cy - ((cy - view.y) * s) / view.s,
-    });
-  };
-
-  const left = (x: number) => (x - box.minX) * CELL + (CELL - PLOT) / 2;
-  const top = (y: number) => (y - box.minY) * CELL + (CELL - PLOT) / 2;
-  const nextPrice = plotPrice(farm.plots.length + 1);
-
-  return (
-    <div
-      ref={vp}
-      className="cf-field"
-      onPointerDown={down}
-      onPointerMove={move}
-      onPointerUp={up}
-      onPointerCancel={up}
-      onWheel={wheel}
-    >
-      <div
-        className="cf-world"
-        style={{
-          transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})`,
-        }}
-      >
-        {build &&
-          frontier.map((c) => (
-            <div
-              key={`${c.x},${c.y}`}
-              className={`cf-frontier ${farm.coins >= nextPrice ? "can" : ""}`}
-              data-frontier={`${c.x},${c.y}`}
-              style={{ left: left(c.x), top: top(c.y) }}
-            >
-              <b>+</b>
-              <span>
-                <Coin size={12} /> {nextPrice}
-              </span>
-            </div>
-          ))}
-        {farm.plots.map((p, i) => (
-          <PlotView
-            key={i}
-            farm={farm}
-            p={p}
-            i={i}
-            now={now}
-            style={{ left: left(p.x), top: top(p.y) }}
-            pops={pops.filter((x) => x.i === i)}
-          />
-        ))}
-      </div>
-    </div>
-  );
-};
-
-const PlotView = ({
-  farm,
-  p,
-  i,
-  now,
-  style,
-  pops,
-}: {
-  farm: Farm;
-  p: Plot;
-  i: number;
-  now: number;
-  style: CSSProperties;
-  pops: Pop[];
-}) => {
-  const ripe = isRipe(p, now);
-  const grow = CANDY[p.candy].grow * 1000 * (p.fert ? 0.5 : 1);
-  const left = p.readyAt ? p.readyAt - now : 0;
-  const prog = p.stage === "growing" ? Math.min(1, 1 - left / grow) : 0;
-  const melting = ripe && p.melt !== undefined && p.melt <= 10;
-  const noSeeds = p.stage === "empty" && (farm.seeds[p.candy] ?? 0) < 1;
-  const cls = [
-    "cf-plot",
-    `st-${ripe ? "ripe" : p.stage}`,
-    melting ? "melting" : "",
-    p.fert ? "fert" : "",
-  ].join(" ");
-  return (
-    <div className={cls} data-plot={i} style={style}>
-      {p.stage === "empty" && (
-        <div className={`cf-ghost ${noSeeds ? "none" : ""}`}>
-          <CandyArt c={p.candy} size={34} />
-        </div>
-      )}
-      {p.stage === "dry" && (
-        <>
-          <SeedMound size={60} />
-          <div className="cf-need">
-            <Drop size={18} />
-          </div>
-        </>
-      )}
-      {p.stage === "growing" && !ripe && (
-        <>
-          {prog < 0.35 ? (
-            <Sprout size={44 + prog * 30} />
-          ) : (
-            <div
-              className="cf-growing"
-              style={{ transform: `scale(${0.45 + prog * 0.45})` }}
-            >
-              <CandyArt c={p.candy} size={60} />
-            </div>
-          )}
-          <svg className="cf-ring" viewBox="0 0 36 36" aria-hidden="true">
-            <circle cx="18" cy="18" r="15" />
-            <circle
-              cx="18"
-              cy="18"
-              r="15"
-              style={{ strokeDasharray: `${prog * 94.2} 94.2` }}
-            />
-          </svg>
-          <span className="cf-left">{secs(left)}</span>
-        </>
-      )}
-      {ripe && (
-        <div className="cf-ripe">
-          <CandyArt c={p.candy} size={62} />
-        </div>
-      )}
-      {pops.map((x) => (
-        <span key={x.id} className="cf-pop">
-          {x.text}
-        </span>
-      ))}
     </div>
   );
 };

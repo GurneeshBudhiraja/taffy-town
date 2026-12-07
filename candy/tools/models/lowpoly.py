@@ -13,7 +13,7 @@ import bpy
 from mathutils import Color, Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-GLB = os.path.join(HERE, "..", "farm3d", "public", "models", "candy.glb")
+GLB = os.path.join(HERE, "..", "..", "src", "client", "farm", "field3d", "candy.glb")
 PNG = os.path.join(HERE, "renders", "lowpoly.png")
 os.makedirs(os.path.dirname(GLB), exist_ok=True)
 os.makedirs(os.path.dirname(PNG), exist_ok=True)
@@ -176,6 +176,122 @@ def sign_paint(f):
 
 make("sign", bm, sign_paint)
 
+# ---------- helpers for the other candies ----------
+def tag(faces, k):
+    for f in faces:
+        f.material_index = k
+
+
+def made(r):
+    """The faces an op just made, from the vertices it returned."""
+    return {f for v in r["verts"] for f in v.link_faces}
+
+
+def tube(bm, path, radius, sides, twist=0.0, star=0.0):
+    """Rings along a path, joined into a tube. Returns faces per segment (for stripes)."""
+    rings = []
+    for k, c in enumerate(path):
+        c = Vector(c)
+        nxt = Vector(path[min(k + 1, len(path) - 1)])
+        prv = Vector(path[max(k - 1, 0)])
+        t = (nxt - prv).normalized()
+        a = t.orthogonal().normalized()
+        b = t.cross(a).normalized()
+        ring = []
+        for s in range(sides):
+            ang = 2 * math.pi * s / sides + twist * k
+            r = radius * (1 + (star if s % 2 else 0))
+            ring.append(bm.verts.new(c + (a * math.cos(ang) + b * math.sin(ang)) * r))
+        rings.append(ring)
+    segs = []
+    for k in range(len(rings) - 1):
+        row = []
+        for s in range(sides):
+            row.append(bm.faces.new((rings[k][s], rings[k][(s + 1) % sides], rings[k + 1][(s + 1) % sides], rings[k + 1][s])))
+        segs.append(row)
+    bm.faces.new(list(reversed(rings[0])))
+    bm.faces.new(rings[-1])
+    return segs
+
+
+def painter(table):
+    first = next(iter(table.values()))
+    return lambda f: srgb(table.get(f.material_index, first), jitter(0.05))
+
+
+# ---------- candy cane: a striped hook, 0.5 tall ----------
+bm = bmesh.new()
+path = [(0, 0, z) for z in (0.0, 0.08, 0.16, 0.24, 0.32, 0.4)]
+for k in range(1, 8):
+    a = math.pi * k / 7
+    path.append((0.09 - 0.09 * math.cos(a), 0, 0.4 + 0.09 * math.sin(a)))
+path.append((0.18, 0, 0.36))
+segs = tube(bm, path, 0.03, 6)
+for k, row in enumerate(segs):
+    tag(row, k % 2)
+make("cane", bm, painter({0: "#e8263c", 1: "#fff8f2"}))
+
+# ---------- jelly bean: a little bent capsule, white (tinted in the game) ----------
+bm = bmesh.new()
+bmesh.ops.create_uvsphere(bm, u_segments=7, v_segments=5, radius=1.0)
+for v in bm.verts:
+    x, y, z = v.co
+    v.co = Vector((x * 0.075, y * 0.045, z * 0.045 - (x * x) * 0.02))
+make("bean", bm, lambda f: srgb("#ffffff", jitter(0.06)))
+
+# ---------- cotton candy: paper cone with a pink-blue puff, origin at the bottom ----------
+bm = bmesh.new()
+tag(made(bmesh.ops.create_cone(bm, cap_ends=True, segments=6, radius1=0.012, radius2=0.05, depth=0.3, matrix=Matrix.Translation((0, 0, 0.15)))), 1)
+for (cx, cy, cz, r) in [(0, 0, 0.42, 0.14), (0.08, 0.03, 0.38, 0.09), (-0.07, -0.04, 0.39, 0.09), (0.0, 0.07, 0.48, 0.08)]:
+    for f in made(bmesh.ops.create_icosphere(bm, subdivisions=1, radius=r, matrix=Matrix.Translation((cx, cy, cz)))):
+        f.material_index = 2 if random.random() < 0.35 else 3
+make("cotton", bm, painter({1: "#fff3dc", 2: "#8fd3ff", 3: "#ff9fd2"}))
+
+# ---------- chocolate kiss: a faceted drop with a curled tip ----------
+bm = bmesh.new()
+segs_n = 8
+rows = []
+for k, (rad, z) in enumerate([(0.085, 0.0), (0.08, 0.035), (0.055, 0.08), (0.025, 0.12)]):
+    rows.append([bm.verts.new((rad * math.cos(2 * math.pi * s / segs_n), rad * math.sin(2 * math.pi * s / segs_n), z)) for s in range(segs_n)])
+tip = bm.verts.new((0.015, 0, 0.16))
+for k in range(len(rows) - 1):
+    for s in range(segs_n):
+        bm.faces.new((rows[k][s], rows[k][(s + 1) % segs_n], rows[k + 1][(s + 1) % segs_n], rows[k + 1][s]))
+for s in range(segs_n):
+    bm.faces.new((rows[-1][s], rows[-1][(s + 1) % segs_n], tip))
+bm.faces.new(list(reversed(rows[0])))
+make("kiss", bm, lambda f: srgb("#6b3a1e", 0.85 + max(0, f.normal.z) * 0.4 + random.uniform(-0.04, 0.04)))
+
+# ---------- marshmallow: a soft 7-sided puck, white (tinted in the game) ----------
+bm = bmesh.new()
+bmesh.ops.create_cone(bm, cap_ends=True, segments=7, radius1=0.065, radius2=0.06, depth=0.075, matrix=Matrix.Translation((0, 0, 0.0375)))
+make("marsh", bm, lambda f: srgb("#ffffff", 0.97 + max(0, f.normal.z) * 0.03 - random.uniform(0, 0.05)))
+
+# ---------- licorice: a twisted rope, gently curved, white (tinted in the game) ----------
+bm = bmesh.new()
+path = [(0.02 * math.sin(k * 0.6), 0, 0.06 * k) for k in range(8)]
+tube(bm, path, 0.022, 6, twist=0.5, star=0.35)
+make("licorice", bm, lambda f: srgb("#ffffff", jitter(0.1)))
+
+# ---------- rock candy: crystals on a stick ----------
+bm = bmesh.new()
+tag(made(bmesh.ops.create_cone(bm, cap_ends=True, segments=4, radius1=0.012, radius2=0.012, depth=0.5, matrix=Matrix.Translation((0, 0, 0.25)))), 1)
+for k in range(14):
+    a = random.uniform(0, 2 * math.pi)
+    z = random.uniform(0.22, 0.5)
+    tilt = random.uniform(0.3, 1.2)
+    m = Matrix.Translation((0, 0, z)) @ Matrix.Rotation(a, 4, "Z") @ Matrix.Rotation(tilt, 4, "Y") @ Matrix.Translation((0, 0, 0.04))
+    tag(made(bmesh.ops.create_cone(bm, cap_ends=True, segments=4, radius1=0.028, radius2=0.0, depth=random.uniform(0.07, 0.11), matrix=m)), 2 if k % 2 else 3)
+make("rock", bm, painter({1: "#e6c08a", 2: "#7fe3e0", 3: "#c9a8ff"}))
+
+# ---------- caramel apple: red apple, caramel on top, a stick ----------
+bm = bmesh.new()
+bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.12, matrix=Matrix.Translation((0, 0, 0.11)) @ Matrix.Diagonal((1, 1, 0.9, 1)))
+for f in bm.faces:
+    f.material_index = 1 if f.calc_center_median().z > 0.11 + random.uniform(-0.02, 0.03) else 2
+tag(made(bmesh.ops.create_cone(bm, cap_ends=True, segments=4, radius1=0.012, radius2=0.012, depth=0.18, matrix=Matrix.Translation((0, 0, 0.27)))), 3)
+make("apple", bm, painter({1: "#d98a2b", 2: "#e2283a", 3: "#e6c08a"}))
+
 # ---------- export ----------
 bpy.ops.object.select_all(action="SELECT")
 kw = dict(filepath=GLB, export_format="GLB", use_selection=True, export_apply=True, export_yup=True, export_texcoords=False, export_normals=False)
@@ -187,7 +303,7 @@ print("wrote", GLB, os.path.getsize(GLB), "bytes")
 
 # ---------- preview: every model in a row ----------
 for k, o in enumerate(sorted(scene.objects, key=lambda o: o.name)):
-    o.location = ((k % 5) * 0.9, (k // 5) * 0.9, 0)
+    o.location = ((k % 7) * 0.8, (k // 7) * 0.9, 0)
     if o.name in ("crumb",):
         o.scale = (0.12, 0.12, 0.12)
     if o.name in ("stick",):
@@ -206,8 +322,8 @@ scene.collection.objects.link(sun)
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
 scene.collection.objects.link(cam)
 cam.data.type = "ORTHO"
-cam.data.ortho_scale = 4.4
-tgt = Vector((1.8, 0.5, 0.3))
+cam.data.ortho_scale = 6.2
+tgt = Vector((2.4, 0.9, 0.3))
 d = Vector((-0.6, -1, 0.75)).normalized()
 cam.location = tgt + d * 10
 cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()

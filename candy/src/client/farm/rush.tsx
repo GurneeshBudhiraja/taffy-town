@@ -5,7 +5,8 @@ import { CANDY } from '../../shared/farm/candies';
 import { newRushFarm, step, type Action, type Farm, type FarmEvent, type Stamped } from '../../shared/farm/rules';
 import { rushPlan, type RushToday } from '../../shared/farm/rush';
 import { CandyArt, Coin, TruckArt } from './art';
-import { Basket, Field, LOOK, Trucks, type Pop } from './App';
+import { Basket, LOOK, Trucks, type Pop } from './App';
+import { Field } from './field3d/Field3D';
 import { store, type FarmLike } from './store';
 
 /** Runs a rush on this device; the server replays the same actions to score it. */

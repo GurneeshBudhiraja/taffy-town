@@ -1,0 +1,263 @@
+// The farm field in 3D. Gestures:
+// - a drag that starts on a plot is a swipe: plant / water / pick everything it crosses
+// - a drag that starts anywhere else moves the view; two fingers zoom (and move)
+// - a long press on an empty plot opens its card; a tap on locked land opens the buy card
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode, type WheelEvent } from 'react';
+import { plotPrice } from '../../../shared/farm/candies';
+import { isRipe, type Farm } from '../../../shared/farm/rules';
+import { CandyArt, Coin, Drop } from '../art';
+import type { Pop, Sheet } from '../App';
+import type { FarmLike } from '../store';
+import { secs, toolFor } from '../util';
+import { loadModels } from './models';
+import { FarmScene } from './scene';
+
+const STATS = new URLSearchParams(location.search).has('stats');
+type Tool = 'plant' | 'water' | 'harvest';
+
+export const Field = ({ st: fs, farm, now, pops, onSheet }: { st: FarmLike; farm: Farm; now: number; pops: Pop[]; onSheet: (s: Sheet) => void }) => {
+  const box = useRef<HTMLDivElement>(null);
+  const overlay = useRef<HTMLDivElement>(null);
+  const [scene, setScene] = useState<FarmScene | null>(null);
+  const build = !farm.rush;
+
+  useEffect(() => {
+    let alive = true;
+    let sc: FarmScene | null = null;
+    void loadModels().then((m) => {
+      if (!alive || !box.current || !overlay.current) return;
+      sc = new FarmScene(box.current, overlay.current, m, () => fs.now());
+      setScene(sc);
+    });
+    return () => {
+      alive = false;
+      sc?.dispose();
+    };
+  }, [fs]);
+
+  useEffect(() => {
+    scene?.setFarm(farm, build);
+  }, [scene, farm, build]);
+
+  const g = useRef<{
+    pts: Map<number, { x: number; y: number }>;
+    mode: 'none' | 'pan' | 'swipe' | 'pinch' | 'press';
+    start: { x: number; y: number };
+    plot: number | null;
+    frontier: { x: number; y: number } | null;
+    tool: Tool | null;
+    done: Set<number>;
+    timer: number | null;
+    pinch0: number;
+    zoom0: number;
+    longFired: boolean;
+    last: { x: number; y: number } | null;
+  }>({ pts: new Map(), mode: 'none', start: { x: 0, y: 0 }, plot: null, frontier: null, tool: null, done: new Set(), timer: null, pinch0: 0, zoom0: 15, longFired: false, last: null });
+
+  const doTool = (i: number, tool: Tool): boolean => {
+    const f = fs.farm;
+    const p = f.plots[i];
+    if (!p || toolFor(f, p, fs.now()) !== tool) return false;
+    fs.act({ t: tool, i });
+    return true;
+  };
+  const mid = () => {
+    const [a, b] = [...g.current.pts.values()];
+    return { x: (a!.x + b!.x) / 2, y: (a!.y + b!.y) / 2, d: Math.hypot(a!.x - b!.x, a!.y - b!.y) };
+  };
+
+  const down = (e: PointerEvent) => {
+    if (!scene) return;
+    const st = g.current;
+    box.current?.setPointerCapture(e.pointerId);
+    st.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (st.pts.size === 2) {
+      const m = mid();
+      st.mode = 'pinch';
+      st.pinch0 = m.d;
+      st.zoom0 = scene.getZoom();
+      scene.panStart(m.x, m.y);
+      if (st.timer) window.clearTimeout(st.timer);
+      return;
+    }
+    st.start = { x: e.clientX, y: e.clientY };
+    st.done = new Set();
+    st.longFired = false;
+    st.last = null;
+    scene.panStart(e.clientX, e.clientY);
+    const hit = scene.pick(e.clientX, e.clientY);
+    st.plot = hit && 'plot' in hit ? hit.plot : null;
+    st.frontier = hit && 'frontier' in hit ? hit.frontier : null;
+    st.mode = st.plot !== null ? 'press' : 'pan';
+    st.tool = null;
+    if (st.plot !== null) {
+      const i = st.plot;
+      st.tool = toolFor(fs.farm, fs.farm.plots[i]!, fs.now());
+      if (st.tool === 'water' || st.tool === 'harvest') {
+        // Act at once: a tap and the start of a swipe feel the same and nothing waits on a timer.
+        if (doTool(i, st.tool)) st.done.add(i);
+        st.mode = 'swipe';
+      } else if (st.tool === 'plant') {
+        // Empty plots wait for the finger to lift or move, so a long press can open the plot's card.
+        st.timer = window.setTimeout(() => {
+          if (st.mode === 'press') {
+            st.longFired = true;
+            st.mode = 'none';
+            onSheet({ k: 'plot', i });
+          }
+        }, 600);
+      }
+    }
+  };
+
+  const move = (e: PointerEvent) => {
+    const st = g.current;
+    if (!scene || !st.pts.has(e.pointerId)) return;
+    st.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (st.mode === 'pinch' && st.pts.size >= 2) {
+      const m = mid();
+      scene.setZoom((st.zoom0 * (st.pinch0 || m.d)) / Math.max(20, m.d));
+      scene.panMove(m.x, m.y);
+      return;
+    }
+    const far = Math.hypot(e.clientX - st.start.x, e.clientY - st.start.y) > 8;
+    if (st.mode === 'press' && far) {
+      if (st.timer) window.clearTimeout(st.timer);
+      if (st.tool) {
+        st.mode = 'swipe';
+        if (doTool(st.plot!, st.tool)) st.done.add(st.plot!);
+      } else st.mode = 'pan';
+    }
+    if (st.mode === 'swipe' && st.tool) {
+      // Check points along the finger's path so a fast swipe does not skip plots between samples.
+      const from = st.last ?? st.start;
+      const n = Math.max(1, Math.ceil(Math.hypot(e.clientX - from.x, e.clientY - from.y) / 16));
+      for (let k = 1; k <= n; k++) {
+        const hit = scene.groundHit(from.x + ((e.clientX - from.x) * k) / n, from.y + ((e.clientY - from.y) * k) / n);
+        if (hit && 'plot' in hit && !st.done.has(hit.plot) && doTool(hit.plot, st.tool)) st.done.add(hit.plot);
+      }
+      st.last = { x: e.clientX, y: e.clientY };
+    } else if (st.mode === 'pan' && far) {
+      scene.panMove(e.clientX, e.clientY);
+    }
+  };
+
+  const up = (e: PointerEvent) => {
+    const st = g.current;
+    st.pts.delete(e.pointerId);
+    if (st.timer) window.clearTimeout(st.timer);
+    const tap = Math.hypot(e.clientX - st.start.x, e.clientY - st.start.y) < 8;
+    if (st.mode === 'press' && !st.longFired && st.plot !== null) {
+      // A tap: do the plot's next step, or open its card to explain why it cannot be done.
+      if (st.tool) doTool(st.plot, st.tool);
+      else onSheet({ k: 'plot', i: st.plot });
+    } else if (st.mode === 'pan' && st.frontier && tap) {
+      onSheet({ k: 'buy', ...st.frontier });
+    }
+    if (st.pts.size === 1 && scene) {
+      // One finger left after a pinch: carry on moving from where it is.
+      const [p] = [...st.pts.values()];
+      scene.panStart(p!.x, p!.y);
+      st.start = p!;
+      st.mode = 'pan';
+      st.frontier = null;
+    }
+    if (st.pts.size === 0) st.mode = 'none';
+  };
+
+  const wheel = (e: WheelEvent) => {
+    scene?.setZoom(scene.getZoom() * (1 + e.deltaY * 0.0012));
+  };
+
+  // Labels over plots: what each plot needs, how long it has left, prices on locked land.
+  const nextPrice = plotPrice(farm.plots.length + 1);
+  const labels: { a: string; el: ReactNode }[] = [];
+  farm.plots.forEach((p, i) => {
+    const a = `${p.x},${p.y}`;
+    const ripe = isRipe(p, now);
+    let el: ReactNode = null;
+    if (p.stage === 'empty') {
+      const none = (farm.seeds[p.candy] ?? 0) < 1;
+      el = (
+        <span className={`b3 seed ${none ? 'none' : ''}`}>
+          <CandyArt c={p.candy} size={26} />
+        </span>
+      );
+    } else if (p.stage === 'dry') {
+      el = (
+        <span className="b3 water">
+          <Drop size={18} />
+        </span>
+      );
+    } else if (!ripe) {
+      el = <span className={`b3 time ${p.fert ? 'fert' : ''}`}>{secs((p.readyAt ?? now) - now)}</span>;
+    } else if (p.melt !== undefined && p.melt <= 10) {
+      el = <span className="b3 melt">Melting {Math.ceil(p.melt)}s</span>;
+    }
+    const pp = pops.filter((x) => x.i === i);
+    if (el || pp.length)
+      labels.push({
+        a,
+        el: (
+          <>
+            {el}
+            {pp.map((x) => (
+              <span key={x.id} className="b3 pop">
+                {x.text}
+              </span>
+            ))}
+          </>
+        ),
+      });
+  });
+  if (build) {
+    const taken = new Set(farm.plots.map((p) => `${p.x},${p.y}`));
+    const seen = new Set<string>();
+    for (const p of farm.plots)
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const) {
+        const a = `${p.x + dx},${p.y + dy}`;
+        if (taken.has(a) || seen.has(a)) continue;
+        seen.add(a);
+        labels.push({
+          a,
+          el: (
+            <span className={`b3 price ${farm.coins >= nextPrice ? 'can' : ''}`}>
+              <Coin size={13} /> {nextPrice}
+            </span>
+          ),
+        });
+      }
+  }
+  return (
+    <div ref={box} className="cf-field cf-field3d" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onWheel={wheel}>
+      <div ref={overlay} className="cf-labels" aria-hidden="true">
+        {labels.map((l) => (
+          <div key={l.a} data-a={l.a} className="a3">
+            {l.el}
+          </div>
+        ))}
+      </div>
+      {!scene && <div className="cf-field-loading">Opening the farm…</div>}
+      {STATS && scene && <Stats scene={scene} />}
+    </div>
+  );
+};
+
+const Stats = ({ scene }: { scene: FarmScene }) => {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => tick((n) => n + 1), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  const s = scene.stats;
+  return (
+    <div className="cf-stats">
+      {s.fps} fps · {s.draws} draws · {Math.round(s.tris / 1000)}k triangles · sharpness {s.dpr}x
+    </div>
+  );
+};

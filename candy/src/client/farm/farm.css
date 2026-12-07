@@ -211,3 +211,23 @@ button:disabled { cursor: default; opacity: 0.45; }
 .rs-clock { font-size: 34px; font-weight: 700; color: var(--ink); background: #fff; border-radius: 16px; padding: 2px 14px; box-shadow: 0 3px 0 rgba(59, 35, 64, 0.18); }
 .rs-clock.hurry { color: #d8392b; animation: cf-bump 1s ease-in-out infinite; }
 .rs-flash { position: absolute; z-index: 6; left: 50%; top: 36%; translate: -50% 0; font-size: 34px; font-weight: 700; color: #fff; text-shadow: 0 3px 0 var(--pink-d); animation: cf-pop 0.9s ease-out forwards; pointer-events: none; }
+
+/* ---- 3D field: fills the screen behind the HUD and the bottom bar ---- */
+.cf-field3d { position: absolute; inset: 0; z-index: 0; flex: none; background: #8fd6ff; cursor: grab; }
+.cf > .cf-bottom { margin-top: auto; }
+.cf-labels { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+.a3 { position: absolute; left: 0; top: 0; visibility: hidden; will-change: transform; }
+.a3 > * { position: absolute; left: 0; bottom: 0; translate: -50% 0; white-space: nowrap; }
+.b3 { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.94); color: var(--ink); font-weight: 700; font-size: 13px; line-height: 1; box-shadow: 0 3px 0 rgba(59, 35, 64, 0.18); }
+.b3.seed { padding: 3px; border-radius: 50%; }
+.b3.seed.none { opacity: 0.5; filter: grayscale(1); }
+.b3.water { padding: 5px; border-radius: 50%; background: #dff3ff; animation: cf3-bob 1.2s ease-in-out infinite; }
+.b3.time.fert { background: #efe4ff; }
+.b3.melt { background: #ff4d6d; color: #fff; animation: cf3-bob 0.5s ease-in-out infinite; }
+.b3.price { background: rgba(255, 255, 255, 0.8); color: #8a6a55; font-size: 12px; }
+.b3.price.can { background: #fff3a0; color: var(--ink); }
+.b3.pop { background: none; box-shadow: none; padding: 0; color: #fff; font-size: 24px; text-shadow: 0 2px 0 rgba(59, 35, 64, 0.45); animation: cf3-rise 0.9s ease-out forwards; }
+.cf-field-loading { position: absolute; inset: 0; display: grid; place-content: center; font-weight: 600; font-size: 17px; color: #2a5d7a; }
+.cf-stats { position: absolute; z-index: 30; left: 8px; top: 112px; padding: 4px 8px; border-radius: 8px; background: rgba(0, 0, 0, 0.6); color: #fff; font: 600 11px ui-monospace, monospace; pointer-events: none; }
+@keyframes cf3-bob { 50% { transform: translateY(-3px); } }
+@keyframes cf3-rise { to { transform: translateY(-44px); opacity: 0; } }
