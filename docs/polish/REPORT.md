@@ -41,6 +41,9 @@ To see it locally with the same window sizes: `npm --prefix candy run phone`, th
 12. **Daily headline on the feed card**: "Today: Candy canes sell +14%", or the day's Daily Rush line-up.
 13. **Buying land** glides the camera toward the new plot. The Daily Rush frames its whole field on
     narrow windows.
+14. **Pine woods** around the farm (zoom out to see them), kept clear of the land you can buy next.
+15. **The swipe "knife"**: dragging a bubble across plots leaves a trail that follows your finger (white
+    slash for picking, blue for watering, wheat for sowing).
 
 ## Bugs found and fixed
 - The intro never told the game it had finished, so later cards (like "while you were away") never
