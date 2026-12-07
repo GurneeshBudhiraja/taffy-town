@@ -910,3 +910,6 @@ button.cf-tile.on > b { background: linear-gradient(#7fdc5c, #4db836); border-bo
 .cf-banner, .rs-count, .b3.pop, .cf-paid { font-weight: 400; -webkit-text-stroke-color: var(--ol); text-shadow: 0 3px 0 var(--ol); }
 .cf-tile.jar .cf-tile-art { margin-top: 2px; }
 .cf-tile.jar.on > b:not(.cf-tile-big) { background: linear-gradient(#7fdc5c, #4db836); border-bottom-color: #1f6e14; }
+/* Granny on the Daily Rush card: she is cut at the waist, so the ribbon under her covers the cut. */
+.rs-granny { width: 112px; margin: -70px 0 -18px; }
+.rs-granny + .rs-eyebrow, .rs-card .rs-eyebrow { position: relative; z-index: 1; }
