@@ -132,6 +132,15 @@ export const App = () => {
   const tips = useTips(farm ? { farm, rushDone: !!today?.result, missedOne, levelUp } : null, guide.on);
   const step = tour ?? tips.step;
   const [awaySeen, setAwaySeen] = useState(false);
+  // A neighbour watered one of your plots while you are playing: say who.
+  const helpsSeen = useRef<number | null>(null);
+  const lastHelp = farm?.helps?.[farm.helps.length - 1];
+  useEffect(() => {
+    const at = lastHelp?.at ?? 0;
+    if (helpsSeen.current !== null && at > helpsSeen.current && lastHelp)
+      toast(`u/${lastHelp.by} watered one of your plots!`, "good");
+    if (ready) helpsSeen.current = at;
+  }, [lastHelp, ready]);
   const away: AwaySummary | null = ready && !awaySeen ? store.back : null;
   useEffect(() => {
     // After the intro, so the toast is not hidden under it.
