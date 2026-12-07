@@ -50,10 +50,10 @@ def shaded(main, dark):
 
 parts = {}
 # body: shoulders and a dress, apron in front (the camera looks from -Y)
-parts["body"] = lathe([(0.0, 0.0), (0.62, 0.0), (0.66, 0.35), (0.6, 0.7), (0.42, 0.92), (0.2, 1.0), (0.0, 1.0)], 12, solid(DRESS), "body")
+parts["body"] = lathe([(0.0, 0.0), (0.62, 0.0), (0.67, 0.2), (0.66, 0.42), (0.6, 0.7), (0.5, 0.86), (0.32, 0.97), (0.14, 1.02), (0.0, 1.02)], 20, lambda f: srgb(DRESS, 0.94 + max(0, f.normal.z) * 0.1), "body")
 # apron: a curved panel hugging the front of the dress
 def body_r(z):
-    prof = [(0.0, 0.62), (0.35, 0.66), (0.7, 0.6), (0.92, 0.42)]
+    prof = [(0.0, 0.62), (0.2, 0.67), (0.42, 0.66), (0.7, 0.6), (0.86, 0.5)]
     for (z0, r0), (z1, r1) in zip(prof, prof[1:]):
         if z <= z1:
             return r0 + (r1 - r0) * (z - z0) / (z1 - z0)
@@ -69,7 +69,7 @@ for i in range(rows + 1):
     row = []
     for k in range(cols + 1):
         a = -math.pi / 2 - half + 2 * half * k / cols
-        r = body_r(z) + 0.025
+        r = body_r(z) + 0.035
         row.append(bm.verts.new((math.cos(a) * r, math.sin(a) * r, z)))
     grid.append(row)
 for i in range(rows):
@@ -80,8 +80,8 @@ parts["apron"] = mesh("apron", bm, solid("#f8c9d4"))
 parts["pocket"] = mesh("pocket", box(0.24, 0.04, 0.14, (0, -0.69, 0.28), 0.02), solid("#fbf6ee"))
 # head and face
 parts["neck"] = lathe([(0.13, 0.95), (0.13, 1.1)], 8, solid(SKIN_D), "neck")
-parts["head"] = ball(0.42, (0, 0, 1.45), (10, 8), (1.0, 0.95, 1.02), "head", shaded(SKIN, SKIN_D))
-parts["nose"] = ball(0.07, (0, -0.42, 1.4), (6, 4), name="nose", paint=solid("#e9a989"))
+parts["head"] = ball(0.42, (0, 0, 1.45), (16, 12), (1.0, 0.95, 1.02), "head", shaded(SKIN, SKIN_D))
+parts["nose"] = ball(0.075, (0, -0.42, 1.4), (8, 6), name="nose", paint=solid("#e9a989"))
 for side in (-1, 1):
     parts[f"cheek{side}"] = ball(0.07, (side * 0.22, -0.35, 1.33), (6, 4), (1, 0.4, 0.75), "cheek", solid("#f19a9a"))
     parts[f"eye{side}"] = ball(0.045, (side * 0.15, -0.39, 1.52), (6, 4), (1, 0.5, 1.2), "eye", solid("#2b2118"))
@@ -108,12 +108,12 @@ parts["smile"] = mesh("smile", bm, solid("#8a3b3b"))
 # white hair: puffs at the sides and a bun behind
 for side in (-1, 1):
     parts[f"hair{side}"] = ball(0.2, (side * 0.36, 0.05, 1.42), (7, 5), (0.8, 1, 1.1), "hair", solid(HAIR))
-parts["bun"] = ball(0.2, (0, 0.38, 1.62), (7, 5), name="bun", paint=solid(HAIR))
+parts["bun"] = ball(0.21, (0, 0.38, 1.62), (10, 8), name="bun", paint=lambda f: srgb(HAIR, 0.92 + max(0, f.normal.z) * 0.08))
 parts["fringe"] = ball(0.4, (0, -0.06, 1.66), (10, 6), (1.02, 0.9, 0.45), "fringe", solid(HAIR))
 # straw hat with a red ribbon and a tiny lollipop pin
-parts["brim"] = lathe([(0.0, 1.78), (0.74, 1.76), (0.78, 1.8), (0.0, 1.82)], 14, shaded(HAT, HAT_D), "brim")
-parts["crown"] = lathe([(0.38, 1.8), (0.36, 2.06), (0.0, 2.1)], 12, shaded(HAT, HAT_D), "crown")
-parts["ribbon"] = lathe([(0.385, 1.8), (0.375, 1.9)], 12, solid(RIBBON), "ribbon")
+parts["brim"] = lathe([(0.0, 1.78), (0.7, 1.75), (0.8, 1.79), (0.78, 1.82), (0.0, 1.83)], 24, lambda f: srgb(HAT, 0.9 + max(0, f.normal.z) * 0.1) if f.normal.z > -0.2 else srgb(HAT_D), "brim")
+parts["crown"] = lathe([(0.39, 1.8), (0.38, 1.98), (0.33, 2.07), (0.0, 2.1)], 20, shaded(HAT, HAT_D), "crown")
+parts["ribbon"] = lathe([(0.395, 1.8), (0.388, 1.91)], 20, solid(RIBBON), "ribbon")
 bm = bmesh.new()
 bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=True, segments=10, radius1=0.1, radius2=0.1, depth=0.03,
                       matrix=Matrix.Translation((0.22, -0.32, 1.86)) @ Matrix.Rotation(math.pi / 2, 4, "X"))
@@ -129,6 +129,37 @@ def pin(f):
 
 parts["pin"] = mesh("pin", bm, pin)
 
+# ---- extra detail: shawl, collar, buttons, ears, earrings, brows, eye sparkle, curls, hat flower, left arm
+SHAWL, SHAWL_D = "#f3a6b8", "#d9879b"
+parts["shawl"] = lathe([(0.5, 0.86), (0.6, 0.76), (0.68, 0.62), (0.7, 0.66), (0.6, 0.84), (0.42, 0.97), (0.3, 0.99)], 20,
+                       lambda f: srgb(SHAWL) if int((math.atan2(f.center.y, f.center.x) + math.pi) / (2 * math.pi) * 20) % 2 else srgb(SHAWL_D), "shawl")
+parts["collar"] = lathe([(0.17, 0.98), (0.21, 1.03), (0.15, 1.08)], 16, solid("#fffaf2"), "collar")
+for k, z in enumerate((0.84, 0.76)):
+    parts[f"button{k}"] = ball(0.03, (0, -0.47 - 0.03 * k, z), (6, 4), name="button", paint=solid("#fbf6ee"))
+for side in (-1, 1):
+    parts[f"ear{side}"] = ball(0.08, (side * 0.41, 0.02, 1.43), (8, 6), (0.5, 0.8, 1.0), "ear", solid(SKIN_D))
+    parts[f"earring{side}"] = ball(0.035, (side * 0.42, -0.01, 1.33), (6, 4), name="earring", paint=solid("#c8364f"))
+    bm = box(0.11, 0.025, 0.025, (side * 0.15, -0.4, 1.66), 0.006)
+    bmesh.ops.rotate(bm, verts=bm.verts, cent=Vector((side * 0.15, -0.4, 1.66)), matrix=Matrix.Rotation(math.radians(side * -8), 3, "Y"))
+    parts[f"brow{side}"] = mesh("brow", bm, solid("#cfc6ba"))
+    parts[f"spark{side}"] = ball(0.014, (side * 0.15 + 0.016, -0.43, 1.54), (5, 4), name="spark", paint=solid("#ffffff"))
+for k in range(9):  # curls peeking out under the brim
+    a = math.radians(-200 + k * 27)
+    parts[f"curl{k}"] = ball(0.085, (math.cos(a) * 0.4, math.sin(a) * 0.4 + 0.04, 1.7), (7, 5), name="curl", paint=solid(HAIR))
+for k in range(5):  # a little flower on the hat band
+    a = k / 5 * 2 * math.pi
+    parts[f"petal{k}"] = ball(0.05, (-0.3 + math.cos(a) * 0.055, -0.29, 1.86 + math.sin(a) * 0.055), (6, 4), (1, 0.4, 1), "petal", solid("#fff1f5"))
+parts["flower"] = ball(0.035, (-0.3, -0.31, 1.86), (6, 4), (1, 0.5, 1), "flower", solid("#f2c24f"))
+# the other arm rests on the apron
+sh = Vector((-0.5, -0.05, 0.8))
+hd = Vector((-0.3, -0.62, 0.42))
+d = hd - sh
+bm = bmesh.new()
+bmesh.ops.create_cone(bm, cap_ends=True, segments=10, radius1=0.12, radius2=0.1, depth=d.length,
+                      matrix=Matrix.Translation(sh + d / 2) @ d.to_track_quat("Z", "Y").to_matrix().to_4x4())
+parts["armL"] = mesh("armL", bm, solid(DRESS))
+parts["handL"] = ball(0.1, tuple(hd), (8, 6), name="handL", paint=solid(SKIN))
+
 # Poses: a raised hand holding a lollipop (wave), or the lollipop held up high (cheer).
 def arm(pose):
     objs = []
@@ -141,10 +172,10 @@ def arm(pose):
     shoulder = Vector((0.48, -0.05, 0.82))
     d = Vector(hand) - shoulder
     bm = bmesh.new()
-    bmesh.ops.create_cone(bm, cap_ends=True, segments=8, radius1=0.12, radius2=0.1, depth=d.length,
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=10, radius1=0.12, radius2=0.1, depth=d.length,
                           matrix=Matrix.Translation(shoulder + d / 2) @ d.to_track_quat("Z", "Y").to_matrix().to_4x4())
     objs.append(mesh("arm", bm, solid(DRESS)))
-    objs.append(ball(0.1, hand, (7, 5), name="hand", paint=solid(SKIN)))
+    objs.append(ball(0.1, hand, (8, 6), name="hand", paint=solid(SKIN)))
     stick_top = Vector(hand) + Vector((0.02, 0, 0.42))
     bm = bmesh.new()
     bmesh.ops.create_cone(bm, cap_ends=True, segments=6, radius1=0.02, radius2=0.02, depth=0.5, matrix=Matrix.Translation(Vector(hand) + Vector((0.01, 0, 0.2))))
@@ -173,6 +204,11 @@ sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
 sun.data.energy = 3.0
 sun.rotation_euler = (math.radians(50), math.radians(-10), math.radians(-25))
 scene.collection.objects.link(sun)
+rim = bpy.data.objects.new("rim", bpy.data.lights.new("rim", "SUN"))  # a warm back light outlines her
+rim.data.energy = 2.2
+rim.data.color = (1.0, 0.92, 0.82)
+rim.rotation_euler = (math.radians(-60), math.radians(30), math.radians(160))
+scene.collection.objects.link(rim)
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
 cam.data.type = "ORTHO"
 cam.data.ortho_scale = 2.45
@@ -187,7 +223,7 @@ scene.render.engine = "BLENDER_EEVEE"
 scene.render.film_transparent = True
 scene.view_settings.view_transform = "Standard"
 scene.view_settings.exposure = -0.2
-scene.render.resolution_x, scene.render.resolution_y = 300, 340
+scene.render.resolution_x, scene.render.resolution_y = 480, 544
 scene.render.image_settings.file_format = "WEBP"
 scene.render.image_settings.color_mode = "RGBA"
 scene.render.image_settings.quality = 88

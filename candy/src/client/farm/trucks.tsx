@@ -53,21 +53,36 @@ const useLeaving = (trucks: Truck[], listen: Listen): Leaving[] => {
 };
 
 // How many vans fit side by side (on narrow screens the next-truck note moves above the road).
-const fits = () => {
+const fits = (guide: boolean) => {
   const w = window.innerWidth;
-  return w < 560 ? Math.max(1, Math.floor((w - 24) / 124)) : Math.max(1, Math.floor((w - 140) / 158));
+  // Granny takes the left corner while she is talking (see .cf.guide-on .cf-lot).
+  return w < 560 ? Math.max(1, Math.floor((w - (guide ? 148 : 24)) / 124)) : Math.max(1, Math.floor((w - (guide ? 328 : 140)) / 158));
 };
 
 const listenMain: Listen = (fn) => store.onEvents(fn);
 
-export const Bay = ({ farm, now, onOpen, listen = listenMain }: { farm: Farm; now: number; onOpen: (id: number) => void; listen?: Listen }) => {
+export const Bay = ({
+  farm,
+  now,
+  onOpen,
+  listen = listenMain,
+  guide = false,
+}: {
+  farm: Farm;
+  now: number;
+  onOpen: (id: number) => void;
+  listen?: Listen;
+  /** Granny is out in the corner: fewer vans fit. */
+  guide?: boolean;
+}) => {
   const leaving = useLeaving(farm.trucks, listen);
-  const [room, setRoom] = useState(fits);
+  const [width, setWidth] = useState(() => window.innerWidth);
   useEffect(() => {
-    const on = () => setRoom(fits());
+    const on = () => setWidth(window.innerWidth);
     window.addEventListener('resize', on);
     return () => window.removeEventListener('resize', on);
   }, []);
+  const room = width > 0 ? fits(guide) : 1;
   const gate = truckRules(level(farm)).gate;
   const next = farm.trucks.length < gate && !farm.rush ? farm.nextTruckAt - now : null;
   const shown = farm.trucks.slice(0, room);

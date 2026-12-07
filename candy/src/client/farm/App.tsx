@@ -183,7 +183,7 @@ export const App = () => {
 
   return (
     <>
-    <div className={`cf ${entering ? "entering" : ""} ${farm.basket.length ? "has-basket" : ""} ${step?.focus && "ui" in step.focus ? `guide-${step.focus.ui}` : ""}`}>
+    <div className={`cf ${entering ? "entering" : ""} ${farm.basket.length ? "has-basket" : ""} ${step && introDone && !away && !sheet ? "guide-on" : ""} ${step?.focus && "ui" in step.focus ? `guide-${step.focus.ui}` : ""}`}>
       <header className="cf-hud">
         <SoundButton />
         <button
@@ -239,7 +239,7 @@ export const App = () => {
           farm={farm}
           onSell={() => setSheet({ k: "stall" })}
         />
-        <Bay farm={farm} now={now} onOpen={(id) => setSheet({ k: "truck", id })} />
+        <Bay farm={farm} now={now} onOpen={(id) => setSheet({ k: "truck", id })} guide={!!step && introDone && !away && !sheet} />
       </div>
 
       <div className="cf-toasts" aria-live="polite">
