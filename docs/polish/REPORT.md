@@ -57,6 +57,10 @@ To see it locally with the same window sizes: `npm --prefix candy run phone`, th
     clearer buttons ("Buy 5 seeds", "Buy 2", "Skip this van" asks once), a countdown to the next Rush,
     your rank in the shared comment, Granny presenting the Rush and reacting to your stars.
 
+19. **Weekly town goal**: every van anyone fills counts toward 200 a week, shown on the feed card and in
+    Town. **New farms** start with the gumdrops already growing (no bare dirt on the first screen).
+    A toast tells you when a neighbour waters your plot while you play.
+
 ## Bugs found and fixed
 - The intro never told the game it had finished, so later cards (like "while you were away") never
   showed. Fixed.
