@@ -3,7 +3,6 @@
 import '@fontsource-variable/fraunces/soft.css';
 import '@fontsource-variable/dm-sans';
 import './splash.css';
-import { dayNumber } from '../shared/core';
 import { CANDY } from '../shared/farm/candies';
 import { rushPlan } from '../shared/farm/rush';
 import grannyUrl from './farm/img/granny-cheer.webp';
@@ -35,7 +34,6 @@ root.innerHTML = `
   <div class="sp">
     <img class="sp-hero" src="${heroUrl}" alt="" />
     <div class="sp-top">
-      <p class="sp-day">Day ${dayNumber(postData.day)}</p>
       <h1 aria-label="Candy Farm">${title}</h1>
       <p class="sp-tag">Grow candy. Fill the vans.</p>
       <p class="sp-special" id="special" hidden></p>

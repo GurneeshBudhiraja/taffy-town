@@ -310,7 +310,6 @@ button:disabled { cursor: default; }
 .cf-intro.out > img { scale: 1.18; transition: scale 0.6s ease-in; }
 @keyframes intro-push { from { scale: 1.12; } to { scale: 1.02; } }
 .cf-intro-title { position: absolute; left: 0; right: 0; top: 11%; text-align: center; }
-.cf-intro-title p { margin: 0 0 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(43, 33, 24, 0.6); animation: cf-in 0.6s 0.1s both; }
 .cf-intro-title h1 { margin: 0; font-family: var(--display); font-variation-settings: 'SOFT' 100; font-weight: 800; font-size: clamp(44px, 12vw, 76px); line-height: 1; letter-spacing: -0.02em; color: var(--ink); text-shadow: 0 2px 0 rgba(255, 255, 255, 0.45); white-space: nowrap; }
 .cf-intro-title h1 span { display: inline-block; animation: sp-letter 0.75s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
 @keyframes sp-letter { from { opacity: 0; translate: 0 22px; scale: 0.9; } }
