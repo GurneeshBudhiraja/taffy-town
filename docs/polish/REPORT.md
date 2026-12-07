@@ -9,21 +9,24 @@ To see it locally with the same window sizes: `npm --prefix candy run phone`, th
 
 ## What changed, in the order you will meet it
 
-1. **Feed card** (`shots/1-feed-card.jpg`): a farm rendered in Blender from the game's own models, the
-   name coming in letter by letter, and one line about your own farm ("2 trucks are waiting at
-   your farm"). New players see Granny Taffy waving: "Granny Taffy needs a hand on your new farm".
-2. **Intro**: the same picture and name while the game loads (it is the loading screen), then the camera
-   glides down onto the farm and the buttons slide in. Shorter on the second visit of the day.
-3. **Granny Taffy, the guide** (`shots/2-farm-granny.jpg`): a farmer made in Blender (three poses: talking,
+1. **Feed card** (`shots/1-feed-card.png`), in Lunch Bunch's "Reward" look: warm light rays, the chunky
+   outlined "Candy Farm" logo, the farm as a floating island rendered in Blender from the game's own
+   models (`candy/tools/models/diorama.py`), a red ribbon with today's Daily Rush line-up (or a candy on
+   special), one line about your own farm ("2 vans are waiting at your farm"), the town's weekly goal and
+   a big green button. New players see Granny Taffy waving.
+2. **Intro**: the same rays, logo and island while the game loads (it is the loading screen), then the
+   island grows away and the buttons slide in. Shorter on the second visit of the day.
+3. **Granny Taffy, the guide** (`shots/2-farm-granny.png`): a farmer made in Blender (three poses: talking,
    pointing, cheering), with a knit shawl, lace collar, glasses with a sparkle, curls and a flower on her
    hat. As you asked, she rises from the bottom-left corner with the screen edge cutting her off at the
    waist; the vans park to her right while she talks. Seven short steps, each waiting for you to do the thing: sow, water, the second plot, wait,
    pick, open the van, load it. A ring and an arrow mark the plot she means. Skippable; never repeats.
    Research and options: `guide-granny-taffy.md`.
-4. **New look** (`phase-1-look.md`): Fraunces + DM Sans instead of the rounded kids' fonts, calm cream
-   panels with real shadows, sharp-cornered buttons (as you asked), no pulsing, buttons that say what
-   they do and the price ("Buy 5 · 5", or "Need 6 more"). Sheets are a centred panel on desktop.
-   Two alternatives to compare: `looks.md` (dark, candy shop). My pick is still cream.
+4. **Look: Lunch Bunch's "Reward" theme** (as you asked on 7 Dec; `shots/3-seeds.png`, `4-rush-result.png`):
+   Baloo 2 and Fredoka, cream panels with a thick orange rim and a solid shadow, rounded chunky buttons
+   (green for the main action, warm yellow for the rest), red circle close buttons, the Daily Rush
+   headline on a red ribbon, outlined numbers. This replaces the earlier calm look and its sharp corners.
+   Buttons still say what they do and the price ("Buy 5 seeds", "Still need 2 lollipops").
 5. **Trucks** (`phase-2-trucks.md`): a loading bay along the bottom. Vans (rendered from a Blender model,
    four paints) drive in, park with their order on a tag, and the tag turns green when you have it all.
    Tap a van for its checklist (where each candy is, Buy for what is missing, pay and speed bonus) and
