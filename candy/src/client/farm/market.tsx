@@ -95,6 +95,7 @@ export const MarketSheet = ({ farm, start, toast }: { farm: Farm; start?: CandyI
           <div className="cf-mhead">
             <span>
               Today’s price <b>{data?.today ?? todayPrice(farm.mult, c)}</b>
+              <Trend pct={Math.round(((farm.mult[c] ?? 1) - 1) * 100)} />
             </span>
             <span>
               You have <b>{mine}</b>
@@ -319,3 +320,11 @@ export const StallSheet = ({ farm, toast }: { farm: Farm; toast: (t: string, ton
     </>
   );
 };
+
+/** How today's price compares with usual: a small up or down chip. */
+const Trend = ({ pct }: { pct: number }) =>
+  pct === 0 ? null : (
+    <span className={`cf-trend ${pct > 0 ? 'up' : 'down'}`}>
+      {pct > 0 ? '▲' : '▼'} {Math.abs(pct)}%
+    </span>
+  );
