@@ -41,10 +41,17 @@ const PILE: [number, number][] = [
   [0.01, -0.66],
 ];
 
-const Basket = ({ l, onTap, delay, empty }: { l: Listing | null; onTap: () => void; delay: number; empty: string }) => {
+const Basket = ({ l, onTap, delay, mine }: { l: Listing | null; onTap: () => void; delay: number; mine: boolean }) => {
   const n = l ? Math.min(6, l.q) : 0;
+  // Someone else's empty basket is only a basket: nothing to tap.
+  if (!l && !mine)
+    return (
+      <span className="mk-basket empty off" style={{ animationDelay: `${delay}ms` }}>
+        <img src={basketUrl} alt="" draggable={false} />
+      </span>
+    );
   return (
-    <button type="button" className={`mk-basket ${l ? (l.q > 0 ? 'full' : 'sold') : 'empty'}`} style={{ animationDelay: `${delay}ms` }} onClick={onTap}>
+    <button type="button" className={`mk-basket ${l ? (l.q > 0 ? 'full' : 'sold') : 'empty'}`} style={{ animationDelay: `${delay}ms` }} onClick={onTap} aria-label={l ? undefined : 'Put candy in this basket'}>
       <span className="mk-pile" aria-hidden="true">
         {l &&
           PILE.slice(0, n).map(([x, y], k) => (
@@ -56,16 +63,20 @@ const Basket = ({ l, onTap, delay, empty }: { l: Listing | null; onTap: () => vo
       <img src={basketUrl} alt="" draggable={false} />
       {l ? (
         l.q > 0 ? (
-          <span className="mk-tag">
-            <Coin size={13} />
-            {l.price}
-            <small>×{l.q}</small>
-          </span>
+          <>
+            <i className="mk-left">×{l.q}</i>
+            <span className="mk-tag">
+              <Coin size={16} />
+              <b className="ol">{l.price}</b>
+            </span>
+          </>
         ) : (
-          <span className="mk-tag sold">Sold!</span>
+          <span className="mk-tag sold">
+            <b className="ol">Sold!</b>
+          </span>
         )
       ) : (
-        <span className="mk-plus" aria-label={empty}>
+        <span className="mk-plus" aria-hidden="true">
           +
         </span>
       )}
@@ -183,13 +194,12 @@ export const Market = ({ farm, close, visit, toast }: { farm: Farm; close: () =>
           <div className="mk-counter">
             {SLOT_X.map((x, k) => {
               const l = listings[k] ?? null;
-              if (at !== null && !l) return <span key={k} className="mk-slot" style={{ left: `${x * 100}%` }}><Basket l={null} delay={k * 90} empty="Empty" onTap={() => {}} /></span>;
               return (
                 <span key={k} className="mk-slot" style={{ left: `${x * 100}%` }}>
                   <Basket
                     l={l}
                     delay={250 + k * 90}
-                    empty="Put candy in this basket"
+                    mine={at === null}
                     onTap={() => {
                       if (offline) return toast('Open the game on Reddit to trade', 'bad');
                       if (at === null) setPick({ who: 'me', slot: k, l });
@@ -200,6 +210,7 @@ export const Market = ({ farm, close, visit, toast }: { farm: Farm; close: () =>
               );
             })}
           </div>
+          <Board farm={farm} mine={at === null} empty={listings.every((l) => l.q < 1)} />
         </div>
         {at !== null && !house && (
           <button type="button" className="mk-visit" onClick={() => visit(at)}>
@@ -215,15 +226,17 @@ export const Market = ({ farm, close, visit, toast }: { farm: Farm; close: () =>
       </div>
 
       <nav className="mk-row" aria-label="Other stalls">
-        <button type="button" className={`mk-card ${at === null ? 'on' : ''}`} onClick={() => setAt(null)}>
-          <MenuIcon name="stall" size={34} />
+        <button type="button" className={`mk-card stall mine ${at === null ? 'on' : ''}`} onClick={() => setAt(null)}>
+          <span className="mk-card-goods">
+            <MenuIcon name="stall" size={34} />
+          </span>
           <b>Mine</b>
         </button>
         {(street ?? []).map((s) => (
-          <button key={s.name} type="button" className={`mk-card ${at === s.name ? 'on' : ''} ${s.house ? 'house' : ''}`} onClick={() => setAt(s.name)}>
+          <button key={s.name} type="button" className={`mk-card stall ${at === s.name ? 'on' : ''} ${s.house ? 'house' : ''}`} style={{ ['--hue' as string]: `${s.house ? 110 : 40 + ((s.name.charCodeAt(0) * 37 + s.name.length * 53) % 280)}deg` }} onClick={() => setAt(s.name)}>
             <span className="mk-card-goods">
               {s.listings.slice(0, 3).map((l) => (
-                <CandyArt key={l.id} c={l.c} size={22} />
+                <CandyArt key={l.id} c={l.c} size={28} />
               ))}
             </span>
             <b>{s.house ? 'Co-op' : s.name}</b>
@@ -234,9 +247,10 @@ export const Market = ({ farm, close, visit, toast }: { farm: Farm; close: () =>
             )}
           </button>
         ))}
+        {onlyFarms.length > 0 && <i className="mk-sep" aria-hidden="true" />}
         {onlyFarms.map((f) => (
-          <button key={f.name} type="button" className="mk-card farm" onClick={() => visit(f.name)}>
-            <MenuIcon name="town" size={30} />
+          <button key={f.name} type="button" className="mk-card farm" onClick={() => visit(f.name)} aria-label={`Visit ${f.house ? 'Granny' : f.name}'s farm`}>
+            <MenuIcon name="town" size={34} />
             <b>{f.house ? 'Granny' : f.name}</b>
             {f.thirsty > 0 && (
               <span className="mk-drops">
@@ -260,6 +274,32 @@ export const Market = ({ farm, close, visit, toast }: { farm: Farm; close: () =>
             {pick.who === 'them' && <Theirs farm={farm} l={pick.l} busy={busy} buy={buy} />}
           </div>
         </div>
+      )}
+    </div>
+  );
+};
+
+/**
+ * The chalkboard on the counter front. On your own stall: what it took today, or how it works when
+ * nothing has sold yet. On someone else's: how to buy.
+ */
+const Board = ({ farm, mine, empty }: { farm: Farm; mine: boolean; empty: boolean }) => {
+  const since = store.now() - 24 * 3600 * 1000;
+  const today = farm.sales.filter((x) => x.at > since);
+  const coins = today.reduce((n, x) => n + x.coins, 0);
+  return (
+    <div className="mk-board">
+      {!mine ? (
+        <span>{empty ? 'Sold out today' : 'Tap a basket to buy'}</span>
+      ) : today.length ? (
+        <>
+          <small>Sold today</small>
+          <b>
+            <Coin size={18} /> {coins}
+          </b>
+        </>
+      ) : (
+        <span>{empty ? 'Fill a basket to start selling' : 'Sells while you farm'}</span>
       )}
     </div>
   );

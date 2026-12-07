@@ -10,7 +10,7 @@ import mintUrl from './img/truck-mint.webp';
 import roseUrl from './img/truck-rose.webp';
 import skyUrl from './img/truck-sky.webp';
 import { store } from './store';
-import { count, secs } from './util';
+import { count, secs, span } from './util';
 
 const PAINTS = [
   { name: 'Rose', url: roseUrl },
@@ -147,7 +147,7 @@ export const Bay = ({
           </button>
         )}
       </div>
-      {next !== null && <span className="cf-next-truck">Next van {secs(next)}</span>}
+      {next !== null && next >= 1000 && <span className="cf-next-truck">Next van {span(next)}</span>}
     </div>
   );
 };
@@ -191,8 +191,7 @@ export const TruckSheet = ({
       <div className="cf-thead">
         <img src={paint(t.id).url} alt="" />
         <div>
-          <h2>{truckName(t.id)}</h2>
-          <small className={t.wait / t.waitMax < 0.25 ? 'hurry' : ''}>Leaves in {secs(t.wait * 1000)}</small>
+          <small className={t.wait / t.waitMax < 0.25 ? 'hurry' : ''}>Leaves in {span(t.wait * 1000)}</small>
         </div>
         {farm.trucks.length > 1 && (
           <span className="cf-pager">
@@ -255,7 +254,7 @@ export const TruckSheet = ({
       >
         {ok ? (
           <>
-            Load the truck · <Coin size={16} /> {t.pay + tip}
+            Load the van · <Coin size={16} /> {t.pay + tip}
           </>
         ) : (
           `Still need ${missing}`

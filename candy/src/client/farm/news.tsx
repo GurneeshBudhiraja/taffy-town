@@ -27,7 +27,6 @@ export const NewsSheet = ({ farm }: { farm: Farm }) => {
   const now = store.now();
   return (
     <>
-      <h2>News</h2>
       {items.length ? (
         <ul className="cf-news">
           {items.map((it) => (
@@ -48,7 +47,7 @@ export const NewsSheet = ({ farm }: { farm: Farm }) => {
       ) : (
         <div className="cf-news-none">
           <MenuIcon name="bell" size={56} />
-          <b>All quiet</b>
+          <b>No news yet</b>
           <small>Sales from your stall show up here</small>
         </div>
       )}

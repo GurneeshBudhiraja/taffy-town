@@ -8,6 +8,7 @@
 // - Labels (timers, prices, "+3") are ordinary page elements that this scene moves to sit over
 //   their plot each frame; React decides what they say.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CANDY, type CandyId } from '../../../shared/farm/candies';
 import type { Farm, Plot } from '../../../shared/farm/rules';
 import type { Models } from './models';
@@ -15,9 +16,13 @@ import { featuredLand } from '../util';
 import { makePlant, part, WHITE, type Kind, type Plant } from './plants';
 
 const S = 2; // one plot
-const OWN_TOP = 0.32; // tilled soil sits a little higher than locked land
-const LOCK_TOP = 0.24;
-const BOTTOM = -0.6;
+// A plot is a raised garden bed on the lawn: a timber box a little smaller than its square of land,
+// so grass shows between beds and every bed reads as its own thing.
+const BED = 1.78; // the timber frame, outside
+const BOARD = 0.11; // how thick its boards are
+const SOIL = BED - BOARD * 2; // the soil inside the frame
+const OWN_TOP = 0.32; // the soil's height above the lawn
+const LOT_TOP = 0.095; // the mown square of the lot for sale, just clear of the lawn
 const ROW = S / 3; // three rows of plants per plot
 const CAM_DIR = new THREE.Vector3(1, 0, 1).normalize(); // the camera sits on the diagonal
 const FACE_CAM = Math.atan2(CAM_DIR.x, CAM_DIR.z);
@@ -29,7 +34,6 @@ const C = (hex: string) => new THREE.Color(hex);
 const DRY = new THREE.Color(1.22, 1.1, 0.98); // sown, waiting for water: paler soil
 const WET = new THREE.Color(0.78, 0.76, 0.8); // watered: darker soil
 const OWN_CRUMBS = ['#4a210c', '#5b2a10', '#7c4221', '#94552c'].map(C);
-const LOCK_CRUMBS = ['#86552c', '#9b6638', '#b98250', '#7b4a25'].map(C);
 const GREENS = ['#4fc82e', '#6fe043', '#3fb922', '#86ec5c'].map(C);
 
 const rng = (seed: number) => () => {
@@ -43,7 +47,7 @@ const hash = (i: number, j: number) => (i * 73856093) ^ (j * 19349663);
 const key = (x: number, y: number) => `${x},${y}`;
 
 const tilledHeight = (x: number, z: number): number => {
-  const edge = THREE.MathUtils.smoothstep(S / 2 - Math.max(Math.abs(x), Math.abs(z)), 0, 0.14);
+  const edge = THREE.MathUtils.smoothstep(SOIL / 2 - Math.max(Math.abs(x), Math.abs(z)), 0, 0.12);
   return (0.13 * Math.pow(0.5 + 0.5 * Math.cos((2 * Math.PI * z) / ROW), 1.6) - 0.04) * edge;
 };
 
@@ -62,24 +66,81 @@ const paintFaces = (g: THREE.BufferGeometry, pick: (y: number) => THREE.Color): 
 };
 const vary = (base: THREE.Color, k: number, r: () => number) => base.clone().multiplyScalar(1 + (r() - 0.5) * 2 * k);
 
-const soilTop = (segX: number, segZ: number, h: (x: number, z: number) => number, base: string, seed: number, ridgeLight: boolean) => {
-  const g = new THREE.PlaneGeometry(S - 0.05, S - 0.05, segX, segZ);
+const soilTop = (segX: number, segZ: number, h: (x: number, z: number) => number, base: string, seed: number) => {
+  const g = new THREE.PlaneGeometry(SOIL, SOIL, segX, segZ);
   g.rotateX(-Math.PI / 2);
   const p = g.attributes.position as THREE.BufferAttribute;
   for (let k = 0; k < p.count; k++) {
     const x = p.getX(k);
     const z = p.getZ(k);
-    const inner = Math.abs(x) < S / 2 - 0.1 && Math.abs(z) < S / 2 - 0.1;
-    p.setY(k, h(x, z) + (inner ? Math.sin(x * 12.9898 + z * 78.233) * 0.018 : 0));
+    const inner = Math.abs(x) < SOIL / 2 - 0.1 && Math.abs(z) < SOIL / 2 - 0.1;
+    p.setY(k, h(x, z) + (inner ? Math.sin(x * 12.9898 + z * 78.233) * 0.014 : 0));
   }
   const r = rng(seed);
   const b = C(base);
-  return paintFaces(g, (y) => vary(b, 0.06, r).multiplyScalar(ridgeLight ? 0.9 + Math.max(0, y) * 2.2 : 1));
+  return paintFaces(g, (y) => vary(b, 0.035, r).multiplyScalar(0.9 + Math.max(0, y) * 2.2));
 };
-const soilSide = (top: number, base: string, seed: number) => {
-  const g = new THREE.BoxGeometry(S, top - 0.03 - BOTTOM, S).translate(0, (top - 0.03 + BOTTOM) / 2, 0);
+const wood = (g: THREE.BufferGeometry, hex: string, seed: number) => {
   const r = rng(seed);
-  return paintFaces(g, () => vary(C(base), 0.05, r));
+  return paintFaces(g, () => vary(C(hex), 0.03, r));
+};
+/** The timber frame of a bed: a box of planks, a lighter rim of boards around the soil, a post at each corner. */
+const bedFrame = (): THREE.BufferGeometry => {
+  const h = OWN_TOP - 0.07;
+  const rimH = 0.13;
+  const rimY = OWN_TOP + 0.055 - rimH / 2;
+  const e = BED / 2 - BOARD / 2;
+  const post = OWN_TOP + 0.13;
+  const pe = BED / 2 - 0.045;
+  const parts = [
+    wood(new THREE.BoxGeometry(BED - 0.05, h, BED - 0.05).translate(0, h / 2, 0), '#b06f36', 4),
+    wood(new THREE.BoxGeometry(BED, rimH, BOARD).translate(0, rimY, e), '#e0a763', 5),
+    wood(new THREE.BoxGeometry(BED, rimH, BOARD).translate(0, rimY, -e), '#e0a763', 6),
+    wood(new THREE.BoxGeometry(BOARD, rimH, SOIL).translate(e, rimY, 0), '#e0a763', 7),
+    wood(new THREE.BoxGeometry(BOARD, rimH, SOIL).translate(-e, rimY, 0), '#e0a763', 8),
+    ...[1, -1].flatMap((sx) => [1, -1].map((sz) => wood(new THREE.BoxGeometry(0.17, post, 0.17).translate(sx * pe, post / 2, sz * pe), '#96592a', 9))),
+  ];
+  const g = mergeGeometries(parts);
+  for (const q of parts) q.dispose();
+  return g;
+};
+/** The lot for sale: a square of mown lawn (two greens in stripes, like a cut lawn). */
+const lotLawn = (): THREE.BufferGeometry => {
+  const g = new THREE.PlaneGeometry(S - 0.3, S - 0.3, 6, 1);
+  g.rotateX(-Math.PI / 2);
+  const ng = g.toNonIndexed();
+  const pos = ng.attributes.position as THREE.BufferAttribute;
+  const col = new Float32Array(pos.count * 3);
+  const a = C('#9af06a');
+  const b = C('#84e254');
+  for (let f = 0; f < pos.count; f += 3) {
+    const x = (pos.getX(f) + pos.getX(f + 1) + pos.getX(f + 2)) / 3;
+    const c = Math.floor((x + S) / ((S - 0.3) / 6)) % 2 ? a : b;
+    for (let v = 0; v < 3; v++) col.set([c.r, c.g, c.b], (f + v) * 3);
+  }
+  ng.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  ng.computeVertexNormals();
+  g.dispose();
+  return ng;
+};
+/** Four stakes with a rope between them, marking out the lot for sale. */
+const lotStakes = (): THREE.BufferGeometry => {
+  const e = S / 2 - 0.16;
+  const stake = 0.62;
+  const ropeY = 0.46;
+  const parts = [
+    ...[1, -1].flatMap((sx) => [1, -1].flatMap((sz) => [
+      wood(new THREE.BoxGeometry(0.11, stake, 0.11).translate(sx * e, stake / 2, sz * e), '#c98d4e', 11),
+      wood(new THREE.BoxGeometry(0.15, 0.08, 0.15).translate(sx * e, stake, sz * e), '#e8473b', 12),
+    ])),
+    wood(new THREE.BoxGeometry(e * 2, 0.035, 0.035).translate(0, ropeY, e), '#fff3d6', 13),
+    wood(new THREE.BoxGeometry(e * 2, 0.035, 0.035).translate(0, ropeY, -e), '#fff3d6', 14),
+    wood(new THREE.BoxGeometry(0.035, 0.035, e * 2).translate(e, ropeY, 0), '#fff3d6', 15),
+    wood(new THREE.BoxGeometry(0.035, 0.035, e * 2).translate(-e, ropeY, 0), '#fff3d6', 16),
+  ];
+  const g = mergeGeometries(parts);
+  for (const q of parts) q.dispose();
+  return g;
 };
 
 /** Growth 0..1 of a plot's crop right now. */
@@ -153,9 +214,8 @@ type Tile = {
   node: THREE.Object3D;
   surface: THREE.Object3D;
   crop: { candy: CandyId; node: THREE.Object3D; plants: Plant[] } | null;
-  /** Locked land on a corner: it rounds off the outline but cannot be bought yet, so it has no sign. */
-  deco?: boolean;
-  sign?: THREE.Object3D;
+  /** Land you can buy: its mown square and stakes, shown only on the one lot that is for sale. */
+  lot?: THREE.Object3D[];
 };
 
 type Anim = { t0: number; dur: number; step: (k: number) => void; done?: () => void };
@@ -173,6 +233,7 @@ export class FarmScene {
   private owned: THREE.BufferGeometry[] = [];
   private tufts: THREE.InstancedMesh;
   private trees: THREE.InstancedMesh;
+  private flowers: THREE.InstancedMesh;
   private root = new THREE.Object3D(); // never drawn itself; its parts are
   private tiles = new Map<string, Tile>();
   private plotAt = new Map<string, number>();
@@ -196,10 +257,12 @@ export class FarmScene {
   private windowStart = performance.now();
   private anchors = new Map<string, THREE.Vector3>();
   private v = new THREE.Vector3();
-  /** How far up (share of the height) the farm's centre sits; the bottom panel covers the rest. */
-  private lift = 0.06;
-  /** On narrow screens the farm sits a little right of centre, clear of the menu column. */
-  private shifted = false;
+  /** On the farm the view keeps clear of the controls around it (menu, top row, vans). */
+  private framed = false;
+  /** Extra room kept clear above the vans (px), while Granny is talking there. */
+  private lane = 0;
+  private built = true;
+  private forSale: string | null = null;
   private meltedSeen = 0;
   /** Numbers for ?stats. */
   stats = { fps: 0, draws: 0, tris: 0, dpr: 1 };
@@ -237,10 +300,10 @@ export class FarmScene {
     const own = (g: THREE.BufferGeometry) => (this.owned.push(g), g);
     const b = (g: THREE.BufferGeometry, cap: number, shadow = true) => new Batch(this.scene, this.mat, g, cap, shadow);
     this.batches = {
-      ownTop: b(own(soilTop(6, 12, tilledHeight, '#7b3f1d', 3, true)), 16, false),
-      ownSide: b(own(soilSide(OWN_TOP, '#55290f', 4)), 16, false),
-      lockTop: b(own(soilTop(5, 5, () => 0, '#cf8c50', 5, false)), 16, false),
-      lockSide: b(own(soilSide(LOCK_TOP, '#a0653a', 6)), 16, false),
+      ownTop: b(own(soilTop(6, 12, tilledHeight, '#6f3a1b', 3)), 16, false),
+      ownSide: b(own(bedFrame()), 16),
+      lockTop: b(own(lotLawn()), 4, false),
+      lot: b(own(lotStakes()), 4),
       crumb: b(models.crumb, 512),
       tuft: b(models.tuft, 64),
       sign: b(models.sign, 16),
@@ -270,16 +333,21 @@ export class FarmScene {
     const r = rng(21);
     const base = C('#63d63b');
     const meadow = new THREE.Mesh(
-      own(paintFaces(mg, () => GREENS[Math.floor(r() * 2)]!.clone().lerp(base, 0.6).multiplyScalar(0.95 + r() * 0.1))),
+      own(paintFaces(mg, () => GREENS[Math.floor(r() * 2)]!.clone().lerp(base, 0.9).multiplyScalar(0.985 + r() * 0.03))),
       this.mat,
     );
     meadow.receiveShadow = true;
     this.scene.add(meadow);
-    this.tufts = new THREE.InstancedMesh(models.tuft, this.mat, 600);
+    this.tufts = new THREE.InstancedMesh(models.tuft, this.mat, 420);
     this.tufts.castShadow = true;
     this.tufts.receiveShadow = true;
     this.tufts.frustumCulled = false;
     this.scene.add(this.tufts);
+    // Wild flowers in little clumps: small domes of colour in the grass.
+    this.flowers = new THREE.InstancedMesh(models.gum, this.mat, 150);
+    this.flowers.receiveShadow = true;
+    this.flowers.frustumCulled = false;
+    this.scene.add(this.flowers);
     this.trees = new THREE.InstancedMesh(models.tree, this.mat, 60);
     this.trees.castShadow = true;
     this.trees.receiveShadow = true;
@@ -316,23 +384,8 @@ export class FarmScene {
           if (!this.plotAt.has(k)) frontier.add(k);
         }
 
-    // Corner land (touching a plot only at a corner) is drawn too, so the locked ring is a clean
-    // outline instead of a jagged one.
-    const deco = new Set<string>();
-    if (build)
-      for (const p of farm.plots)
-        for (const [dx, dy] of [
-          [1, 1],
-          [1, -1],
-          [-1, 1],
-          [-1, -1],
-        ] as const) {
-          const k = key(p.x + dx, p.y + dy);
-          if (!this.plotAt.has(k) && !frontier.has(k)) deco.add(k);
-        }
-
     for (const [k, t] of this.tiles)
-      if ((!this.plotAt.has(k) && !frontier.has(k) && !deco.has(k)) || (t.deco && frontier.has(k))) {
+      if (!this.plotAt.has(k) && !frontier.has(k)) {
         this.root.remove(t.node);
         this.tiles.delete(k);
       }
@@ -356,77 +409,77 @@ export class FarmScene {
       if (t.crop && t.crop.candy !== want) this.clearCrop(t, !first, melted);
       if (want && !t.crop) this.plant(t, p, i);
     }
-    for (const k of [...frontier, ...deco]) {
+    for (const k of frontier) {
       if (this.tiles.has(k)) continue;
       const [x, y] = k.split(',').map(Number) as [number, number];
-      const t = this.buildTile(x, y, false, undefined, deco.has(k));
-      changed = true;
-      if (!first) {
-        const n = t.node;
-        n.position.y = -0.8;
-        this.animate(450, (q) => (n.position.y = -0.8 * (1 - backOut(q))));
-      }
+      this.buildTile(x, y, false);
     }
 
-    // Only one piece of land carries the "for sale" sign; the rest of the ring is plain locked soil.
-    const forSale = sale ? featuredLand(farm) : null;
-    // The wooden "New plot" sign is drawn over the land as a label (Field3D), big enough to read.
-    for (const t of this.tiles.values()) if (t.sign) t.sign.visible = false;
-    void forSale;
+    // The land around the beds is plain lawn. One lot is for sale: it is mown, staked out with a
+    // rope, and carries the "New plot" sign (a label drawn by Field3D).
+    const lot = sale && build ? featuredLand(farm) : null;
+    const forSale = lot ? key(lot.x, lot.y) : null;
+    if (forSale !== this.forSale) {
+      this.forSale = forSale;
+      changed = true;
+      const t = forSale ? this.tiles.get(forSale) : undefined;
+      if (t && !first) {
+        const n = t.node;
+        n.scale.y = 0.01;
+        this.animate(520, (q) => (n.scale.y = Math.max(0.01, backOut(q))));
+      }
+    }
+    for (const [k, t] of this.tiles) for (const o of t.lot ?? []) o.visible = k === forSale;
 
     this.anchors.clear();
     for (const t of this.tiles.values()) {
-      this.anchors.set(key(t.x, t.y), new THREE.Vector3(t.x * S, t.open ? 1.4 : LOCK_TOP + 1.05, t.y * S));
+      // A bubble floats just over bare soil, or over the candy once something grows there.
+      const p = t.open ? farm.plots[this.plotAt.get(key(t.x, t.y)) ?? -1] : undefined;
+      const tall = p && p.stage === 'growing';
+      this.anchors.set(key(t.x, t.y), new THREE.Vector3(t.x * S, t.open ? (tall ? 1.3 : 0.78) : 0.5, t.y * S));
       // The middle of the soil, for pointers that sit on the plot itself.
-      this.anchors.set(`${key(t.x, t.y)},g`, new THREE.Vector3(t.x * S, t.open ? OWN_TOP : LOCK_TOP, t.y * S));
+      this.anchors.set(`${key(t.x, t.y)},g`, new THREE.Vector3(t.x * S, t.open ? OWN_TOP : LOT_TOP, t.y * S));
     }
 
     if (changed) {
       this.refreshBounds(build);
       this.scatterGrass();
-      if (first) this.fit(build);
+      if (first) this.fit(build && sale);
     }
   }
 
-  private buildTile(x: number, y: number, open: boolean, old?: Tile, deco = false): Tile {
+  private buildTile(x: number, y: number, open: boolean, old?: Tile): Tile {
     if (old) this.root.remove(old.node);
     const n = new THREE.Object3D();
     n.position.set(x * S, 0, y * S);
     const r = rng(hash(x, y));
-    const top = open ? OWN_TOP : LOCK_TOP;
-    n.add(part(open ? 'ownSide' : 'lockSide'));
-    const surface = part(open ? 'ownTop' : 'lockTop');
-    surface.position.y = top;
-    n.add(surface);
-    for (let k = 0; k < (open ? 14 : 10); k++) {
-      const c = part('crumb', (open ? OWN_CRUMBS : LOCK_CRUMBS)[Math.floor(r() * 4)]);
-      const px = (r() - 0.5) * (S - 0.2);
-      const pz = (r() - 0.5) * (S - 0.2);
-      const s = 0.03 + r() * r() * 0.05;
-      c.position.set(px, top + (open ? tilledHeight(px, pz) : 0) + s * 0.2, pz);
-      c.rotation.y = r() * 6;
-      c.scale.setScalar(s);
-      n.add(c);
-    }
-    if (!open) {
-      for (let k = 0; k < 4; k++) {
-        const px = (r() - 0.5) * 1.5;
-        const pz = (r() - 0.5) * 1.5;
-        if (Math.abs(px) < 0.45 && Math.abs(pz) < 0.45) continue;
-        const w = part('tuft', GREENS[Math.floor(r() * 4)]);
-        w.position.set(px, LOCK_TOP, pz);
-        w.scale.setScalar(0.6 + r() * 0.5);
-        n.add(w);
+    let surface: THREE.Object3D;
+    let lot: THREE.Object3D[] | undefined;
+    if (open) {
+      n.add(part('ownSide'));
+      surface = part('ownTop');
+      surface.position.y = OWN_TOP;
+      n.add(surface);
+      for (let k = 0; k < 9; k++) {
+        const c = part('crumb', OWN_CRUMBS[Math.floor(r() * 4)]);
+        const px = (r() - 0.5) * (SOIL - 0.2);
+        const pz = (r() - 0.5) * (SOIL - 0.2);
+        const s = 0.03 + r() * r() * 0.045;
+        c.position.set(px, OWN_TOP + tilledHeight(px, pz) + s * 0.2, pz);
+        c.rotation.y = r() * 6;
+        c.scale.setScalar(s);
+        n.add(c);
       }
+    } else {
+      surface = part('lockTop');
+      surface.position.y = LOT_TOP;
+      surface.visible = false;
+      const stakes = part('lot');
+      stakes.visible = false;
+      n.add(surface, stakes);
+      lot = [surface, stakes];
     }
-    let sign: THREE.Object3D | undefined;
-    if (!open && !deco) {
-      sign = part('sign');
-      sign.position.y = LOCK_TOP;
-      sign.rotation.y = FACE_CAM;
-      n.add(sign);
-    }
-    const t: Tile = { x, y, open, node: n, surface, crop: null, deco, sign };
+    const t: Tile = { x, y, open, node: n, surface, crop: null, lot };
     n.userData.tile = t;
     this.tiles.set(key(x, y), t);
     this.root.add(n);
@@ -522,7 +575,12 @@ export class FarmScene {
     for (let k = 0; k < n; k++) {
       const x = cx + (r() - 0.5) * 32;
       const z = cz + (r() - 0.5) * 32;
-      const onLand = [-0.15, 0, 0.15].some((dx) => [-0.15, 0, 0.15].some((dz) => this.tiles.has(key(Math.round((x + dx) / S), Math.round((z + dz) / S)))));
+      const onLand = [-0.15, 0, 0.15].some((dx) =>
+        [-0.15, 0, 0.15].some((dz) => {
+          const k = key(Math.round((x + dx) / S), Math.round((z + dz) / S));
+          return this.plotAt.has(k) || k === this.forSale;
+        }),
+      );
       const s = onLand ? 0.0001 : 0.8 + r() * 0.9;
       q.setFromAxisAngle(up, r() * 6);
       m.compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(s, s, s));
@@ -531,6 +589,29 @@ export class FarmScene {
     }
     this.tufts.instanceMatrix.needsUpdate = true;
     this.tufts.instanceColor!.needsUpdate = true;
+
+    // Flowers: clumps of three to five of one colour, off the land.
+    const fr = rng(31);
+    const petals = ['#ffffff', '#ffe066', '#ff9ec4', '#ffffff', '#c9a6ff'].map(C);
+    let fk = 0;
+    while (fk < this.flowers.count) {
+      const gx = cx + (fr() - 0.5) * 30;
+      const gz = cz + (fr() - 0.5) * 30;
+      const colour = petals[Math.floor(fr() * petals.length)]!;
+      const many = 3 + Math.floor(fr() * 3);
+      for (let j = 0; j < many && fk < this.flowers.count; j++, fk++) {
+        const x = gx + (fr() - 0.5) * 0.9;
+        const z = gz + (fr() - 0.5) * 0.9;
+        const k = key(Math.round(x / S), Math.round(z / S));
+        const s = this.plotAt.has(k) || k === this.forSale ? 0.0001 : 0.5 + fr() * 0.35;
+        q.setFromAxisAngle(up, fr() * 6);
+        m.compose(new THREE.Vector3(x, 0.07, z), q, new THREE.Vector3(s, s * 0.8, s));
+        this.flowers.setMatrixAt(fk, m);
+        this.flowers.setColorAt(fk, colour);
+      }
+    }
+    this.flowers.instanceMatrix.needsUpdate = true;
+    this.flowers.instanceColor!.needsUpdate = true;
 
     // Pines around the land, never on it or on the land next in line to buy (two tiles of room).
     const tr = rng(7);
@@ -545,7 +626,7 @@ export class FarmScene {
       let z = 0;
       for (let tries = 0; tries < 12; tries++) {
         const a = tr() * Math.PI * 2;
-        const d = 6.5 + tr() * 11;
+        const d = 5.5 + tr() * 10;
         x = cx + Math.cos(a) * d;
         z = cz + Math.sin(a) * d;
         if (!near(x, z)) break;
@@ -571,23 +652,44 @@ export class FarmScene {
     this.bounds.maxZ = Math.max(...ps.map((p) => p.y)) * S + m;
   }
 
-  /** Frames the plots so they fill the screen between the top bar and the bottom panel. */
+  /** The room the controls take at each edge of the screen (px): the farm is framed inside what is left. */
+  private insets(): { l: number; r: number; t: number; b: number } {
+    if (!this.framed) return { l: 0, r: 0, t: 50, b: 20 };
+    const narrow = this.w < 560;
+    // The bottom keeps a lane clear above the vans' order tags, for hints and Granny's words.
+    return { l: narrow ? 62 : 78, r: 12, t: 56, b: (narrow ? 166 : 190) + this.lane };
+  }
+
+  /** Frames the beds, and the lot for sale, so they sit whole between the menu, the top row and the vans. */
   private fit(build = true): void {
-    const ps = this.farm?.plots ?? [];
+    this.built = build;
+    const ps: { x: number; y: number }[] = [...(this.farm?.plots ?? [])];
     if (!ps.length) return;
-    const x0 = Math.min(...ps.map((p) => p.x)) * S - S / 2;
-    const x1 = Math.max(...ps.map((p) => p.x)) * S + S / 2;
-    const z0 = Math.min(...ps.map((p) => p.y)) * S - S / 2;
-    const z1 = Math.max(...ps.map((p) => p.y)) * S + S / 2;
-    this.target.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
-    if (build !== this.shifted) {
-      this.shifted = build;
-      this.resize();
+    if (build && this.forSale) {
+      const [x, y] = this.forSale.split(',').map(Number) as [number, number];
+      ps.push({ x, y });
     }
-    const corners = [new THREE.Vector3(x0, OWN_TOP, z0), new THREE.Vector3(x1, OWN_TOP, z0), new THREE.Vector3(x0, OWN_TOP, z1), new THREE.Vector3(x1, OWN_TOP, z1)];
+    this.framed = build;
+    this.resize();
+    const i = this.insets();
+    // The share of the screen (as half-widths in the camera's -1..1 space) the farm may fill.
+    const roomX = ((this.w - i.l - i.r) / this.w) * 0.96;
+    const roomY = ((this.h - i.t - i.b) / this.h) * (build ? 0.9 : 0.92);
+    // Every bed's own corners (on the lawn, and at the height candy grows to), not the box around
+    // them all: an L-shaped farm is framed by its real outline.
+    const corners = ps.flatMap((p) =>
+      [0, 1.25].flatMap((y) => [-1, 1].flatMap((sx) => [-1, 1].map((sz) => new THREE.Vector3(p.x * S + (sx * S) / 2, y, p.y * S + (sz * S) / 2)))),
+    );
     this.dist = 12;
-    // The size on screen shrinks about in step with distance, so a few corrections settle it.
-    for (let k = 0; k < 5; k++) {
+    this.target.set(0, 0, 0);
+    for (const c of corners) this.target.add(c);
+    this.target.divideScalar(corners.length).setY(0);
+    this.bounds = { minX: -1e3, maxX: 1e3, minZ: -1e3, maxZ: 1e3 };
+    const across = new THREE.Vector3(CAM_DIR.z, 0, -CAM_DIR.x); // screen right, on the ground
+    const toward = new THREE.Vector3(CAM_DIR.x, 0, CAM_DIR.z); // toward the camera, on the ground
+    // The size on screen shrinks about in step with distance, so a few corrections settle it; each
+    // round also moves the view so what is seen sits in the middle (the far side looks smaller).
+    for (let k = 0; k < 8; k++) {
       this.place();
       this.camera.updateMatrixWorld();
       let l = 1, r = -1, b = 1, t = -1;
@@ -598,14 +700,37 @@ export class FarmScene {
         b = Math.min(b, this.v.y);
         t = Math.max(t, this.v.y);
       }
-      // The land shows as a diamond, so its left and right tips may run a little off the edges:
-      // that way the soil, not the sky, fills the screen.
-      // On the farm the tips may run off the edges (you can drag to them); in a Daily Rush the land
-      // barely moves, so every plot must be on screen.
-      const fill = build ? Math.max((r - l) / 2 / 1.12, (t - b) / 2 / 0.66) : Math.max((r - l) / 2 / 0.94, (t - b) / 2 / 0.6);
+      const fill = Math.max((r - l) / 2 / roomX, (t - b) / 2 / roomY);
       this.dist = THREE.MathUtils.clamp(this.dist * fill, DIST_MIN, DIST_MAX);
+      // How much ground one unit of the camera's -1..1 space covers at the target, about.
+      const span = this.dist * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+      // The middle of the free room, in the camera's -1..1 space (the screen's middle is 0, 0).
+      const cx = (i.l - i.r) / this.w;
+      const cy = (i.b - i.t) / this.h;
+      this.target.addScaledVector(across, ((l + r) / 2 - cx) * span * this.camera.aspect * 0.9);
+      this.target.addScaledVector(toward, -((b + t) / 2 - cy) * (span / Math.sin(PITCH)) * 0.9);
     }
+    this.refreshBounds(build);
     this.place();
+  }
+
+  /** Keeps more (or less) room clear above the vans, and glides the view to suit. */
+  setLane(px: number): void {
+    if (px === this.lane) return;
+    this.lane = px;
+    if (!this.farm) return;
+    const from = { d: this.dist, t: this.target.clone(), o: this.offset.clone() };
+    this.fit(this.built);
+    const to = { d: this.dist, t: this.target.clone(), o: this.offset.clone() };
+    const ease = (k: number) => 1 - Math.pow(1 - k, 3);
+    this.animate(600, (k) => {
+      const e = ease(k);
+      this.dist = from.d + (to.d - from.d) * e;
+      this.target.lerpVectors(from.t, to.t, e);
+      this.offset.lerpVectors(from.o, to.o, e);
+      this.applyOffset();
+      this.place();
+    });
   }
 
   private place(): void {
@@ -627,11 +752,15 @@ export class FarmScene {
     this.renderer.setSize(this.w, this.h, false);
     this.camera.aspect = this.w / this.h;
     this.camera.fov = this.camera.aspect < 0.8 ? 38 : 30; // phones get a wider view so the land fits across
-    // The bottom panel (basket, trucks, buttons) covers the lower part of the screen, so the middle of
-    // the farm is drawn a little above the screen's centre. On a narrow screen the menu column covers
-    // the left edge, so the farm also moves a little to the right.
-    const shift = this.shifted && this.w < 560 ? -Math.round(this.w * 0.08) : 0;
-    this.camera.setViewOffset(this.w, this.h, shift, this.h * this.lift, this.w, this.h);
+    // The controls cover the screen's edges unevenly (menu on the left, vans along the bottom), so the
+    // middle of the farm is drawn in the middle of the room that is left, not of the screen.
+    const i = this.insets();
+    this.offset.set((i.r - i.l) / 2, (i.b - i.t) / 2);
+    this.applyOffset();
+  }
+  private offset = new THREE.Vector2();
+  private applyOffset(): void {
+    this.camera.setViewOffset(this.w, this.h, Math.round(this.offset.x), Math.round(this.offset.y), this.w, this.h);
     this.camera.updateProjectionMatrix();
   }
 
@@ -718,7 +847,7 @@ export class FarmScene {
   private hitFor(t: Tile): Hit | null {
     const i = this.plotAt.get(key(t.x, t.y));
     if (i !== undefined) return { plot: i };
-    return t.deco ? null : { frontier: { x: t.x, y: t.y } };
+    return { frontier: { x: t.x, y: t.y } };
   }
 
   // ---------------------------------------------------------------- frames
@@ -818,6 +947,7 @@ export class FarmScene {
     for (const g of this.owned) g.dispose();
     this.tufts.dispose();
     this.trees.dispose();
+    this.flowers.dispose();
     this.mat.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();

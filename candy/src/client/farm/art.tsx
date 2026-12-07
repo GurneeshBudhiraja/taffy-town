@@ -48,7 +48,7 @@ export const CandyArt = ({ c, size = 40, className }: P & { c: CandyId }) => (
 );
 
 const MENU_ICON = { seeds: seedsIcon, pantry: pantryIcon, market: marketIcon, stall: stallIcon, boost: boostIcon, town: townIcon, rush: rushIcon, bell: bellIcon } as const;
-/** Menu icons rendered the same way: seed sack, pantry jar, market basket, stall. */
+/** Menu icons: smooth, glossy toy models rendered in Blender (tools/models/icons.py). */
 export const MenuIcon = ({ name, size = 30 }: { name: keyof typeof MENU_ICON; size?: number }) => (
   <img src={MENU_ICON[name]} width={size} height={size} className="cf-icon" alt="" draggable={false} />
 );

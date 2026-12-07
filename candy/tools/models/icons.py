@@ -1,6 +1,8 @@
-# Candy Farm UI icons rendered from the game's own models: one icon per candy, and the menu icons
-# (seed sack, pantry jar, market basket, stall), all from the same three-quarter view with a
-# transparent background, so the menus match the farm.
+# Candy Farm UI icons, all 256x256 from the same three-quarter view with a transparent background.
+# Candy icons (one per candy) are rendered from the game's own low-poly crop models, flat shaded, so
+# they match the crops on the farm. Menu icons (seeds, pantry, stall, market, rush, bell, town,
+# boost) are smooth, glossy toy models built below and lit with their own key, fill and rim lights,
+# so they read at 36 px on a cream button.
 # Run:  /Applications/Blender.app/Contents/MacOS/Blender -b -P tools/models/icons.py
 # Writes src/client/farm/img/icons/<name>.webp and tools/models/renders/icons.png
 import math
@@ -9,13 +11,14 @@ import random
 
 import bmesh
 import bpy
-from mathutils import Matrix, Vector
+import numpy as np
+from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 lib = {"__name__": "lib", "__file__": os.path.join(HERE, "sprites.py")}
 exec(open(os.path.join(HERE, "sprites.py")).read(), lib)  # builders only; resets the scene
 scene = bpy.context.scene
-box, mesh, srgb, solid, two_tone = (lib[k] for k in ("box", "mesh", "srgb", "solid", "two_tone"))
+srgb = lib["srgb"]
 MAT = lib["MAT"]
 random.seed(11)
 
@@ -112,138 +115,416 @@ place(g, "apple", (0, 0, 0), scale=1.4)
 icons["caramel"] = g
 
 
-# ---------------------------------------------------------------- menu icons
-def lathe(profile, segs, paint, name, at=(0, 0, 0)):
-    """A solid of revolution from (radius, height) pairs, bottom to top."""
+# ---------------------------------------------------------------- menu icons: smooth toy models
+# Each is built facing -Y, about one unit tall, from rounded, subdivided parts in a few saturated
+# colours, then stood on a root that turns it relative to the camera.
+RED, GREEN, GOLD, ORANGE, BLUE, INK, CREAM = "#e8473b", "#5fcb45", "#ffc83a", "#e98a26", "#48a6ee", "#5a3415", "#fff8ea"
+PURPLE, PINK, WHITE, STRAW = "#a557f2", "#ff6aa9", "#ffffff", "#f6b043"
+CLOTH = "#f3f6ff"  # awning white, a touch cool so it parts from a cream button
+SWEETS = ["#f2413a", "#ffcf24", "#4fcf3c", "#a557f2", "#35b3f5", "#ff8a1f", "#ff6aa9"]
+menu = {}
+_mats = {}
+
+
+def lin(h, k=1.0):
+    """sRGB hex to linear RGBA."""
+    return (*[c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in srgb(h, k)], 1.0)
+
+
+def toy(h, rough=0.3, coat=0.35, glow=0.07):
+    """Glossy toy plastic: a clear coat for highlights, and a little self colour so shade stays saturated."""
+    key = (h, rough, coat, glow)
+    if key not in _mats:
+        m = bpy.data.materials.new("toy" + h)
+        try:
+            m.use_nodes = True
+        except Exception:
+            pass
+        b = m.node_tree.nodes["Principled BSDF"]
+        b.inputs["Base Color"].default_value = lin(h)
+        b.inputs["Roughness"].default_value = rough
+        b.inputs["Coat Weight"].default_value = coat
+        b.inputs["Coat Roughness"].default_value = 0.12
+        b.inputs["Emission Color"].default_value = lin(h)
+        b.inputs["Emission Strength"].default_value = glow
+        _mats[key] = m
+    return _mats[key]
+
+
+def glass(h):
+    """See-through glass for the front of the jar: clear in the middle, tinted toward the edges."""
+    m = bpy.data.materials.new("glass")
+    try:
+        m.use_nodes = True
+    except Exception:
+        pass
+    nt = m.node_tree
+    b = nt.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = lin(h)
+    b.inputs["Roughness"].default_value = 0.08
+    b.inputs["Emission Color"].default_value = lin(h)
+    b.inputs["Emission Strength"].default_value = 0.6
+    lw = nt.nodes.new("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.35
+    edge = nt.nodes.new("ShaderNodeMath")
+    edge.operation = "POWER"
+    edge.inputs[1].default_value = 2.6
+    nt.links.new(lw.outputs["Facing"], edge.inputs[0])
+    nt.links.new(edge.outputs[0], b.inputs["Alpha"])
+    m.surface_render_method = "BLENDED"
+    m.use_backface_culling = True
+    return m
+
+
+def part(g, name, bm, mats, sub=0, weighted=False, at=(0, 0, 0), rot=(0, 0, 0), scale=(1, 1, 1)):
+    """Turn a bmesh into a smooth-shaded object in group g."""
+    me = bpy.data.meshes.new(name)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(me)
+    bm.free()
+    me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+    for m in mats if isinstance(mats, (list, tuple)) else [mats]:
+        me.materials.append(m)
+    o = bpy.data.objects.new(name, me)
+    scene.collection.objects.link(o)
+    if sub:
+        mod = o.modifiers.new("sub", "SUBSURF")
+        mod.levels = mod.render_levels = sub
+    if weighted:
+        o.modifiers.new("wn", "WEIGHTED_NORMAL")
+    o.location, o.rotation_euler, o.scale = at, rot, scale
+    g.append(o)
+    return o
+
+
+def lathe_bm(profile, segs=40, wave=None):
+    """A solid of revolution from (radius, height) pairs, bottom to top; radius 0 closes to a point.
+    wave(angle, radius, height) can scale the radius around the turn (ruffles, weave)."""
     bm = bmesh.new()
     rings = []
     for r, z in profile:
+        if r < 1e-6:
+            rings.append([bm.verts.new((0, 0, z))])
+            continue
         ring = []
         for k in range(segs):
             a = k / segs * 2 * math.pi
-            ring.append(bm.verts.new((at[0] + math.cos(a) * r, at[1] + math.sin(a) * r, at[2] + z)))
+            rr = r * (wave(a, r, z) if wave else 1.0)
+            ring.append(bm.verts.new((math.cos(a) * rr, math.sin(a) * rr, z)))
         rings.append(ring)
-    for i in range(len(rings) - 1):
+    for a, b in zip(rings, rings[1:]):
+        if len(a) == 1 and len(b) == 1:
+            continue
         for k in range(segs):
-            bm.faces.new((rings[i][k], rings[i][(k + 1) % segs], rings[i + 1][(k + 1) % segs], rings[i + 1][k]))
-    bm.faces.new(list(reversed(rings[0])))
-    bm.faces.new(rings[-1])
-    return mesh(name, bm, paint)
+            k2 = (k + 1) % segs
+            if len(a) == 1:
+                bm.faces.new((a[0], b[k2], b[k]))
+            elif len(b) == 1:
+                bm.faces.new((a[k], a[k2], b[0]))
+            else:
+                bm.faces.new((a[k], a[k2], b[k2], b[k]))
+    return bm
 
 
-g = []  # seed sack: a bulging burlap bag tied at the neck, a few seeds in front
-g.append(lathe([(0.0, 0.0), (0.3, 0.02), (0.38, 0.2), (0.36, 0.38), (0.2, 0.54), (0.12, 0.6), (0.16, 0.7), (0.2, 0.74), (0.0, 0.76)], 9,
-               lambda f: srgb("#d2a46a", 0.92 + random.uniform(0, 0.12)), "sack"))
-g.append(lathe([(0.13, 0.57), (0.135, 0.63)], 9, solid("#8a5a2b"), "tie"))
-for x, y in [(0.3, -0.25), (0.42, -0.12), (0.2, -0.34)]:
+def lathe(g, profile, mats, name, segs=40, sub=2, wave=None, pick=None, **kw):
+    bm = lathe_bm(profile, segs, wave)
+    if pick:  # pick(face centre) -> material index
+        for f in bm.faces:
+            f.material_index = pick(f.calc_center_median())
+    return part(g, name, bm, mats, sub=sub, **kw)
+
+
+def puck(g, r, h, mats, name, rd=0.03, segs=48, **kw):
+    """A cylinder standing on z=0 with rounded rims."""
+    rd = min(rd, h / 2, r)
+    prof = [(0, 0)]
+    prof += [(r - rd + math.sin(t) * rd, rd - math.cos(t) * rd) for t in [k / 5 * math.pi / 2 for k in range(6)]]
+    prof += [(r - rd + math.cos(t) * rd, h - rd + math.sin(t) * rd) for t in [k / 5 * math.pi / 2 for k in range(6)]]
+    prof += [(0, h)]
+    return lathe(g, prof, mats, name, segs=segs, sub=0, weighted=True, **kw)
+
+
+def ball(g, r, at, mat, name="ball", scale=(1, 1, 1), rot=(0, 0, 0)):
     bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=6, v_segments=4, radius=0.05, matrix=Matrix.Translation((x, y, 0.04)) @ Matrix.Scale(1.3, 4, Vector((1, 0, 0))))
-    g.append(mesh("seed", bm, solid("#f3e2bf")))
-icons["seeds"] = g
+    bmesh.ops.create_uvsphere(bm, u_segments=32, v_segments=16, radius=r)
+    return part(g, name, bm, mat, at=at, scale=scale, rot=rot)
 
-g = []  # pantry jar: a glass jar with a lid, candy inside
-g.append(lathe([(0.0, 0.0), (0.3, 0.0), (0.33, 0.06), (0.33, 0.55), (0.27, 0.64), (0.0, 0.64)], 10,
-               lambda f: srgb("#cfe9f5") if f.normal.z < 0.9 else srgb("#e6f4fa"), "jar"))
-g.append(lathe([(0.0, 0.62), (0.29, 0.62), (0.3, 0.74), (0.0, 0.76)], 10, two_tone("#c8364f", "#a52740"), "lid"))
-for k, c in enumerate(["#ff5c8a", "#ffd400", "#39d12f", "#a43dff", "#29c3e0", "#ff8a00"]):
+
+def rbox(g, sx, sy, sz, at, rd, mat, name="box", **kw):
+    """A box with rounded edges, centred at `at`."""
     bm = bmesh.new()
-    a = k * 1.05
-    bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.1, matrix=Matrix.Translation((math.cos(a) * 0.16, math.sin(a) * 0.16 - 0.16, 0.16 + (k % 2) * 0.12)))
-    g.append(mesh("sweet", bm, solid(c)))
-icons["pantry"] = g
+    bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, vec=Vector((sx, sy, sz)), verts=bm.verts)
+    bmesh.ops.bevel(bm, geom=bm.edges[:], offset=min(rd, sx / 2.01, sy / 2.01, sz / 2.01), segments=4, affect="EDGES", profile=0.5)
+    return part(g, name, bm, mat, weighted=True, at=at, **kw)
 
-g = []  # market: a woven basket with candy
-g.append(lathe([(0.0, 0.0), (0.26, 0.0), (0.36, 0.3), (0.38, 0.34), (0.0, 0.34)], 10,
-               lambda f: srgb("#c98d4e", 0.9 + (0.15 if int(f.center.z * 20) % 2 else 0)), "basket"))
-bm = bmesh.new()
-bmesh.ops.create_circle(bm, segments=12, radius=0.3)
-for v in bm.verts:
-    v.co = Vector((v.co.x, 0, abs(v.co.y) * 1.3 + 0.32)) if v.co.y > 0 else Vector((v.co.x, 0, 0.32))
-res = bmesh.ops.extrude_edge_only(bm, edges=bm.edges[:])
-bmesh.ops.translate(bm, vec=Vector((0, 0.06, 0)), verts=[e for e in res["geom"] if isinstance(e, bmesh.types.BMVert)])
-g.append(mesh("handle", bm, solid("#a8723f")))
-place(g, "disc1", (-0.1, 0.0, 0.44), rot=(0, 0, math.radians(30)), scale=1.2)
-place(g, "gum", (0.12, -0.02, 0.32), tint="#ff2a3d", scale=1.2)
-place(g, "gum", (0.02, -0.14, 0.32), tint="#ffd400", scale=1.1)
-icons["market"] = g
 
-g = []  # stall: a little booth with a striped awning
-g.append(mesh("counter", box(0.9, 0.5, 0.42, (0, 0, 0.21), 0.03), two_tone("#e9d9bf", "#cbb592")))
-for x in (-0.42, 0.42):
-    g.append(mesh("post", box(0.05, 0.05, 0.62, (x, 0.2, 0.72)), solid("#f7f0e3")))
-for k in range(6):
-    x = -0.5 + k * 0.2 + 0.1
-    bm = box(0.2, 0.62, 0.05, (x, -0.02, 1.06))
+def prism(g, pts, depth, mat, name, rd=0.015, **kw):
+    """An outline of (x, z) points given a thickness along Y (centred on y=0), with softened edges."""
+    bm = bmesh.new()
+    front = [bm.verts.new((x, -depth / 2, z)) for x, z in pts]
+    back = [bm.verts.new((x, depth / 2, z)) for x, z in pts]
+    bm.faces.new(front)
+    bm.faces.new(list(reversed(back)))
+    n = len(pts)
+    for k in range(n):
+        bm.faces.new((front[k], back[k], back[(k + 1) % n], front[(k + 1) % n]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    if rd:
+        bmesh.ops.bevel(bm, geom=bm.edges[:], offset=rd, segments=3, affect="EDGES", profile=0.5)
+    return part(g, name, bm, mat, weighted=True, **kw)
+
+
+def tube(g, pts, r, mat, name, cyclic=False, **kw):
+    """A round tube through the given points (give plenty: it does not smooth the path)."""
+    cu = bpy.data.curves.new(name, "CURVE")
+    cu.dimensions = "3D"
+    cu.bevel_depth = r
+    cu.bevel_resolution = 6
+    cu.use_fill_caps = True
+    sp = cu.splines.new("POLY")
+    sp.points.add(len(pts) - 1)
+    for p, co in zip(sp.points, pts):
+        p.co = (*co, 1.0)
+    sp.use_cyclic_u = cyclic
+    sp.use_smooth = True
+    cu.materials.append(mat)
+    o = bpy.data.objects.new(name, cu)
+    scene.collection.objects.link(o)
+    for k, v in kw.items():
+        setattr(o, {"at": "location", "rot": "rotation_euler", "scale": "scale"}[k], v)
+    g.append(o)
+    return o
+
+
+def hoop(g, R, r, z, mat, name="hoop", squash=1.0, **kw):
+    """A horizontal ring of tube radius r at height z."""
+    pts = [(math.cos(a) * R, math.sin(a) * R * squash, z) for a in [k / 64 * 2 * math.pi for k in range(64)]]
+    return tube(g, pts, r, mat, name, cyclic=True, **kw)
+
+
+def leaf(g, length, width, mat, name="leaf", thick=0.3, bend=0.0, **kw):
+    """A pointed leaf growing along +Z from the origin, flat toward -Y, curling by `bend`."""
+    n = 10
+    prof = [((width * 4 * t * (1 - t) * (1.2 - 0.4 * t)) if 0 < k < n else 0.0, t * length) for k in range(n + 1) for t in [k / n]]
+    bm = lathe_bm(prof, 16)
     for v in bm.verts:
-        v.co.z -= (v.co.y + 0.31) * 0.28
-    g.append(mesh("stripe", bm, solid("#c8364f" if k % 2 == 0 else "#fbf6ee")))
-place(g, "disc2", (-0.18, -0.12, 0.42), rot=(0, 0, math.radians(30)), scale=1.1)
-place(g, "gum", (0.18, -0.1, 0.42), tint="#39d12f", scale=1.1)
-icons["stall"] = g
-
-g = []  # grow boost: a round glass bottle of purple tonic with a cork and a little label
-g.append(lathe([(0.0, 0.0), (0.26, 0.0), (0.33, 0.12), (0.34, 0.3), (0.26, 0.46), (0.1, 0.54), (0.09, 0.7), (0.0, 0.7)], 12,
-               lambda f: srgb("#9b6ee6") if f.center.z < 0.42 else srgb("#d9ccf5"), "bottle"))
-g.append(lathe([(0.0, 0.68), (0.085, 0.68), (0.09, 0.84), (0.0, 0.86)], 8, solid("#c98d4e"), "cork"))
-bm = box(0.3, 0.04, 0.16, (0, -0.33, 0.22), 0.01)
-for v in bm.verts:
-    v.co.y += v.co.x * v.co.x * 1.2
-g.append(mesh("label", bm, solid("#fbf6ee")))
-icons["boost"] = g
-
-g = []  # town: a little farmhouse with a red roof, a door and a window, and a lollipop by the door
-g.append(mesh("walls", box(0.8, 0.6, 0.5, (0, 0, 0.25), 0.02), two_tone("#f7f0e3", "#e2d7c3")))
-bm = bmesh.new()
-v = [bm.verts.new(p) for p in [(-0.48, -0.36, 0.48), (0.48, -0.36, 0.48), (0.48, 0.36, 0.48), (-0.48, 0.36, 0.48), (-0.48, 0, 0.84), (0.48, 0, 0.84)]]
-for f in [(v[0], v[1], v[5], v[4]), (v[2], v[3], v[4], v[5]), (v[1], v[2], v[5]), (v[3], v[0], v[4]), (v[0], v[3], v[2], v[1])]:
-    bm.faces.new(f)
-bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-g.append(mesh("roof", bm, lambda f: srgb("#c8364f") if f.normal.z > 0.2 else srgb("#a52740")))
-g.append(mesh("door", box(0.18, 0.03, 0.3, (0.12, -0.31, 0.15)), solid("#8a5a2b")))
-g.append(mesh("window", box(0.2, 0.03, 0.16, (-0.2, -0.31, 0.3)), solid("#9fd3f0")))
-g.append(mesh("chimney", box(0.1, 0.1, 0.2, (0.24, 0.12, 0.82)), solid("#a52740")))
-place(g, "stick", (0.42, -0.4, 0), scale=(1, 0.45, 1))
-place(g, "disc1", (0.42, -0.4, 0.5), rot=(0, 0, math.radians(30)), scale=0.9)
-icons["town"] = g
+        v.co.y = v.co.y * thick - bend * (v.co.z / length) ** 2 * length
+    return part(g, name, bm, mat, sub=1, **kw)
 
 
-g = []  # rush: a red stopwatch with a gold button and a white face
-g.append(lathe([(0.0, 0.0), (0.36, 0.0), (0.4, 0.06), (0.4, 0.14), (0.36, 0.2), (0.0, 0.2)], 24, two_tone("#e8473b", "#a82a20"), "watch", at=(0, 0, 0)))
-for o in g[-1:]:
-    o.rotation_euler = (math.pi / 2, 0, 0)
-    o.location = (0, 0.1, 0.42)
-face = lathe([(0.0, 0.0), (0.31, 0.0), (0.31, 0.02), (0.0, 0.02)], 24, solid("#fffdf6"), "face")
-face.rotation_euler = (math.pi / 2, 0, 0)
-face.location = (0, -0.11, 0.42)
-g.append(face)
-g.append(mesh("hand", box(0.035, 0.02, 0.22, (0.0, -0.135, 0.5)), solid("#5a3415")))
-h2 = mesh("hand2", box(0.035, 0.02, 0.15, (0.0, -0.135, 0.42)), solid("#e8473b"))
-h2.rotation_euler = (0, math.radians(-60), 0)
-h2.location = (0.06, 0, 0.03)
-g.append(h2)
-g.append(mesh("crown", box(0.1, 0.1, 0.1, (0, 0, 0.86), 0.02), solid("#ffc83a")))
-g.append(mesh("knob", box(0.2, 0.12, 0.07, (0, 0, 0.94), 0.03), solid("#ffc83a")))
-icons["rush"] = g
+def leaf_on(g, profile, length, width, mat, at, lean, name="emblem", squash=1.0):
+    """A puffy leaf laid on the front (-Y) of a lathe with this profile: its base at (x, z) = at, leaning `lean` radians."""
+    n = 10
+    prof = [((width * 4 * t * (1 - t) * (1.2 - 0.4 * t)) if 0 < k < n else 0.0, t * length) for k in range(n + 1) for t in [k / n]]
+    bm = lathe_bm(prof, 16)
 
-g = []  # bell: a golden shop bell with a little clapper
-g.append(lathe([(0.0, 0.08), (0.4, 0.08), (0.38, 0.14), (0.3, 0.24), (0.26, 0.4), (0.24, 0.56), (0.18, 0.66), (0.08, 0.7), (0.0, 0.71)], 20,
-               lambda f: srgb("#ffc83a") if f.normal.z > -0.2 else srgb("#e0a21c"), "bell"))
-bm = bmesh.new()
-bmesh.ops.create_uvsphere(bm, u_segments=10, v_segments=6, radius=0.09, matrix=Matrix.Translation((0, 0, 0.05)))
-g.append(mesh("clapper", bm, solid("#c98d1a")))
-g.append(lathe([(0.0, 0.7), (0.06, 0.7), (0.06, 0.8), (0.0, 0.82)], 10, solid("#e0a21c"), "top"))
-icons["bell"] = g
+    def radius(z):
+        for (r0, z0), (r1, z1) in zip(profile, profile[1:]):
+            if z0 <= z <= z1 and z1 > z0:
+                return r0 + (r1 - r0) * (z - z0) / (z1 - z0)
+        return 0.0
 
-# ---------------------------------------------------------------- render each group alone
+    for v in bm.verts:
+        x, t, z = v.co
+        px = at[0] + x * math.cos(lean) + z * math.sin(lean)
+        pz = at[1] - x * math.sin(lean) + z * math.cos(lean)
+        R = radius(pz)
+        v.co = (px, -math.sqrt(max(R * R - px * px, 0.0)) * squash + t * 0.3 + 0.005, pz)
+    return part(g, name, bm, mat, sub=1)
+
+
+def pinwheel(g, r, at, c1, c2, n=8, thick=0.1, twist=0.9, spin=0.0):
+    """A round swirl lollipop head facing -Y, turned by `spin` about the upright."""
+    t = thick / 2
+    radii = [0.2, 0.4, 0.6, 0.8, 0.93]
+    prof = [(0, -t)] + [(r * q, -t) for q in radii] + [(r, -t * 0.45), (r, t * 0.45)] + [(r * q, t) for q in reversed(radii)] + [(0, t)]
+    bm = lathe_bm(prof, n * 6)
+    for f in bm.faces:
+        c = f.calc_center_median()
+        f.material_index = int((math.atan2(c.y, c.x) % (2 * math.pi)) / (2 * math.pi) * n) % 2
+    for v in bm.verts:
+        a = twist * math.hypot(v.co.x, v.co.y) / r
+        v.co.x, v.co.y = v.co.x * math.cos(a) - v.co.y * math.sin(a), v.co.x * math.sin(a) + v.co.y * math.cos(a)
+    return part(g, "pinwheel", bm, [toy(c1), toy(c2)], at=at, rot=(math.pi / 2, 0, spin))
+
+
+def stand(name, g, turn=0.0, tilt=0.0, roll=0.0):
+    """Finish a menu icon: turn it (degrees) away from facing the camera, lean it back and roll it."""
+    root = bpy.data.objects.new(name, None)
+    scene.collection.objects.link(root)
+    root.rotation_euler = (math.radians(-tilt), math.radians(roll), math.radians(30 + turn))
+    for o in g:
+        o.parent = root
+    icons[name] = menu[name] = g
+
+
+# seeds: a plump golden sack tied with a red cord, a big green sprout growing out of it, candy seeds
+g = []
+sack = toy("#ffc247", rough=0.5, coat=0.2)
+SACK = [(0, 0), (0.28, 0.0), (0.41, 0.07), (0.46, 0.25), (0.41, 0.42), (0.27, 0.54), (0.17, 0.6)]
+lathe(g, SACK, sack, "sack", scale=(1, 0.86, 1))
+lathe(g, [(0.15, 0.58), (0.19, 0.65), (0.27, 0.72), (0.28, 0.76), (0.2, 0.74), (0, 0.7)], sack, "ruffle", segs=42,
+      wave=lambda a, r, z: 1 + 0.06 * math.sin(6 * a) * min(1.0, (z - 0.58) * 12), scale=(1, 0.86, 1))
+hoop(g, 0.175, 0.042, 0.605, toy(RED), "cord", squash=0.86)
+ball(g, 0.06, (0, -0.19, 0.605), toy(RED), "knot")
+for sx in (-1, 1):
+    ball(g, 0.065, (sx * 0.085, -0.2, 0.55), toy(RED), "tail", scale=(0.7, 0.6, 1.4), rot=(0, sx * -0.6, 0))
+sprout = toy("#72e04c", glow=0.18)
+tube(g, [(0, 0, 0.68), (0, 0, 0.95)], 0.045, sprout, "stem")
+leaf(g, 0.5, 0.185, sprout, bend=0.2, at=(0, 0, 0.91), rot=(0, math.radians(-54), 0))
+leaf(g, 0.42, 0.17, sprout, bend=0.2, at=(0, 0, 0.91), rot=(0, math.radians(48), 0))
+leaf_on(g, SACK, 0.34, 0.12, toy(CREAM, glow=0.15), (-0.1, 0.12), math.radians(32), squash=0.86)
+for x, y, c in [(-0.42, -0.24, SWEETS[0]), (-0.24, -0.4, SWEETS[4]), (0.4, -0.3, SWEETS[3])]:
+    ball(g, 0.1, (x, y, 0.075), toy(c), "seed", scale=(1.2, 1, 0.85), rot=(0, 0, x * 3))
+stand("seeds", g)
+
+# pantry: a chunky glass jar with a red lid, full of mixed bright candy
+g = []
+jar = [(0, 0), (0.3, 0.0), (0.385, 0.04), (0.4, 0.12), (0.4, 0.5), (0.38, 0.6), (0.31, 0.68), (0.3, 0.74)]
+back = lathe(g, [(r * 0.985, z + 0.004) for r, z in jar], toy("#aee0ff", rough=0.4, coat=0.0, glow=0.3), "jar back")
+back.data.flip_normals()  # with back-face culling only the far, inner wall shows: the jar is hollow
+back.data.materials[0].use_backface_culling = True
+back.visible_shadow = False
+random.seed(4)
+k = 0
+for z, n, rr in [(0.115, 6, 0.26), (0.115, 1, 0.0), (0.29, 6, 0.255), (0.29, 1, 0.0), (0.46, 5, 0.22), (0.5, 1, 0.0)]:
+    for j in range(n):
+        a = j / n * 2 * math.pi + z * 9
+        ball(g, 0.118, (math.cos(a) * rr, math.sin(a) * rr, z + random.uniform(-0.015, 0.015)), toy(SWEETS[(k * 3) % 7]), "sweet")
+        k += 1
+front = lathe(g, jar, glass("#bfe6ff"), "jar glass")
+front.visible_shadow = False
+shine = toy(WHITE, glow=1.0)
+tube(g, [(-0.3, -0.27, z) for z in (0.27, 0.5)], 0.016, shine, "shine")
+ball(g, 0.018, (-0.3, -0.27, 0.2), shine, "shine dot")
+hoop(g, 0.305, 0.03, 0.725, toy("#bfe6ff", glow=0.3), "rim")
+puck(g, 0.345, 0.17, toy(RED), "lid", rd=0.045, at=(0, 0, 0.74))
+stand("pantry", g)
+
+# stall: a market tent, a bold red and white striped awning with a scalloped edge over a counter of candy
+g = []
+wood = toy(STRAW, rough=0.45, coat=0.3)
+rbox(g, 0.9, 0.46, 0.4, (0, 0, 0.2), 0.05, wood, "counter")
+rbox(g, 1.0, 0.56, 0.09, (0, 0, 0.445), 0.04, toy(CREAM), "counter top")
+for k in range(3):
+    rbox(g, 0.05, 0.02, 0.26, (-0.24 + k * 0.24, -0.23, 0.2), 0.008, toy(ORANGE), "plank line")
+slope = math.atan2(0.2, 0.62)
+for x in (-0.45, 0.45):
+    tube(g, [(x, 0.22, 0.45), (x, 0.22, 1.24)], 0.034, toy(INK, glow=0.04), "post")
+    tube(g, [(x, -0.22, 0.45), (x, -0.22, 1.1)], 0.034, toy(INK, glow=0.04), "post")
+tab = [(-0.115, 0.04), (0.115, 0.04), (0.115, -0.05)] + [(math.cos(a) * 0.115, -0.05 + math.sin(a) * 0.115) for a in [-k / 10 * math.pi for k in range(1, 10)]] + [(-0.115, -0.05)]
+for k in range(5):
+    c = toy(RED if k % 2 == 0 else CLOTH, rough=0.4, coat=0.3)
+    x = -0.46 + k * 0.23
+    rbox(g, 0.235, 0.68, 0.08, (x, -0.04, 1.2), 0.03, c, "stripe", rot=(slope, 0, 0))
+    prism(g, tab, 0.07, c, "scallop", rd=0.02, at=(x, -0.37, 1.07))
+pinwheel(g, 0.17, (-0.22, -0.1, 0.76), PINK, WHITE)
+tube(g, [(-0.22, -0.1, 0.48), (-0.22, -0.1, 0.62)], 0.024, toy(CREAM), "stick")
+ball(g, 0.125, (0.08, -0.1, 0.61), toy(SWEETS[1]), "sweet")
+ball(g, 0.125, (0.31, -0.06, 0.61), toy(SWEETS[2]), "sweet")
+ball(g, 0.115, (0.2, -0.04, 0.8), toy(SWEETS[3]), "sweet")
+stand("stall", g, turn=-14)
+
+# market: a straw basket with a tall handle, heaped with bright candy
+g = []
+straw = toy(STRAW, rough=0.5, coat=0.2)
+lathe(g, [(0, 0), (0.27, 0.0), (0.33, 0.03), (0.4, 0.2), (0.45, 0.4)], straw, "basket", segs=48,
+      wave=lambda a, r, z: 1 + 0.025 * math.sin(16 * a) * (1 if z > 0.01 else 0))
+for z, R in [(0.1, 0.375), (0.2, 0.41), (0.3, 0.435)]:
+    hoop(g, R, 0.022, z, toy(ORANGE, rough=0.5, coat=0.2), "weave")
+hoop(g, 0.455, 0.05, 0.4, toy("#ffc85e", rough=0.45, coat=0.3), "rim")
+tube(g, [(math.cos(a) * 0.44, 0, 0.4 + math.sin(a) * 0.56) for a in [k / 40 * math.pi for k in range(41)]], 0.045, toy(ORANGE, rough=0.45, coat=0.3), "handle")
+heap = [(0.26, 0.0, 0.46, 0), (0.13, 0.225, 0.46, 2), (-0.13, 0.225, 0.46, 4), (-0.26, 0.0, 0.46, 1), (-0.13, -0.225, 0.47, 3), (0.13, -0.225, 0.47, 5),
+        (0.0, 0.0, 0.5, 6), (0.12, -0.07, 0.62, 1), (-0.12, -0.07, 0.62, 0), (0.0, 0.14, 0.62, 2), (0.0, -0.02, 0.74, 4)]
+for x, y, z, c in heap:
+    ball(g, 0.14, (x, y, z), toy(SWEETS[c]), "sweet")
+pinwheel(g, 0.17, (-0.2, 0.02, 0.9), RED, WHITE, spin=math.radians(35))
+tube(g, [(-0.2, 0.02, 0.6), (-0.2, 0.02, 0.76)], 0.022, toy(CREAM), "stick")
+stand("market", g, turn=-35)
+
+# rush: a red stopwatch, white face, one thick dark hand, and a lightning bolt across the corner
+g = []
+C = Vector((0, 0, 0.5))
+flat = (math.pi / 2, 0, 0)
+puck(g, 0.48, 0.2, toy(RED), "case", rd=0.07, at=C + Vector((0, 0.1, 0)), rot=flat, segs=64)
+puck(g, 0.385, 0.03, toy(WHITE, rough=0.5, coat=0.2, glow=0.25), "face", rd=0.01, at=C + Vector((0, -0.095, 0)), rot=flat, segs=64)
+for k in range(4):
+    a = k / 4 * 2 * math.pi
+    rbox(g, 0.065, 0.02, 0.12, C + Vector((math.sin(a) * 0.3, -0.13, math.cos(a) * 0.3)), 0.01, toy(INK, glow=0.05), "tick", rot=(0, a, 0))
+hand = math.radians(40)
+prism(g, [(-0.055, -0.07), (0.055, -0.07), (0.035, 0.26), (0, 0.31), (-0.035, 0.26)], 0.035, toy(INK, glow=0.05), "hand", rd=0.01, at=C + Vector((0, -0.145, 0)), rot=(0, hand, 0))
+puck(g, 0.06, 0.04, toy(GOLD), "pin", rd=0.015, at=C + Vector((0, -0.13, 0)), rot=flat)
+puck(g, 0.075, 0.12, toy(GOLD), "stem", rd=0.02, at=C + Vector((0, 0, 0.45)))
+puck(g, 0.14, 0.1, toy(GOLD), "crown", rd=0.035, at=C + Vector((0, 0, 0.55)))
+for s in (-1, 1):
+    a = s * math.radians(42)
+    puck(g, 0.07, 0.1, toy(GOLD), "button", rd=0.03, at=C + Vector((math.sin(a) * 0.46, 0, math.cos(a) * 0.46)), rot=(0, a, 0))
+bolt = [(0.06, 0.5), (-0.2, -0.04), (-0.02, -0.04), (-0.1, -0.5), (0.22, 0.1), (0.03, 0.1), (0.2, 0.5)]
+prism(g, [(x * 0.74, z * 0.74) for x, z in bolt], 0.08, toy(GOLD, glow=0.3), "bolt", rd=0.02, at=C + Vector((0.34, -0.2, -0.22)), rot=(0, math.radians(8), 0))
+stand("rush", g, turn=-8, tilt=16, roll=-8)
+
+# bell: a fat golden bell swinging mid ring, clapper showing, with a big red bow on top
+g = []
+gold = toy("#ffbf22", rough=0.22, coat=0.6)
+deep = toy(ORANGE, rough=0.25, coat=0.6)
+lathe(g, [(0, 0.14), (0.3, 0.13), (0.45, 0.1), (0.5, 0.12), (0.5, 0.16), (0.42, 0.22), (0.36, 0.34), (0.33, 0.5), (0.29, 0.64), (0.2, 0.75), (0.08, 0.8), (0, 0.81)], gold, "bell", segs=48)
+hoop(g, 0.34, 0.03, 0.125, deep, "mouth")
+hoop(g, 0.5, 0.032, 0.14, toy("#f7a51d", rough=0.22, coat=0.6), "lip")
+ball(g, 0.12, (0.12, -0.02, 0.03), deep, "clapper")
+puck(g, 0.07, 0.08, gold, "crown", rd=0.03, at=(0, 0, 0.79))
+bow = toy(RED)
+for s in (-1, 1):
+    lathe(g, [(0, 0), (0.05, 0.03), (0.14, 0.17), (0.16, 0.27), (0.11, 0.35), (0, 0.37)], bow, "bow loop", segs=20, at=(0, -0.03, 0.9), rot=(0, s * math.radians(64), 0), scale=(1, 0.6, 1))
+    leaf(g, 0.24, 0.08, bow, "bow tail", thick=0.5, at=(s * 0.03, -0.09, 0.9), rot=(math.radians(-18), s * math.radians(148), 0))
+ball(g, 0.09, (0, -0.06, 0.9), bow, "bow knot")
+stand("bell", g, tilt=12, roll=-16)
+
+# town: a cosy farmhouse to visit, red roof, yellow walls, a round-topped door and a round window
+g = []
+wall = toy("#ffd45c", rough=0.45, coat=0.3)
+rbox(g, 0.72, 0.6, 0.58, (0, 0, 0.3), 0.04, wall, "walls")
+rbox(g, 0.86, 0.74, 0.09, (0, 0, 0.045), 0.04, toy(GREEN), "lawn")
+prism(g, [(-0.52, 0.5), (0.52, 0.5), (0.52, 0.59), (0.06, 1.04), (-0.06, 1.04), (-0.52, 0.59)], 0.8, toy(RED), "roof", rd=0.04)
+prism(g, [(-0.36, 0.5), (0.36, 0.5), (0, 0.86)], 0.62, wall, "gable", rd=0.0)
+arch = [(-0.14, 0.0), (0.14, 0.0), (0.14, 0.2)] + [(math.cos(a) * 0.14, 0.2 + math.sin(a) * 0.14) for a in [k / 10 * math.pi for k in range(1, 10)]] + [(-0.14, 0.2)]
+prism(g, [(x * 1.28, z * 1.14) for x, z in arch], 0.03, toy(CREAM), "door frame", rd=0.008, at=(0, -0.305, 0.09))
+prism(g, arch, 0.05, toy(INK, rough=0.4), "door", rd=0.012, at=(0, -0.315, 0.09))
+ball(g, 0.03, (0.07, -0.35, 0.24), toy(GOLD), "knob")
+puck(g, 0.105, 0.04, toy(CREAM), "window frame", rd=0.012, at=(0, -0.385, 0.68), rot=flat)
+puck(g, 0.072, 0.05, toy(BLUE), "window", rd=0.012, at=(0, -0.39, 0.68), rot=flat)
+rbox(g, 0.04, 0.28, 0.28, (0.365, 0.02, 0.32), 0.012, toy(CREAM), "side frame")
+rbox(g, 0.05, 0.2, 0.2, (0.37, 0.02, 0.32), 0.012, toy(BLUE), "side window")
+rbox(g, 0.16, 0.16, 0.32, (0.28, 0.14, 0.9), 0.025, toy(ORANGE), "chimney")
+rbox(g, 0.2, 0.2, 0.07, (0.28, 0.14, 1.06), 0.02, toy(CREAM), "chimney cap")
+stand("town", g, turn=-28)
+
+# boost: a round potion bottle of glowing purple grow tonic, a cork, a leaf and sparkles
+g = []
+tonic = toy("#a34dff", rough=0.15, coat=0.7, glow=0.35)
+vial = toy("#dcc2ff", rough=0.12, coat=0.7, glow=0.25)
+BOTTLE = [(0, 0), (0.2, 0.0), (0.34, 0.06), (0.43, 0.2), (0.44, 0.34), (0.37, 0.5), (0.22, 0.62), (0.13, 0.68), (0.12, 0.8)]
+lathe(g, BOTTLE, [tonic, vial], "bottle",
+      segs=48, pick=lambda c: 0 if c.z < 0.5 else 1)
+hoop(g, 0.135, 0.035, 0.81, vial, "lip")
+lathe(g, [(0, 0.8), (0.1, 0.8), (0.125, 0.96), (0.105, 1.0), (0, 1.0)], toy(STRAW, rough=0.6, coat=0.1), "cork", segs=24)
+for x, z, r in [(0.26, 0.36, 0.045), (0.3, 0.22, 0.03), (0.16, 0.44, 0.025)]:
+    ball(g, r, (x, -math.sqrt(0.44 ** 2 - x * x) + 0.05, z), toy("#e2c2ff", glow=0.6), "bubble")
+leaf_on(g, BOTTLE, 0.36, 0.14, toy(GREEN, glow=0.25), (-0.12, 0.1), math.radians(30))
+tube(g, [(-0.3, -0.21, z) for z in (0.52, 0.58)], 0.024, shine, "shine")
+star = [(math.sin(a) * (0.17 if k % 2 == 0 else 0.055), math.cos(a) * (0.17 if k % 2 == 0 else 0.055)) for k in range(8) for a in [k / 8 * 2 * math.pi]]
+prism(g, star, 0.05, toy(GOLD, glow=0.5), "sparkle", rd=0.012, at=(0.37, -0.2, 0.8))
+prism(g, [(x * 0.5, z * 0.5) for x, z in star], 0.04, toy(GOLD, glow=0.5), "sparkle", rd=0.008, at=(-0.36, -0.2, 0.92))
+stand("boost", g)
+
+# ---------------------------------------------------------------- lights, camera, render each group alone
 world = bpy.data.worlds.new("w")
 scene.world = world
-world.use_nodes = True
-world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.95, 0.93, 0.9, 1)
-world.node_tree.nodes["Background"].inputs["Strength"].default_value = 1.0
-sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
-sun.data.energy = 3.0
-sun.rotation_euler = (math.radians(40), math.radians(-15), math.radians(-35))
-scene.collection.objects.link(sun)
+try:
+    world.use_nodes = True
+except Exception:
+    pass
+sky = world.node_tree.nodes["Background"]
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
 cam.data.type = "ORTHO"
 scene.collection.objects.link(cam)
@@ -251,11 +532,12 @@ scene.camera = cam
 scene.render.engine = "BLENDER_EEVEE"
 scene.render.film_transparent = True
 scene.view_settings.view_transform = "Standard"
-scene.view_settings.exposure = -0.35  # keep white candy stripes off pure white, so they read on cream
-scene.render.resolution_x = scene.render.resolution_y = 128
+scene.render.resolution_x = scene.render.resolution_y = SIZE = 256
 scene.render.image_settings.file_format = "WEBP"
 scene.render.image_settings.color_mode = "RGBA"
-scene.render.image_settings.quality = 90
+scene.eevee.taa_render_samples = 64
+scene.eevee.use_raytracing = True  # soft contact shading where parts meet
+scene.eevee.use_fast_gi = True
 
 everything = [o for grp in icons.values() for o in grp]
 yaw, pitch = math.radians(-60), math.radians(24)
@@ -264,15 +546,64 @@ rot = (-d).to_track_quat("-Z", "Y")
 right = rot @ Vector((1, 0, 0))
 up = rot @ Vector((0, 1, 0))
 
+
+def lamp(name, toward, energy, angle, colour=(1, 1, 1)):
+    """A sun shining from the direction `toward`."""
+    o = bpy.data.objects.new(name, bpy.data.lights.new(name, "SUN"))
+    o.data.energy = energy
+    o.data.angle = math.radians(angle)
+    o.data.color = colour
+    o.rotation_euler = Vector(toward).normalized().to_track_quat("Z", "Y").to_euler()
+    scene.collection.objects.link(o)
+    return o
+
+
+# Candy icons keep the farm's flat look: one sun, bright even sky.
+candy_sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
+candy_sun.data.energy = 3.0
+candy_sun.rotation_euler = (math.radians(40), math.radians(-15), math.radians(-35))
+scene.collection.objects.link(candy_sun)
+# Menu icons: a soft key from the upper left, a warm fill from the lower right, a rim from behind.
+studio = [
+    lamp("key", d * 0.7 - right * 0.8 + up * 0.95, 4.0, 30),
+    lamp("fill", d * 0.8 + right * 0.9 - up * 0.15, 0.4, 60, (1.0, 0.9, 0.8)),
+    lamp("rim", -d * 0.8 + right * 0.6 + up * 0.7, 1.2, 20),
+]
+
+
+def frame_points(grp, exact):
+    """World points to frame: the real surface for menu icons, bounding boxes for candy (as before)."""
+    if not exact:
+        return [o.matrix_world @ Vector(c) for o in grp for c in o.bound_box]
+    dg = bpy.context.evaluated_depsgraph_get()
+    pts = []
+    for o in grp:
+        e = o.evaluated_get(dg)
+        me = e.to_mesh()
+        pts += [e.matrix_world @ v.co for v in me.vertices]
+        e.to_mesh_clear()
+    return pts
+
+
 for name, grp in icons.items():
+    toy_look = name in menu
     for o in everything:
         o.hide_render = o not in grp
+    candy_sun.hide_render = toy_look
+    for o in studio:
+        o.hide_render = not toy_look
+    sky.inputs["Color"].default_value = (1.0, 0.96, 0.9, 1) if toy_look else (0.95, 0.93, 0.9, 1)
+    sky.inputs["Strength"].default_value = 0.3 if toy_look else 1.0
+    # candy: keep white stripes off pure white, so they read on cream
+    scene.view_settings.exposure = 0.0 if toy_look else -0.35
+    scene.render.image_settings.quality = 88 if toy_look else 90
     bpy.context.view_layer.update()
-    pts = [o.matrix_world @ Vector(c) for o in grp for c in o.bound_box]
+    pts = frame_points(grp, toy_look)
     xs = [p.dot(right) for p in pts]
     ys = [p.dot(up) for p in pts]
     cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
-    size = max(max(xs) - min(xs), max(ys) - min(ys)) * 1.12
+    extent = max(max(xs) - min(xs), max(ys) - min(ys))
+    size = extent / 0.86 if toy_look else extent * 1.12  # menu icons fill 86% of the canvas
     centre = sum(pts, Vector()) / len(pts)
     depth = centre.dot(d)
     cam.location = right * cx + up * cy + d * (depth + 10)
@@ -281,21 +612,33 @@ for name, grp in icons.items():
     scene.render.filepath = os.path.join(OUT, f"{name}.webp")
     bpy.ops.render.render(write_still=True)
 
-# Contact sheet for review: every icon in a row.
-for o in everything:
-    o.hide_render = False
-for k, (name, grp) in enumerate(icons.items()):
-    off = right * ((k % 7) * 1.3) - up * ((k // 7) * 1.3)
-    for o in grp:
-        o.location += off
-bpy.context.view_layer.update()
-pts = [o.matrix_world @ Vector(c) for o in everything for c in o.bound_box]
-xs = [p.dot(right) for p in pts]
-ys = [p.dot(up) for p in pts]
-cam.location = right * (min(xs) + max(xs)) / 2 + up * (min(ys) + max(ys)) / 2 + d * 20
-cam.data.ortho_scale = max(max(xs) - min(xs), max(ys) - min(ys)) * 1.05
-scene.render.resolution_x, scene.render.resolution_y = 1400, 420
-scene.render.film_transparent = False
-scene.render.image_settings.file_format = "PNG"
-scene.render.filepath = os.path.join(HERE, "renders", "icons.png")
-bpy.ops.render.render(write_still=True)
+# Contact sheet for review, on the cream of the buttons: the candy in a row, then the menu icons.
+def pixels(name, size):
+    img = bpy.data.images.load(os.path.join(OUT, f"{name}.webp"), check_existing=False)
+    a = np.empty(SIZE * SIZE * 4, np.float32)
+    img.pixels.foreach_get(a)
+    a = a.reshape(SIZE, SIZE, 4)
+    k = SIZE // size
+    a[..., :3] *= a[..., 3:]
+    a = a.reshape(size, k, size, k, 4).mean(axis=(1, 3))
+    return a
+
+
+candy = [n for n in icons if n not in menu]
+W, H = 1280, 128 + 2 * SIZE
+sheet = np.empty((H, W, 3), np.float32)
+sheet[:] = srgb("#fff1d8")
+cells = [(n, 128, k * 128, 0) for k, n in enumerate(candy)] + [(n, SIZE, 128 + (k % 4) * 288, 128 + (k // 4) * SIZE) for k, n in enumerate(menu)]
+for n, size, x, y in cells:
+    a = pixels(n, size)
+    y0 = H - y - size  # image rows run bottom to top
+    sheet[y0 : y0 + size, x : x + size] = sheet[y0 : y0 + size, x : x + size] * (1 - a[..., 3:]) + a[..., :3]
+    if n in menu:
+        solid_px = np.argwhere(a[..., 3] > 0.5)
+        span = (solid_px.max(axis=0) - solid_px.min(axis=0) + 1).max() / size
+        print(f"{n}: fills {span:.0%}, {os.path.getsize(os.path.join(OUT, n + '.webp')) / 1024:.1f} KB")
+out = bpy.data.images.new("sheet", W, H, alpha=False)
+out.pixels.foreach_set(np.dstack([sheet, np.ones((H, W, 1), np.float32)]).ravel())
+out.filepath_raw = os.path.join(HERE, "renders", "icons.png")
+out.file_format = "PNG"
+out.save()

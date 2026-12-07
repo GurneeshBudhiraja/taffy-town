@@ -9,6 +9,7 @@ import {
   CANDY,
   CANDIES,
   FERTILISER_PRICE,
+  LEVEL_XP,
   plotPrice,
   type CandyId,
 } from "../../shared/farm/candies";
@@ -40,8 +41,8 @@ import { onSound, setSound, sfx, soundOn } from "./sound";
 import { Intro } from "./intro";
 import { Visit } from "./town";
 import type { AwaySummary } from "../../shared/farm/api";
-import { Bay, TruckSheet } from "./trucks";
-import { secs } from "./util";
+import { Bay, TruckSheet, truckName } from "./trucks";
+import { count, featuredLand, secs, span } from "./util";
 
 const params = new URLSearchParams(location.search);
 // Alternative looks for comparison (?skin=dark or ?skin=shop); the cream look is the default.
@@ -143,6 +144,17 @@ export const App = () => {
       toast(`u/${lastHelp.by} watered one of your plots!`, "good");
     if (ready) helpsSeen.current = at;
   }, [lastHelp, ready]);
+  // Someone bought from your stall while you are playing: say so at once (the bell keeps the list).
+  const salesSeen = useRef<number | null>(null);
+  const lastSale = farm?.sales.reduce<Farm["sales"][number] | null>((a, x) => (!a || x.at > a.at ? x : a), null) ?? null;
+  useEffect(() => {
+    const at = lastSale?.at ?? 0;
+    if (salesSeen.current !== null && at > salesSeen.current && lastSale) {
+      toast(`u/${lastSale.buyer} bought ${count(lastSale.q, CANDY[lastSale.c].name, true)}: +${lastSale.coins} coins`, "good");
+      sfx("coins");
+    }
+    if (ready) salesSeen.current = at;
+  }, [lastSale, ready]);
   const away: AwaySummary | null = ready && !awaySeen ? store.back : null;
   useEffect(() => {
     // After the intro, so the toast is not hidden under it.
@@ -196,43 +208,60 @@ export const App = () => {
     <>
     <div className={`cf ${entering ? "entering" : ""} ${farm.basket.length ? "has-basket" : ""} ${step && introDone && !away && !sheet && !rush && !market ? "guide-on" : ""} ${step?.focus && "ui" in step.focus ? `guide-${step.focus.ui}` : ""}`}>
       <header className="cf-hud">
-        <SoundButton />
+        <div className="cf-hud-l">
+          <Level farm={farm} say={toast} />
+          <SoundButton />
+        </div>
         <span />
         <div className="cf-hud-r">
-          <button type="button" className="cf-bell" aria-label={farm.unread ? `${farm.unread} new sales` : "News"} onClick={() => setSheet({ k: "news" })}>
-            <MenuIcon name="bell" size={26} />
+          <button
+            type="button"
+            className="cf-bell"
+            aria-label={farm.unread ? `News: ${farm.unread} new` : "News"}
+            onClick={() => {
+              // Nothing to read yet: a short note instead of an empty panel over the farm.
+              if (!farm.sales.length && !(farm.helps ?? []).length) toast("No news yet. Sales from your stall show up here.");
+              else setSheet({ k: "news" });
+            }}
+          >
+            <MenuIcon name="bell" size={30} />
             {farm.unread > 0 && <i className="cf-badge">{farm.unread}</i>}
           </button>
           <div key={coinBump} className="cf-coins cf-bump">
-            <Coin size={22} />
+            <Coin size={30} />
             <b>{farm.coins}</b>
           </div>
         </div>
       </header>
+      {farm.stats.delivered > 0 && !rush && !market && <Goal farm={farm} open={(x, y) => setSheet({ k: "buy", x, y })} />}
 
       {/* Shops and stores: a column on the left, out of the way of the land. */}
         <nav className="cf-menu" aria-label="Menu">
           <button type="button" onClick={() => setSheet({ k: "seeds" })}>
-            <MenuIcon name="seeds" size={30} />
+            <MenuIcon name="seeds" size={44} />
             <span>Seeds</span>
           </button>
           <button type="button" onClick={() => setSheet({ k: "pantry" })}>
-            <MenuIcon name="pantry" size={30} />
+            <MenuIcon name="pantry" size={44} />
             <span>Pantry</span>
           </button>
           <button type="button" onClick={() => setMarket(true)}>
-            <MenuIcon name="stall" size={30} />
+            <MenuIcon name="stall" size={44} />
             <span>Market</span>
           </button>
           <button type="button" className="cf-menu-rush" onClick={() => setRush(true)}>
-            <MenuIcon name="rush" size={30} />
+            <MenuIcon name="rush" size={44} />
             <span>{today?.result ? `★${today.result.stars}` : "Rush"}</span>
-            {today && !today.result && <i className="cf-dot" aria-label="Not played today" />}
+            {today && !today.result && (
+              <i className="cf-badge" aria-label="One Daily Rush to play today">
+                1
+              </i>
+            )}
           </button>
         </nav>
 
       {/* The Daily Rush has its own field; while it is being played the farm's field is put away. */}
-      {!rushPlaying && !visiting && <Field st={store} farm={farm} now={now} pops={pops} onSheet={setSheet} glide={entering} focus={step?.focus && "plot" in step.focus ? step.focus.plot : null} />}
+      {!rushPlaying && !visiting && <Field st={store} farm={farm} now={now} pops={pops} onSheet={setSheet} glide={entering} focus={step?.focus && "plot" in step.focus ? step.focus.plot : null} lane={step && introDone && !away ? 104 : 0} />}
 
       {step ? (
         introDone && !away && !sheet && !rush && !market && <Guide step={step} finish={tour ? guide.finish : tips.dismiss} ok={tour ? "Thanks, Granny!" : "Got it"} />
@@ -280,10 +309,13 @@ export const App = () => {
             onClick={(e) => e.stopPropagation()}
             role="dialog"
           >
-            <i className="cf-grab" />
-            <button type="button" className="cf-close" aria-label="Close" onClick={() => setSheet(null)}>
-              ×
-            </button>
+            <header className="cf-win-h">
+              <b className="ol">{sheetTitle(sheet, farm)}</b>
+              <button type="button" className="cf-close" aria-label="Close" onClick={() => setSheet(null)}>
+                <span className="ol">×</span>
+              </button>
+            </header>
+            <div className="cf-win-b">
             {sheet.k === "seeds" && <SeedsSheet farm={farm} />}
             {sheet.k === "pantry" && <PantrySheet farm={farm} sell={() => { setSheet(null); setMarket(true); }} />}
             {sheet.k === "news" && <NewsSheet farm={farm} />}
@@ -316,12 +348,73 @@ export const App = () => {
                 close={() => setSheet(null)}
               />
             )}
+            </div>
           </div>
         </div>
       )}
     </div>
     {intro}
     </>
+  );
+};
+
+/** What a panel's header says. */
+const sheetTitle = (sheet: NonNullable<Sheet>, farm: Farm): string => {
+  if (sheet.k === "seeds") return "Seeds";
+  if (sheet.k === "pantry") return "Pantry";
+  if (sheet.k === "news") return "News";
+  if (sheet.k === "buy") return "New plot";
+  if (sheet.k === "truck") return truckName(sheet.id);
+  const p = farm.plots[sheet.i];
+  return p ? CANDY[p.candy].name : "Plot";
+};
+
+/**
+ * Your level, top left: a star with the number and a bar that fills as you deliver crates. Seeds
+ * unlock by level, so the player must be able to see where they stand. A tap says what is left.
+ */
+const Level = ({ farm, say }: { farm: Farm; say: (text: string) => void }) => {
+  const lv = level(farm);
+  const from = LEVEL_XP[lv - 1] ?? 0;
+  const to = LEVEL_XP[lv];
+  const left = to === undefined ? 0 : Math.max(0, to - farm.xp);
+  const k = to === undefined ? 1 : (farm.xp - from) / (to - from);
+  return (
+    <button
+      type="button"
+      className="cf-level"
+      aria-label={to === undefined ? `Level ${lv}` : `Level ${lv}: ${left} more to level ${lv + 1}`}
+      onClick={() => say(to === undefined ? `Level ${lv}: the top level!` : `Level ${lv}. Deliver ${count(left, "crate", true)} more to reach level ${lv + 1}.`)}
+    >
+      <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true">
+        <path d="M24 3.5l6 12.4 13.6 1.8-10 9.5 2.5 13.5L24 34.1l-12.1 6.6 2.5-13.5-10-9.5L18 15.9z" fill="#3fa9f5" stroke="#12406e" strokeWidth="3.2" strokeLinejoin="round" />
+        <path d="M24 9.5l4.2 8.7 9.4 1.2-6.9 6.5" fill="none" stroke="#bfe6ff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" opacity="0.8" />
+      </svg>
+      <i className="ol">{lv}</i>
+      <span>
+        <u style={{ width: `${Math.round(Math.min(1, Math.max(0, k)) * 100)}%` }} />
+      </span>
+    </button>
+  );
+};
+
+/**
+ * What you are saving for: the next plot. A bar under the coins fills as you earn; it turns green
+ * when you can pay, and a tap opens the plot's card.
+ */
+const Goal = ({ farm, open }: { farm: Farm; open: (x: number, y: number) => void }) => {
+  const lot = featuredLand(farm);
+  if (!lot) return null;
+  const price = plotPrice(farm.plots.length + 1);
+  const can = farm.coins >= price;
+  return (
+    <button type="button" className={`cf-goal ${can ? "can" : ""}`} aria-label={can ? "You can buy a new plot" : `New plot: ${farm.coins} of ${price} coins`} onClick={() => open(lot.x, lot.y)}>
+      <i>+</i>
+      <span>
+        <u style={{ width: `${Math.min(100, (farm.coins / price) * 100)}%` }} />
+        <b className="ol">{can ? "New plot!" : `${farm.coins}/${price}`}</b>
+      </span>
+    </button>
   );
 };
 
@@ -441,7 +534,6 @@ const SeedsSheet = ({ farm }: { farm: Farm }) => {
   const later = CANDIES.filter((c) => !shown.includes(c));
   return (
     <>
-      <h2>Seeds</h2>
       <div className="cf-tiles">
         {shown.map((c) => {
           const open = farm.unlocked.includes(c.id);
@@ -499,14 +591,14 @@ const PantrySheet = ({ farm, sell }: { farm: Farm; sell: () => void }) => {
   const [open, setOpen] = useState<CandyId | null>(null);
   return (
     <>
-      <h2>Pantry</h2>
-      <p className="cf-sub">Candy here stays fresh. Vans take from it first.</p>
+      <p className="cf-sub">Stays fresh here. Vans load from here first.</p>
       <div className="cf-tiles">
         {rows.map((c) => {
           const n = farm.pantry[c.id] ?? 0;
           const on = open === c.id;
           return (
             <div key={c.id} className={`cf-tile jar ${on ? "on" : ""}`} onClick={() => setOpen(on ? null : c.id)}>
+              <b>{c.name}</b>
               <span className="cf-tile-art">
                 <CandyArt c={c.id} size={54} />
               </span>
@@ -525,9 +617,7 @@ const PantrySheet = ({ farm, sell }: { farm: Farm; sell: () => void }) => {
                   </button>
                 </span>
               ) : (
-                <small>
-                  {c.name} · <u>Sell</u>
-                </small>
+                <span className="cf-tile-buy alt">Sell</span>
               )}
             </div>
           );
@@ -571,13 +661,12 @@ const PlotSheet = ({
       <div className="cf-plothead">
         <CandyArt c={p.candy} size={60} />
         <div>
-          <h2>{c.name}</h2>
           <small>
             {p.stage === "empty" && (seeds ? `×${seeds} seeds` : "Out of seeds")}
             {p.stage === "dry" && "Needs water"}
             {p.stage === "growing" && !ripe && (
               <>
-                <Clock size={13} /> {secs((p.readyAt ?? now) - now)}
+                <Clock size={15} /> {span((p.readyAt ?? now) - now)}
                 {p.fert ? " · boosted" : ""}
               </>
             )}
@@ -650,7 +739,6 @@ const BuySheet = ({
   const short = farm.coins < price;
   return (
     <>
-      <h2>New plot</h2>
       <div className="cf-tiles small">
         {farm.unlocked.map((id) => (
           <button type="button" key={id} className={`cf-tile pick ${pick === id ? "on" : ""}`} onClick={() => setPick(id)} aria-pressed={pick === id}>
@@ -699,7 +787,7 @@ const SoundButton = () => {
         if (!on) sfx("tap");
       }}
     >
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" />
         {on ? <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" /> : <path d="M17 9l5 6M22 9l-5 6" />}
       </svg>

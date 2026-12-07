@@ -88,13 +88,13 @@ export const guideStep = (
       : f.stats.harvested > 0
         ? {
             id: "more",
-            say: `The van needs more ${name}s. Sow the plot with the arrow again.`,
+            say: `The van needs more ${name}s. Sow the ringed plot again.`,
             pose: "point",
             focus: { plot: empty.i },
           }
         : {
             id: "plant",
-            say: `Hello, dear! I'm Granny Taffy. That van wants ${name}s. Tap the plot with the arrow to sow some.`,
+            say: `Hello, dear! I'm Granny Taffy. That van wants ${name}s. Tap the ringed plot to sow some.`,
             pose: "talk",
             focus: { plot: empty.i },
           };
@@ -188,7 +188,7 @@ const TIPS: { id: string; when: (s: TipState) => boolean; say: (s: TipState) => 
   {
     id: "land",
     when: (s) => s.farm.stats.delivered > 0 && s.farm.plots.length === 4 && s.farm.coins >= plotPrice(5),
-    say: () => `You can afford more land, dear. Tap a sign at the edge of the farm (${plotPrice(5)} coins).`,
+    say: () => `You can afford more land, dear. Tap the green plus beside your plots (${plotPrice(5)} coins).`,
     pose: "point",
   },
   {

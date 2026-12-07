@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { CandyId } from '../../../shared/farm/candies';
 import type { ModelName } from './models';
 
-export type Kind = ModelName | 'ownTop' | 'ownSide' | 'lockTop' | 'lockSide';
+export type Kind = ModelName | 'ownTop' | 'ownSide' | 'lockTop' | 'lot';
 
 export const WHITE = new THREE.Color('#ffffff');
 const C = (hex: string) => new THREE.Color(hex);

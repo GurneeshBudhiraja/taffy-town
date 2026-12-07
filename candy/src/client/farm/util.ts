@@ -5,6 +5,15 @@ export const secs = (ms: number): string => {
   return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s}s`;
 };
 
+/** Time left the way builder games write it: "45s", "2m 20s", "1h 5m". */
+export const span = (ms: number): string => {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  if (s < 60) return `${s}s`;
+  if (s < 3600) return s % 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s / 60}m`;
+  const m = Math.floor((s % 3600) / 60);
+  return m ? `${Math.floor(s / 3600)}h ${m}m` : `${Math.floor(s / 3600)}h`;
+};
+
 /** What a tap or swipe does to a plot right now. */
 export const toolFor = (f: Farm, p: Plot, now: number): 'plant' | 'water' | 'harvest' | null => {
   if (p.stage === 'empty') return (f.seeds[p.candy] ?? 0) > 0 ? 'plant' : null;

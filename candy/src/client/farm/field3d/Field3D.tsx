@@ -10,10 +10,10 @@ import { plotPrice } from '../../../shared/farm/candies';
 import { CandyArt, Coin, Drop } from '../art';
 import type { Pop, Sheet } from '../App';
 import type { FarmLike } from '../store';
-import { featuredLand, secs, toolFor } from '../util';
+import { featuredLand, span, toolFor } from '../util';
 import { sfx } from '../sound';
 import { loadModels } from './models';
-import { FarmScene } from './scene';
+import { FarmScene, growth } from './scene';
 
 const STATS = new URLSearchParams(location.search).has('stats');
 type Tool = 'plant' | 'water' | 'harvest';
@@ -28,6 +28,7 @@ export const Field = ({
   focus = null,
   readOnly = false,
   onPlotTap,
+  lane = 0,
 }: {
   st: FarmLike;
   farm: Farm;
@@ -42,6 +43,8 @@ export const Field = ({
   readOnly?: boolean;
   /** Read-only farms: a tap on a plot (used to water a neighbour's dry plot). */
   onPlotTap?: (i: number) => void;
+  /** Extra room (px) to keep clear above the vans while Granny talks there. */
+  lane?: number;
 }) => {
   const box = useRef<HTMLDivElement>(null);
   const trailCv = useRef<HTMLCanvasElement>(null);
@@ -77,6 +80,10 @@ export const Field = ({
   useEffect(() => {
     scene?.setFarm(farm, build, !readOnly);
   }, [scene, farm, build, readOnly]);
+
+  useEffect(() => {
+    scene?.setLane(lane);
+  }, [scene, lane]);
 
   const glided = useRef(false);
   useEffect(() => {
@@ -278,35 +285,42 @@ export const Field = ({
       // Someone else's farm: only what you can do there (water a thirsty plot); no timers.
       if (p.stage === 'dry' && onPlotTap)
         el = (
-          <span className="b3 water">
-            <Drop size={18} />
+          <span className="b3 act water">
+            <Drop size={26} />
           </span>
         );
     } else if (p.stage === 'empty') {
+      // Bare soil: the candy this bed grows, with a plus. Greyed when you are out of its seeds.
       const none = (farm.seeds[p.candy] ?? 0) < 1;
       el = (
-        <span className={`b3 seed ${none ? 'none' : ''}`} data-tool={none ? undefined : 'plant'}>
-          <CandyArt c={p.candy} size={26} />
+        <span className={`b3 act seed ${none ? 'none' : ''}`} data-tool={none ? undefined : 'plant'}>
+          <CandyArt c={p.candy} size={28} />
+          <i className="b3-plus">{none ? '0' : '+'}</i>
         </span>
       );
     } else if (p.stage === 'dry') {
       el = (
-        <span className="b3 water" data-tool="water">
-          <Drop size={18} />
+        <span className="b3 act water" data-tool="water">
+          <Drop size={26} />
         </span>
       );
     } else if (!ripe) {
-      el = <span className={`b3 time ${p.fert ? 'fert' : ''}`}>{secs((p.readyAt ?? now) - now)}</span>;
-    } else if (p.melt !== undefined && p.melt <= 10) {
+      // Growing: the time left over a bar that fills as the candy grows.
       el = (
-        <span className="b3 melt" data-tool="harvest">
-          Melting {Math.ceil(p.melt)}s
+        <span className={`b3t ${p.fert ? 'fert' : ''}`}>
+          <b className="ol">{span((p.readyAt ?? now) - now)}</b>
+          <i>
+            <u style={{ width: `${Math.round(growth(p, now) * 100)}%` }} />
+          </i>
         </span>
       );
     } else if (build) {
+      // Ripe: the candy itself in a gold bubble that hops; in its last seconds it turns red and counts down.
+      const melting = p.melt !== undefined && p.melt <= 10;
       el = (
-        <span className="b3 pick" data-tool="harvest">
-          <PickIcon />
+        <span className={`b3 act pick ${melting ? 'melt' : ''}`} data-tool="harvest">
+          <CandyArt c={p.candy} size={30} />
+          {melting && <em className="ol">{Math.ceil(p.melt ?? 0)}</em>}
         </span>
       );
     }
@@ -346,12 +360,9 @@ export const Field = ({
       el: (
         <span className={`cf-sale ${farm.coins >= price ? 'can' : ''}`}>
           <i>+</i>
-          <span>
-            New plot
-            <small>
-              <Coin size={14} /> {price}
-            </small>
-          </span>
+          <small className="ol">
+            <Coin size={16} /> {price}
+          </small>
         </span>
       ),
     });
@@ -385,16 +396,6 @@ const Stats = ({ scene }: { scene: FarmScene }) => {
     </div>
   );
 };
-
-/** A small basket: drag it across ripe crops to pick them all. */
-const PickIcon = () => (
-  <svg width="20" height="18" viewBox="0 0 20 18" aria-hidden="true">
-    <path d="M5 7 Q10 -1 15 7" fill="none" stroke="#b7713a" strokeWidth="2.2" strokeLinecap="round" />
-    <path d="M1.5 7h17l-2.2 9.2a1.6 1.6 0 0 1-1.6 1.3H5.3a1.6 1.6 0 0 1-1.6-1.3z" fill="#e89a52" />
-    <path d="M1.5 7h17v2.4h-17z" fill="#c97a38" />
-    <path d="M7 11v4M10 11v4M13 11v4" stroke="#c97a38" strokeWidth="1.4" strokeLinecap="round" />
-  </svg>
-);
 
 const TRAIL = { harvest: "255, 250, 235", water: "120, 190, 255", plant: "232, 205, 150" } as const;
 const TRAIL_MS = 260;
