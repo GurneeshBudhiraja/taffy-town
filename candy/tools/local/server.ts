@@ -8,6 +8,7 @@
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { networkInterfaces } from 'node:os';
 import { Hono } from 'hono';
 import { buildApp } from '../../src/server/app';
 import { todayUTC, type PostData } from '../../src/shared/core';
@@ -43,6 +44,19 @@ root.get('/local/posts', async (c) => {
   });
   return c.json(out);
 });
+root.get('/', (c) => c.redirect('/phone.html'));
+// Local-only page: the game inside a phone-sized frame, as it opens in the Reddit app.
+root.get('/phone.html', async (c) => {
+  const { readFile } = await import('node:fs/promises');
+  return c.html(await readFile(new URL('./phone.html', import.meta.url), 'utf8'));
+});
+// Changes whenever the client is rebuilt, so the phone page can reload itself.
+root.get('/local/build', async (c) => {
+  const { readdir, stat } = await import('node:fs/promises');
+  const names = await readdir('./dist/client').catch(() => [] as string[]);
+  const times = await Promise.all(names.map((n) => stat(`./dist/client/${n}`).then((s) => s.mtimeMs, () => 0)));
+  return c.json({ at: Math.max(0, ...times), lan: lanAddress() });
+});
 // Local-only page that shows the looks side by side.
 root.get('/looks.html', async (c) => {
   const { readFile } = await import('node:fs/promises');
@@ -52,6 +66,21 @@ root.all('/api/*', (c) => api.fetch(c.req.raw));
 root.all('/internal/*', (c) => api.fetch(c.req.raw));
 root.use('/*', serveStatic({ root: './dist/client' }));
 
-const port = Number(process.argv[2] ?? 5210);
-serve({ fetch: root.fetch, port });
-console.log(`local candy farm on http://localhost:${port}/game.html?u=alice  (card: splash.html)`);
+const port = Number(process.argv.find((a) => /^\d+$/.test(a)) ?? 5210);
+serve({ fetch: root.fetch, port, hostname: '0.0.0.0' });
+console.log(`local candy farm on http://localhost:${port}/game.html?u=alice  (card: splash.html, phone view: phone.html)`);
+const lan = lanAddress();
+if (lan) console.log(`on a phone on the same Wi-Fi: http://${lan}:${port}/game.html?u=alice`);
+
+// --watch rebuilds the client whenever a source file changes.
+if (process.argv.includes('--watch')) {
+  const { spawn } = await import('node:child_process');
+  const child = spawn('npx', ['vite', 'build', '--watch'], { stdio: 'inherit' });
+  process.on('exit', () => child.kill());
+}
+
+function lanAddress(): string | null {
+  for (const list of Object.values(networkInterfaces()))
+    for (const a of list ?? []) if (a.family === 'IPv4' && !a.internal) return a.address;
+  return null;
+}

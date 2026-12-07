@@ -15,6 +15,7 @@
     "test:types": "tsc --build",
     "test:unit": "tsx --test \"src/**/*.test.ts\"",
     "local": "tsx tools/local/server.ts",
+    "phone": "tsx tools/local/server.ts 5210 --watch",
     "typecheck": "tsc --build",
     "farm3d": "vite --config tools/farm3d/vite.config.ts"
   },
