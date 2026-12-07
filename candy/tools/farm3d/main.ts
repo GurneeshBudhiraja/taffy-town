@@ -13,6 +13,8 @@ const GROW_MS = 15000;
 const CAM_DIR = new THREE.Vector3(1, 0, 1).normalize(); // camera sits on the diagonal
 const FACE_CAM = Math.atan2(CAM_DIR.x, CAM_DIR.z); // turns +z toward the camera
 const PITCH = THREE.MathUtils.degToRad(50);
+/** Two looks to compare: chunky low-poly (default) or the smoother, textured one (?look=polished). */
+const LOW = new URLSearchParams(location.search).get('look') !== 'polished';
 
 // ---------- seeded random ----------
 const rng = (seed: number) => () => {
@@ -167,7 +169,34 @@ const sugarTex = tex(
 // ---------- materials ----------
 const ownTex = tex(512, soilDraw('#6a3519', '#4a210c', '#7c4221', '#9a5a2f', true, 3));
 const lockTex = tex(512, soilDraw('#a5703f', '#86552c', '#b17c49', '#c99a62', false, 4));
-const MAT = {
+const flat = (color: string, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.85, ...extra });
+const pinwheel = (color: string): THREE.CanvasTexture =>
+  tex(128, (g, n) => {
+    g.fillStyle = '#fffaf2';
+    g.fillRect(0, 0, n, n);
+    g.fillStyle = color;
+    for (let k = 0; k < 10; k += 2) {
+      g.beginPath();
+      g.moveTo(n / 2, n / 2);
+      g.arc(n / 2, n / 2, n, (k / 10) * Math.PI * 2, ((k + 1) / 10) * Math.PI * 2);
+      g.fill();
+    }
+  });
+const MAT_LOW = {
+  own: flat('#7b3f1d', { roughness: 1 }),
+  lock: flat('#cf8c50', { roughness: 1 }),
+  ownSide: flat('#55290f', { roughness: 1 }),
+  lockSide: flat('#a0653a', { roughness: 1 }),
+  crumb: flat('#ffffff', { roughness: 1 }),
+  grass: flat('#63d63b', { roughness: 1 }),
+  blade: flat('#ffffff'),
+  leaf: flat('#2fd35e', { roughness: 0.6 }),
+  stick: flat('#fffaf0'),
+  post: flat('#c98a4b'),
+  board: flat('#fff4e0'),
+  gold: flat('#ffc531', { metalness: 0.4, roughness: 0.45 }),
+};
+const MAT_POLISHED = {
   own: new THREE.MeshStandardMaterial({ map: ownTex, bumpMap: ownTex, bumpScale: 1.2, roughness: 0.95 }),
   lock: new THREE.MeshStandardMaterial({ map: lockTex, bumpMap: lockTex, bumpScale: 1.6, roughness: 0.95 }),
   ownSide: new THREE.MeshStandardMaterial({ color: '#4d250f', roughness: 0.95 }),
@@ -181,15 +210,21 @@ const MAT = {
   board: new THREE.MeshStandardMaterial({ color: '#fff4e0', roughness: 0.6 }),
   gold: new THREE.MeshStandardMaterial({ color: '#ffc531', metalness: 1, roughness: 0.25 }),
 };
+const MAT = LOW ? MAT_LOW : MAT_POLISHED;
 const LOLLI = ['#ff3d8b', '#14c4d6', '#ffa114', '#9b5cff'].map((c) => {
+  if (LOW) {
+    const cap = new THREE.MeshStandardMaterial({ map: pinwheel(c), flatShading: true, roughness: 0.5 });
+    return [flat(c, { roughness: 0.5 }), cap, cap];
+  }
   const swirl = swirlTex(c);
   const cap = new THREE.MeshPhysicalMaterial({ map: swirl, roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05 });
   const side = new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05 });
   return [side, cap, cap];
 });
-const GUM = ['#ff2a3d', '#ff8a00', '#39d12f', '#a43dff', '#ffd400'].map(
-  (c) =>
-    new THREE.MeshPhysicalMaterial({
+const GUM = ['#ff2a3d', '#ff8a00', '#39d12f', '#a43dff', '#ffd400'].map((c) =>
+  LOW
+    ? flat(c, { roughness: 0.55 })
+    : new THREE.MeshPhysicalMaterial({
       color: c,
       roughness: 0.45,
       bumpMap: sugarTex,
@@ -205,7 +240,7 @@ const GUM = ['#ff2a3d', '#ff8a00', '#39d12f', '#a43dff', '#ffd400'].map(
 // ---------- geometry ----------
 const tilledHeight = (x: number, z: number): number => {
   const edge = THREE.MathUtils.smoothstep(S / 2 - Math.max(Math.abs(x), Math.abs(z)), 0, 0.14);
-  const ridge = 0.06 * Math.pow(0.5 + 0.5 * Math.cos((2 * Math.PI * z) / ROW), 1.6) - 0.02;
+  const ridge = (LOW ? 0.13 : 0.06) * Math.pow(0.5 + 0.5 * Math.cos((2 * Math.PI * z) / ROW), 1.6) - (LOW ? 0.04 : 0.02);
   const n = 0.004 * Math.sin(x * 9.3 + z * 2.1) + 0.003 * Math.sin(x * 17.7 - z * 13.3);
   return (ridge + n) * edge;
 };
@@ -214,10 +249,17 @@ const lockedHeight = (x: number, z: number): number => {
   return (0.012 * Math.sin(x * 4.1 + z * 2.3) + 0.01 * Math.sin(x * 9.7 - z * 8.1)) * edge;
 };
 const topGeo = (h: (x: number, z: number) => number): THREE.BufferGeometry => {
-  const g = new THREE.PlaneGeometry(S - 0.05, S - 0.05, 48, 48);
+  const g = LOW ? new THREE.PlaneGeometry(S - 0.05, S - 0.05, 6, 12) : new THREE.PlaneGeometry(S - 0.05, S - 0.05, 48, 48);
   g.rotateX(-Math.PI / 2);
   const p = g.attributes.position as THREE.BufferAttribute;
-  for (let k = 0; k < p.count; k++) p.setY(k, h(p.getX(k), p.getZ(k)));
+  for (let k = 0; k < p.count; k++) {
+    const x = p.getX(k);
+    const z = p.getZ(k);
+    // low poly: knock inner points about a little so the facets catch the light
+    const inner = Math.abs(x) < S / 2 - 0.1 && Math.abs(z) < S / 2 - 0.1;
+    const j = LOW && inner ? Math.sin(x * 12.9898 + z * 78.233) * 0.018 : 0;
+    p.setY(k, h(x, z) + j);
+  }
   g.computeVertexNormals();
   return g;
 };
@@ -237,16 +279,17 @@ const GEO = {
     });
     return mergeAll(parts);
   })(),
-  leaf: new THREE.SphereGeometry(1, 16, 10),
-  stick: new THREE.CylinderGeometry(0.02, 0.02, 1, 8).translate(0, 0.5, 0),
-  disc: new THREE.CylinderGeometry(0.21, 0.21, 0.075, 40).rotateX(Math.PI / 2),
+  leaf: LOW ? new THREE.SphereGeometry(1, 5, 3) : new THREE.SphereGeometry(1, 16, 10),
+  stick: new THREE.CylinderGeometry(0.022, 0.022, 1, LOW ? 5 : 8).translate(0, 0.5, 0),
+  disc: new THREE.CylinderGeometry(0.21, 0.21, 0.075, LOW ? 10 : 40).rotateX(Math.PI / 2),
   gum: (() => {
     const pts: THREE.Vector2[] = [new THREE.Vector2(0, 0)];
-    for (let k = 0; k <= 16; k++) {
-      const t = k / 16;
+    const steps = LOW ? 4 : 16;
+    for (let k = 0; k <= steps; k++) {
+      const t = k / steps;
       pts.push(new THREE.Vector2(0.13 * Math.pow(1 - Math.pow(t, 2.2), 0.55) * (1 - 0.12 * t) + 0.0001, 0.16 * t));
     }
-    return new THREE.LatheGeometry(pts, 32);
+    return new THREE.LatheGeometry(pts, LOW ? 7 : 32);
   })(),
 };
 
@@ -375,7 +418,7 @@ const crumbs = (r: () => number, top: number, h: (x: number, z: number) => numbe
   for (let k = 0; k < count; k++) {
     const x = (r() - 0.5) * (S - 0.15);
     const z = (r() - 0.5) * (S - 0.15);
-    const s = 0.015 + r() * r() * 0.04;
+    const s = LOW ? 0.03 + r() * r() * 0.05 : 0.015 + r() * r() * 0.04;
     q.setFromEuler(new THREE.Euler(r() * 6, r() * 6, r() * 6));
     m.compose(new THREE.Vector3(x, top + h(x, z) + s * 0.3, z), q, new THREE.Vector3(s, s * (0.6 + r() * 0.4), s));
     im.setMatrixAt(k, m);
@@ -386,13 +429,13 @@ const crumbs = (r: () => number, top: number, h: (x: number, z: number) => numbe
 
 const lockSign = (): THREE.Group => {
   const g = new THREE.Group();
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.62, 10), MAT.post);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.62, LOW ? 5 : 10), MAT.post);
   post.position.y = 0.31;
-  const board = new THREE.Mesh(new RoundedBoxGeometry(0.56, 0.4, 0.07, 3, 0.04), MAT.board);
+  const board = new THREE.Mesh(LOW ? new THREE.BoxGeometry(0.56, 0.4, 0.07) : new RoundedBoxGeometry(0.56, 0.4, 0.07, 3, 0.04), MAT.board);
   board.position.y = 0.68;
-  const body = new THREE.Mesh(new RoundedBoxGeometry(0.22, 0.17, 0.09, 3, 0.035), MAT.gold);
+  const body = new THREE.Mesh(LOW ? new THREE.BoxGeometry(0.22, 0.17, 0.09) : new RoundedBoxGeometry(0.22, 0.17, 0.09, 3, 0.035), MAT.gold);
   body.position.set(0, 0.64, 0.07);
-  const shackle = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.018, 8, 18, Math.PI), MAT.gold);
+  const shackle = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.02, LOW ? 4 : 8, LOW ? 5 : 18, Math.PI), MAT.gold);
   shackle.position.set(0, 0.725, 0.07);
   g.add(post, board, body, shackle);
   g.rotation.y = FACE_CAM;
@@ -410,7 +453,7 @@ const buildTile = (t: Tile): void => {
     top.position.y = OWN_TOP;
     top.receiveShadow = true;
     g.add(top);
-    g.add(shadowed(crumbs(r, OWN_TOP, tilledHeight, 70, ['#4a210c', '#5b2a10', '#7c4221', '#94552c'])));
+    g.add(shadowed(crumbs(r, OWN_TOP, tilledHeight, LOW ? 16 : 70, ['#4a210c', '#5b2a10', '#7c4221', '#94552c'])));
     t.pick = top;
     t.plantGroup = null;
     t.plants = [];
@@ -420,7 +463,7 @@ const buildTile = (t: Tile): void => {
     top.position.y = LOCK_TOP;
     top.receiveShadow = true;
     g.add(top);
-    g.add(shadowed(crumbs(r, LOCK_TOP, lockedHeight, 40, ['#86552c', '#9b6638', '#b98250', '#7b4a25'])));
+    g.add(shadowed(crumbs(r, LOCK_TOP, lockedHeight, LOW ? 10 : 40, ['#86552c', '#9b6638', '#b98250', '#7b4a25'])));
     // a few weeds
     const weeds = new THREE.InstancedMesh(GEO.blade, MAT.blade, 4);
     const m = new THREE.Matrix4();
@@ -430,6 +473,7 @@ const buildTile = (t: Tile): void => {
       const far = Math.abs(x) > 0.4 || Math.abs(z) > 0.4;
       m.compose(new THREE.Vector3(x, LOCK_TOP, z), new THREE.Quaternion(), new THREE.Vector3().setScalar(far ? 0.6 + r() * 0.5 : 0.001));
       weeds.setMatrixAt(k, m);
+      weeds.setColorAt(k, new THREE.Color(LOW ? '#4fc82e' : '#ffffff'));
     }
     g.add(shadowed(weeds));
     const sign = lockSign();
@@ -492,7 +536,12 @@ const refreshRing = (): void => {
 };
 
 // ---------- meadow ----------
-const meadow = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), MAT.grass);
+const meadowGeo = LOW ? new THREE.PlaneGeometry(120, 120, 90, 90) : new THREE.PlaneGeometry(240, 240);
+if (LOW) {
+  const p = meadowGeo.attributes.position as THREE.BufferAttribute;
+  for (let k = 0; k < p.count; k++) p.setZ(k, (Math.sin(p.getX(k) * 12.9898 + p.getY(k) * 78.233) * 43758.5453 % 1) * 0.07);
+}
+const meadow = new THREE.Mesh(meadowGeo, MAT.grass);
 meadow.rotation.x = -Math.PI / 2;
 meadow.receiveShadow = true;
 scene.add(meadow);
@@ -561,6 +610,11 @@ refreshRing();
 target.set(S / 2, 0, S / 2);
 
 // ---------- input ----------
+const lookEl = document.getElementById('look');
+if (lookEl instanceof HTMLAnchorElement) {
+  lookEl.textContent = LOW ? 'See the polished look' : 'See the low-poly look';
+  lookEl.href = LOW ? '?look=polished' : '?look=low';
+}
 const toastEl = document.getElementById('toast')!;
 let toastTimer = 0;
 const toast = (s: string) => {

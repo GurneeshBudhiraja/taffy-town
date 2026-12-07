@@ -44,7 +44,7 @@
       #toast {
         position: fixed;
         left: 50%;
-        bottom: max(24px, env(safe-area-inset-bottom));
+        bottom: max(64px, calc(env(safe-area-inset-bottom) + 48px));
         transform: translateX(-50%);
         padding: 8px 16px;
         border-radius: 999px;
@@ -56,6 +56,19 @@
         transition: opacity 0.2s;
         pointer-events: none;
       }
+      #look {
+        position: fixed;
+        right: 12px;
+        bottom: max(16px, env(safe-area-inset-bottom));
+        padding: 8px 14px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.85);
+        color: #3b2312;
+        font-size: 13px;
+        font-weight: 700;
+        text-decoration: none;
+        box-shadow: 0 4px 14px rgba(40, 80, 20, 0.2);
+      }
       #toast.on {
         opacity: 1;
       }
@@ -64,6 +77,7 @@
   <body>
     <div id="hint">Drag to look around · pinch or scroll to zoom<br />Tap locked land to open it · tap soil to plant · tap ripe candy to pick</div>
     <div id="toast"></div>
+    <a id="look" href="?look=polished">See the polished look</a>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>
