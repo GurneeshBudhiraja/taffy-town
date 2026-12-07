@@ -96,6 +96,9 @@
   <label><span class="lab">Screen</span>
     <div class="seg" id="view"><button data-v="feed">In the feed</button><button data-v="game">Game open</button></div>
   </label>
+  <label><span class="lab">Look</span>
+    <select id="skin"><option value="">Cream (default)</option><option value="dark">Dark</option><option value="shop">Candy shop</option></select>
+  </label>
   <label><span class="lab">Player name</span>
     <input id="user" spellcheck="false" placeholder="player" />
   </label>
@@ -122,8 +125,8 @@ const DEVICES = {
   galaxys24: { name: 'Galaxy S24', w: 360, h: 780, top: 32, bottom: 24 },
 };
 const saved = JSON.parse(localStorage.getItem('cf-phone') || '{}');
-const st = { device: saved.device || 'webDesktop', view: saved.view || 'game', user: saved.user ?? 'alice', skew: 0 };
-const save = () => localStorage.setItem('cf-phone', JSON.stringify({ device: st.device, view: st.view, user: st.user }));
+const st = { device: saved.device || 'webDesktop', view: saved.view || 'game', user: saved.user ?? 'alice', skin: saved.skin ?? '', skew: 0 };
+const save = () => localStorage.setItem('cf-phone', JSON.stringify({ device: st.device, view: st.view, user: st.user, skin: st.skin }));
 
 const $ = (id) => document.getElementById(id);
 const dev = $('device');
@@ -134,6 +137,7 @@ const query = () => {
   const q = new URLSearchParams();
   if (st.user) q.set('u', st.user);
   if (st.skew) q.set('skew', String(st.skew));
+  if (st.skin) q.set('skin', st.skin);
   return q.toString();
 };
 
@@ -245,6 +249,8 @@ function setView(v) { st.view = v; save(); render(); }
 dev.onchange = () => { st.device = dev.value; save(); render(); };
 $('view').onclick = (e) => { if (e.target.dataset.v) setView(e.target.dataset.v); };
 $('user').onchange = (e) => { st.user = e.target.value.trim(); save(); render(); };
+$('skin').value = st.skin;
+$('skin').onchange = (e) => { st.skin = e.target.value; save(); render(); };
 $('reload').onclick = () => { st.skew = 0; render(); };
 $('later').onclick = () => { st.skew += 3600; render(); };
 addEventListener('resize', fit);

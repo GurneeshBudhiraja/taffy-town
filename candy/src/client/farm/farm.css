@@ -374,3 +374,37 @@ button:disabled { cursor: default; }
 
 .cf-coop { margin-top: 6px; display: flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; color: var(--ink); background: var(--sunk); padding: 5px 8px; border-radius: 3px; }
 .cf-coop:active { translate: 0 1px; }
+
+/* ---------------------------------------------------------------- alternative looks (?skin=dark | shop)
+   Only the colour tokens change; every component reads them. The cream look above is the default. */
+html.skin-dark {
+  --ink: #fbf6ee;
+  --ink-2: #d6ccbf;
+  --ink-3: #a99d90;
+  --line: rgba(255, 255, 255, 0.14);
+  --panel: rgba(34, 27, 22, 0.9);
+  --raised: rgba(255, 255, 255, 0.07);
+  --sunk: rgba(255, 255, 255, 0.12);
+  --act: #e2486a;
+  --act-d: #c23558;
+  --hi: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+html.skin-dark .cf-sheet, html.skin-dark .rs-card { backdrop-filter: blur(6px); }
+html.skin-dark .b3 { background: rgba(34, 27, 22, 0.88); color: #fbf6ee; }
+html.skin-dark .cf-say::before { border-right-color: rgba(34, 27, 22, 0.9); }
+html.skin-dark .cf-tag::after { background: rgba(34, 27, 22, 0.9); }
+html.skin-dark .cf-hint { background: rgba(251, 246, 238, 0.95); color: #2b2118; }
+
+html.skin-shop {
+  --ink: #3a2414;
+  --ink-2: #7a5a40;
+  --ink-3: #a5876c;
+  --line: #e3c9a6;
+  --panel: #fbefd9;
+  --raised: #fff8ea;
+  --sunk: #f1dfc0;
+  --act: #b8402c;
+  --act-d: #96311f;
+}
+html.skin-shop .cf-sheet, html.skin-shop .rs-card { border-top: 8px solid transparent; border-image: repeating-linear-gradient(90deg, #b8402c 0 18px, #fff8ea 18px 36px) 8; }
+html.skin-shop .cf-menu button, html.skin-shop .cf-coins, html.skin-shop .cf-rushbtn, html.skin-shop .cf-sound { box-shadow: inset 0 0 0 1.5px #e3c9a6, var(--shadow-s); }

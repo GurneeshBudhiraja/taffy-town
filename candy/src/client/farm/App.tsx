@@ -41,6 +41,9 @@ import { Bay, TruckSheet } from "./trucks";
 import { secs } from "./util";
 
 const params = new URLSearchParams(location.search);
+// Alternative looks for comparison (?skin=dark or ?skin=shop); the cream look is the default.
+const SKIN = params.get("skin");
+if (SKIN === "dark" || SKIN === "shop") document.documentElement.classList.add(`skin-${SKIN}`);
 const initialSheet = ((): Sheet => {
   const k = params.get('sheet');
   if (k === 'market' || k === 'stall' || k === 'seeds' || k === 'pantry') return { k };
