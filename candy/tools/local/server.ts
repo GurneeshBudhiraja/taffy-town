@@ -43,6 +43,11 @@ root.get('/local/posts', async (c) => {
   });
   return c.json(out);
 });
+// Local-only page that shows the looks side by side.
+root.get('/looks.html', async (c) => {
+  const { readFile } = await import('node:fs/promises');
+  return c.html(await readFile(new URL('./looks.html', import.meta.url), 'utf8'));
+});
 root.all('/api/*', (c) => api.fetch(c.req.raw));
 root.all('/internal/*', (c) => api.fetch(c.req.raw));
 root.use('/*', serveStatic({ root: './dist/client' }));

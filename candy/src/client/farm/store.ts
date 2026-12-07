@@ -2,6 +2,8 @@
 // actions are sent in small batches and the server's copy replaces ours when it answers.
 import { applyAll, newFarm, step, type Action, type Farm, type FarmEvent, type Stamped } from '../../shared/farm/rules';
 import type { FarmResponse, MarketOp } from '../../shared/farm/api';
+import { onReddit } from '../lib/platform';
+import { demoFarm } from './demo';
 
 type Listener = () => void;
 type EventListener = (ev: FarmEvent[]) => void;
@@ -37,10 +39,21 @@ export class FarmStore implements FarmLike {
   private busy = false;
   /** While a Daily Rush runs, your own farm's clock stands still (trucks wait, nothing melts). */
   paused = false;
+  /** Look-comparison mode: a frozen sample farm, nothing saved. */
+  demo = false;
 
   now = (): number => Date.now() + this.offset;
 
   async load(): Promise<void> {
+    const demo = !onReddit && new URLSearchParams(location.search).has('demo');
+    if (demo) {
+      this.offline = true;
+      this.demo = true;
+      this.confirmed = demoFarm(Date.now());
+      this.ready = true;
+      this.emit();
+      return;
+    }
     try {
       const res = await fetch('/api/farm/state');
       if (res.status === 401) throw new Error('offline');
@@ -135,6 +148,7 @@ export class FarmStore implements FarmLike {
   }
 
   private async flush(): Promise<void> {
+    if (this.demo) return;
     if (this.offline) {
       this.confirmed = this.farm;
       this.pending = [];

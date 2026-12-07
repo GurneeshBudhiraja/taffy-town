@@ -44,6 +44,16 @@ import { MarketSheet, StallSheet } from "./market";
 import { Rush, useRushToday } from "./rush";
 import { store, type FarmLike } from "./store";
 
+const params = new URLSearchParams(location.search);
+/** The art direction. Chosen in phase 4; ?look= switches it for comparing. */
+export const LOOK = params.get('look') ?? 'base';
+document.documentElement.className = `look-${LOOK}`;
+const initialSheet = ((): Sheet => {
+  const k = params.get('sheet');
+  if (k === 'market' || k === 'stall' || k === 'seeds' || k === 'pantry') return { k };
+  return null;
+})();
+
 const CELL = 92;
 const PLOT = 84;
 
@@ -95,12 +105,12 @@ const toolFor = (
 export const App = () => {
   const farm = useFarm();
   const now = useClock();
-  const [sheet, setSheet] = useState<Sheet>(null);
+  const [sheet, setSheet] = useState<Sheet>(initialSheet);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [pops, setPops] = useState<Pop[]>([]);
   const [banner, setBanner] = useState<string | null>(null);
   const [coinBump, setCoinBump] = useState(0);
-  const [rush, setRush] = useState(false);
+  const [rush, setRush] = useState(params.get('rush') === 'result');
   const [today, setToday, reloadToday] = useRushToday();
   const seq = useRef(1);
   useEffect(() => {
@@ -165,7 +175,7 @@ export const App = () => {
   const xpPct = Math.min(1, (farm.xp - xpFrom) / (xpTo - xpFrom));
 
   return (
-    <div className="cf">
+    <div className={`cf look-${LOOK} dow-${new Date().getUTCDay()}`}>
       <header className="cf-hud">
         <div className="cf-level" title="Level">
           <span>{lv}</span>

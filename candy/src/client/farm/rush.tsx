@@ -5,7 +5,7 @@ import { CANDY } from '../../shared/farm/candies';
 import { newRushFarm, step, type Action, type Farm, type FarmEvent, type Stamped } from '../../shared/farm/rules';
 import { rushPlan, type RushToday } from '../../shared/farm/rush';
 import { CandyArt, Coin, TruckArt } from './art';
-import { Basket, Field, Trucks, type Pop } from './App';
+import { Basket, Field, LOOK, Trucks, type Pop } from './App';
 import { store, type FarmLike } from './store';
 
 /** Runs a rush on this device; the server replays the same actions to score it. */
@@ -68,14 +68,24 @@ const Stars = ({ n, size = 34 }: { n: number; size?: number }) => (
   </div>
 );
 
+const demoToday = (): RushToday => ({
+  day: new Date().toISOString().slice(0, 10),
+  result: { day: '', trucks: 9, total: 13, coins: 284, stars: 2, reward: 81, at: Date.now() },
+  streak: { cur: 4, best: 6 },
+  town: { players: 38, trucks: 311 },
+  top: [],
+  rank: 7,
+});
+
 export const useRushToday = () => {
-  const [data, setData] = useState<RushToday | null>(null);
+  const [data, setData] = useState<RushToday | null>(() => (new URLSearchParams(location.search).get('rush') === 'result' ? demoToday() : null));
   const load = () =>
     fetch('/api/rush/today')
       .then((r) => (r.ok ? (r.json() as Promise<RushToday>) : null))
       .then(setData)
       .catch(() => setData(null));
   useEffect(() => {
+    if (new URLSearchParams(location.search).get('rush') === 'result') return;
     void load();
   }, []);
   return [data, setData, load] as const;
@@ -201,7 +211,7 @@ const RushPlay = ({ rs, onEnd }: { rs: RushStore; onEnd: () => void }) => {
   const left = Math.max(0, (farm.rush?.end ?? now) - now);
   const secs = Math.ceil(left / 1000);
   return (
-    <div className="cf rs-play">
+    <div className={`cf rs-play look-${LOOK}`}>
       <header className="rs-hud">
         <div className="rs-pill">
           <TruckArt size={26} /> {farm.stats.delivered}

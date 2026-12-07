@@ -38,7 +38,7 @@ export const MarketSheet = ({ farm, start, toast }: { farm: Farm; start?: CandyI
   );
 
   useEffect(() => {
-    if (open && !store.offline) void load();
+    if (open && (!store.offline || store.demo)) void load();
   }, [open, load]);
 
   const buy = async (l: Listing, q: number) => {
@@ -88,7 +88,7 @@ export const MarketSheet = ({ farm, start, toast }: { farm: Farm; start?: CandyI
             <small>Reach level {CANDY[c].level} first</small>
           )}
         </div>
-      ) : store.offline ? (
+      ) : store.offline && !store.demo ? (
         <p className="cf-empty">Sign in to Reddit to trade with other players.</p>
       ) : (
         <>
@@ -135,7 +135,14 @@ export const MarketSheet = ({ farm, start, toast }: { farm: Farm; start?: CandyI
 };
 
 export const StallSheet = ({ farm, toast }: { farm: Farm; toast: (t: string, tone?: 'good' | 'bad') => void }) => {
-  const [mine, setMine] = useState<Listing[] | null>(null);
+  const [mine, setMine] = useState<Listing[] | null>(() =>
+    store.demo
+      ? [
+          { id: 'd1', seller: 'you', c: 'gumdrop', q: 3, price: 7 },
+          { id: 'd2', seller: 'you', c: 'lollipop', q: 0, price: 5 },
+        ]
+      : null,
+  );
   const [adding, setAdding] = useState(false);
   const stocked = CANDIES.filter((k) => (farm.pantry[k.id] ?? 0) > 0);
   const first = stocked[0]?.id ?? null;
@@ -164,7 +171,7 @@ export const StallSheet = ({ farm, toast }: { farm: Farm; toast: (t: string, ton
     if (store.farm.unread) store.act({ t: 'seen' });
   }, [load]);
 
-  if (store.offline) return <p className="cf-empty">Sign in to Reddit to open a stall.</p>;
+  if (store.offline && !store.demo) return <p className="cf-empty">Sign in to Reddit to open a stall.</p>;
 
   const used = mine?.length ?? 0;
   const free = farm.stallSlots - used;
