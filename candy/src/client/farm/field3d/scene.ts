@@ -354,7 +354,13 @@ export class FarmScene {
     this.trees.frustumCulled = false;
     this.scene.add(this.trees);
 
-    this.ro = new ResizeObserver(() => this.resize());
+    // When the window changes size the farm is framed again, so it never ends up cut off.
+    this.ro = new ResizeObserver(() => {
+      const w = this.w;
+      const h = this.h;
+      this.resize();
+      if (this.farm && (Math.abs(this.w - w) > 1 || Math.abs(this.h - h) > 1)) this.fit(this.built);
+    });
     this.ro.observe(box);
     this.resize();
     this.raf = requestAnimationFrame(this.loop);

@@ -913,3 +913,55 @@ button.cf-tile.on > b { background: linear-gradient(#7fdc5c, #4db836); border-bo
 /* Granny on the Daily Rush card: she is cut at the waist, so the ribbon under her covers the cut. */
 .rs-granny { width: 112px; margin: -70px 0 -18px; }
 .rs-granny + .rs-eyebrow, .rs-card .rs-eyebrow { position: relative; z-index: 1; }
+
+/* ================================================================ buttons, the builder-game way
+   One recipe for every button: a two-tone face split across the middle (lighter top half), a thin
+   light line inside a near-black edge, a dark lip underneath, white words with a near-black edge.
+   Only the colour changes: green = go, gold = other choices, red = close or give up, grey = cannot. */
+.cf-buy, .cf-list button, .cf-row button, .cf-primary, .cf-wide, .rs-go, .cf-say-go, .cf-basket button, .cf-visit-back, .cf-tile-buy, .mk-visit,
+.cf-step button, .cf-pager button, .cf-coop, .mk-dial button, .cf-close, .cf-textbtn, .mk-back {
+  --b1: #d6fb97; --b2: #9be552; --b3: #66c92c; --b4: #4dab1e; --bd: #1c3d0a;
+  background: linear-gradient(var(--b1), var(--b2) 49%, var(--b3) 51%, var(--b4)) !important;
+  border: 2.5px solid var(--bd) !important; border-radius: 11px;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.4), 0 4px 0 var(--bd), 0 7px 9px rgba(30, 14, 4, 0.2) !important;
+  font-family: var(--display); font-weight: 400; letter-spacing: 0.03em; color: #fff !important;
+  -webkit-text-stroke: 3px #1b1208 !important; paint-order: stroke fill; text-shadow: 0 2px 0 #1b1208 !important; text-decoration: none; }
+/* gold */
+.cf-buy.alt, .cf-wide:not(.cf-primary), .cf-basket button:not(.sell), .cf-step button, .cf-pager button, .cf-coop, .cf-tile-buy.alt, .mk-dial button, .mk-back {
+  --b1: #fff3b0; --b2: #ffdb57; --b3: #f9b825; --b4: #e2960a; --bd: #5a3703; }
+/* red */
+.cf-close, .cf-textbtn { --b1: #ffb0a1; --b2: #f76856; --b3: #e33d2d; --b4: #c22a1d; --bd: #56100a; }
+/* grey: cannot do it yet */
+.cf-buy.short, .cf-list button:disabled, .cf-row button:disabled, .cf-primary:disabled, .cf-wide:disabled, .cf-wide.cf-primary:disabled, .cf-tile-buy.short, .cf-tile-buy:disabled, .cf-step button:disabled, .cf-pager button:disabled {
+  --b1: #f3efe8; --b2: #d9d3c7; --b3: #bcb5a8; --b4: #a59e91; --bd: #3f3a34; }
+.cf-buy:active, .cf-list button:active, .cf-row button:active, .cf-primary:active, .cf-wide:active, .rs-go:active, .cf-say-go:active, .cf-basket button:active, .cf-visit-back:active, .cf-tile-buy:active, .mk-visit:active,
+.cf-step button:active, .cf-pager button:active, .cf-coop:active, .mk-dial button:active, .cf-close:active, .cf-textbtn:active, .mk-back:active {
+  translate: 0 4px; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.4) !important; }
+button:disabled:active { translate: none !important; }
+.cf-wide { min-height: 50px; border-radius: 13px; font-size: 20px; }
+.rs-go { min-height: 54px; border-radius: 14px; font-size: 25px; }
+.cf-tile-buy { min-height: 38px; border-radius: 10px; }
+.cf-buy { min-width: 76px; min-height: 42px; flex-direction: row; gap: 5px; font-size: 17px; }
+.cf-buy .cf-cost { font-size: 15px; opacity: 1; }
+.cf-buy.alt { min-width: 70px; }
+.cf-close { border-radius: 10px; }
+.cf-close .ol { -webkit-text-stroke: 3px #1b1208; }
+.cf-say-go { border-radius: 11px; padding: 7px 16px 8px; }
+.mk-back { border-radius: 11px; }
+.mk-dial button { border-radius: 10px; }
+/* the van's pager: two small square arrow buttons */
+.cf-pager { gap: 6px; }
+.cf-pager button { width: 34px; height: 34px; border-radius: 9px; font-size: 22px; line-height: 0.8; padding: 0 0 3px; opacity: 1; }
+.cf-pager small { font: 400 15px/1 var(--display); color: #5a3415; letter-spacing: 0.02em; }
+/* giving a van up: a small red button, not a link */
+.cf-textbtn { display: block; margin: 12px auto 2px; min-height: 36px; padding: 0 18px 1px; border-radius: 10px; font-size: 15px; }
+.rs-link { color: #5a3415; font: 400 16px/1 var(--display); letter-spacing: 0.02em; text-decoration: underline; text-underline-offset: 3px; }
+
+/* the basket over the vans: a framed bar like the panels, with a dark freshness bar */
+.cf-basket { gap: 10px; padding: 6px 7px 9px 12px; border-radius: 15px; background: linear-gradient(#f3d39b, #cfa468); border: 3px solid #2e1c10; box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.45), 0 5px 0 rgba(30, 14, 4, 0.4), 0 12px 20px rgba(30, 14, 4, 0.25); }
+.cf-basket-items { gap: 10px; font: 400 19px/1 var(--display); color: #fff; -webkit-text-stroke: 3px #1b1208; paint-order: stroke fill; }
+.cf-basket-items span { gap: 4px; }
+.cf-fresh { width: 54px; height: 13px; padding: 1.5px; border-radius: 7px; background: #3b1d0c; border: 2px solid #2a1206; }
+.cf-fresh i { border-radius: 4px; background: linear-gradient(#c9fb9c, #6ad84c 50%, #45b52e); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.55); }
+.cf-basket.fading .cf-fresh i { background: linear-gradient(#ffb0a1, #f25a48 50%, #d43324); }
+.cf-basket button { min-height: 38px; padding: 0 15px 1px; font-size: 17px; border-radius: 10px; }
