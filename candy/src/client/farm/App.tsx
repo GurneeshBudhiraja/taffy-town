@@ -33,7 +33,7 @@ import { store, type FarmLike } from "./store";
 import { Field } from "./field3d/Field3D";
 import { loadModels } from "./field3d/models";
 import { AwayCard } from "./away";
-import { Guide, guideStep, useGuide } from "./guide";
+import { Guide, guideStep, useGuide, useTips } from "./guide";
 import { onSound, setSound, sfx, soundOn } from "./sound";
 import { Intro } from "./intro";
 import type { AwaySummary } from "../../shared/farm/api";
@@ -115,7 +115,11 @@ export const App = () => {
 
   const ready = farm !== null;
   const guide = useGuide(farm);
-  const step = guide.on && farm ? guideStep(farm, now, sheet?.k === "truck") : null;
+  const tour = guide.on && farm ? guideStep(farm, now, sheet?.k === "truck") : null;
+  const [levelUp, setLevelUp] = useState<number | null>(null);
+  const [missedOne, setMissedOne] = useState(false);
+  const tips = useTips(farm ? { farm, rushDone: !!today?.result, missedOne, levelUp } : null, guide.on);
+  const step = tour ?? tips.step;
   const [awaySeen, setAwaySeen] = useState(false);
   const away: AwaySummary | null = ready && !awaySeen ? store.back : null;
   useEffect(() => {
@@ -128,6 +132,8 @@ export const App = () => {
       for (const e of evs) {
         if (e.e === "harvested") pop(e.i, `+${e.n}`);
         if (e.e === "truckIn") sfx("horn");
+        if (e.e === "truckLeft") setMissedOne(true);
+        if (e.e === "levelUp") setLevelUp(e.level);
         if (e.e === "soldCoop") {
           toast(`+${e.coins} coins from the Candy Co-op`, "good");
           sfx("coins");
@@ -205,7 +211,11 @@ export const App = () => {
       {/* The Daily Rush has its own field; while it is being played the farm's field is put away. */}
       {!rushPlaying && <Field st={store} farm={farm} now={now} pops={pops} onSheet={setSheet} glide={entering} focus={step?.focus && "plot" in step.focus ? step.focus.plot : null} />}
 
-      {step ? introDone && !away && !sheet && <Guide step={step} finish={guide.finish} /> : <Hint farm={farm} now={now} />}
+      {step ? (
+        introDone && !away && !sheet && <Guide step={step} finish={tour ? guide.finish : tips.dismiss} ok={tour ? "Thanks, Granny!" : "Got it"} />
+      ) : (
+        <Hint farm={farm} now={now} />
+      )}
 
       <div className="cf-bottom">
         <Basket
@@ -353,8 +363,6 @@ const Hint = ({ farm, now }: { farm: Farm; now: number }) => {
     else text = "Ripe! Tap to pick, or drag the basket";
   } else if (farm.stats.delivered === 0 && farm.basket.length)
     text = "Grow one more, or tap Store";
-  else if (farm.plots.length === 4 && farm.coins >= plotPrice(5))
-    text = `Land for sale: tap a sign to buy it (${plotPrice(5)} coins)`;
   if (!text) return null;
   return <div className="cf-hint">{text}</div>;
 };

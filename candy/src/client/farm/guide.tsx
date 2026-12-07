@@ -2,7 +2,7 @@
 // player to do the thing (learn by doing). What she points at pulses. She leaves after the first
 // truck is loaded, or when skipped, and does not come back.
 import { useState } from "react";
-import { CANDY } from "../../shared/farm/candies";
+import { CANDIES, CANDY, plotPrice } from "../../shared/farm/candies";
 import { canFill, isRipe, type Farm } from "../../shared/farm/rules";
 import cheerUrl from "./img/granny-cheer.webp";
 import pointUrl from "./img/granny-point.webp";
@@ -129,7 +129,7 @@ export const useGuide = (farm: Farm | null) => {
   return { on: on === true, finish };
 };
 
-export const Guide = ({ step, finish }: { step: Step; finish: () => void }) => (
+export const Guide = ({ step, finish, ok = "Thanks, Granny!" }: { step: Step; finish: () => void; ok?: string }) => (
   <div className="cf-guide" role="status" aria-live="polite">
     <img
       key={step.pose}
@@ -142,7 +142,7 @@ export const Guide = ({ step, finish }: { step: Step; finish: () => void }) => (
       <p>{step.say}</p>
       {step.done ? (
         <button type="button" className="cf-say-go" onClick={finish}>
-          Thanks, Granny!
+          {ok}
         </button>
       ) : (
         <button type="button" className="cf-say-skip" onClick={finish}>
@@ -152,3 +152,75 @@ export const Guide = ({ step, finish }: { step: Step; finish: () => void }) => (
     </div>
   </div>
 );
+
+// ---------------------------------------------------------------- tips after the tour
+// Once the tour is over, Granny comes back for one short tip the first time each thing happens
+// (contextual, once each, dismissed with one tap).
+
+const TIPS_KEY = `cf-tips:${username ?? "guest"}`;
+const readSeen = (): string[] => {
+  try {
+    return JSON.parse(localStorage.getItem(TIPS_KEY) ?? "[]") as string[];
+  } catch {
+    return [];
+  }
+};
+
+type TipState = { farm: Farm; rushDone: boolean; missedOne: boolean; levelUp: number | null };
+
+const TIPS: { id: string; when: (s: TipState) => boolean; say: (s: TipState) => string; focus?: Focus; pose: keyof typeof POSES }[] = [
+  {
+    id: "level",
+    when: (s) => s.levelUp !== null && CANDIES.some((c) => c.level === s.levelUp),
+    say: (s) => {
+      const c = CANDIES.find((x) => x.level === s.levelUp)!;
+      return `Level ${s.levelUp}! ${c.name} can be unlocked in Seeds now. It sells for more.`;
+    },
+    pose: "cheer",
+  },
+  {
+    id: "missed",
+    when: (s) => s.missedOne,
+    say: () => "That driver gave up waiting. The thin line under each tag shows how long a van will wait.",
+    focus: { ui: "van" },
+    pose: "talk",
+  },
+  {
+    id: "land",
+    when: (s) => s.farm.stats.delivered > 0 && s.farm.plots.length === 4 && s.farm.coins >= plotPrice(5),
+    say: () => `You can afford more land, dear. Tap a sign at the edge of the farm (${plotPrice(5)} coins).`,
+    pose: "point",
+  },
+  {
+    id: "rush",
+    when: (s) => s.farm.stats.delivered >= 2 && !s.rushDone,
+    say: () => "Have you tried today's Daily Rush? Everyone gets the same trucks. Three minutes, three stars.",
+    focus: { ui: "rush" },
+    pose: "point",
+  },
+  {
+    id: "coop",
+    when: (s) => CANDIES.some((c) => (s.farm.pantry[c.id] ?? 0) >= 8),
+    say: () => "Your pantry is filling up. The Candy Co-op buys extra candy in the Pantry, or list it in your stall.",
+    pose: "talk",
+  },
+];
+
+/** The first tip that applies now and has not been seen; `dismiss` marks it seen for good. */
+export const useTips = (state: TipState | null, tourOn: boolean) => {
+  const [seen, setSeen] = useState<string[]>(readSeen);
+  // A level-up tip is one per level; the others are once ever.
+  const keyOf = (id: string) => (id === "level" && state ? `level${state.levelUp}` : id);
+  const tip = !state || tourOn ? null : (TIPS.find((t) => !seen.includes(keyOf(t.id)) && t.when(state)) ?? null);
+  const dismiss = (id: string) => {
+    const next = [...seen, id];
+    setSeen(next);
+    try {
+      localStorage.setItem(TIPS_KEY, JSON.stringify(next));
+    } catch {
+      /* private mode */
+    }
+  };
+  const step: Step | null = tip && state ? { id: tip.id, say: tip.say(state), pose: tip.pose, focus: tip.focus ?? null, done: true } : null;
+  return { step, dismiss: () => tip && dismiss(keyOf(tip.id)) };
+};
