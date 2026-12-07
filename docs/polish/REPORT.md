@@ -44,6 +44,9 @@ To see it locally with the same window sizes: `npm --prefix candy run phone`, th
 14. **Pine woods** around the farm (zoom out to see them), kept clear of the land you can buy next.
 15. **The swipe "knife"**: dragging a bubble across plots leaves a trail that follows your finger (white
     slash for picking, blue for watering, wheat for sowing).
+16. **Town**: a new menu button. Visit other Redditors' farms (most recently active first), read-only with
+    drag and zoom. Granny Taffy's own 16-plot farm is always there, so a lone judge has something to
+    visit on day one (game-made content, labelled as hers, never fake players).
 
 ## Bugs found and fixed
 - The intro never told the game it had finished, so later cards (like "while you were away") never
@@ -55,6 +58,9 @@ To see it locally with the same window sizes: `npm --prefix candy run phone`, th
   about 2 hours (later levels now take longer).
 - Pointer capture could throw on some browsers and break a tap; guarded.
 - Game script 283 → 246 KB gzipped (pictures are separate cached files now).
+- From a code review of the night's work: a failed model download could freeze the intro (now retries
+  and falls back); a crafted Daily Rush could pump its score by storing and selling to the Co-op (now
+  refused in the Rush); the hint and Granny covered the basket (now move up); three smaller fixes.
 
 ## Measured on Reddit (from the size report in the logs)
 Feed card 602 × 512. Game window 375 × 596 at first ("Mobile" in Reddit's menu), 724 × 596 on "Desktop".
