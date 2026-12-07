@@ -338,6 +338,7 @@ export class FarmScene {
           const n = t.node;
           n.scale.y = 0.5;
           this.animate(420, (q) => (n.scale.y = 0.5 + 0.5 * backOut(q)));
+          this.lookToward(p.x * S, p.y * S);
         }
       }
       const want = p.stage === 'empty' ? null : p.candy;
@@ -608,6 +609,17 @@ export class FarmScene {
     this.v.set(x * S, OWN_TOP, y * S).project(this.camera);
     return { x: r.left + ((this.v.x + 1) / 2) * this.w, y: r.top + ((1 - this.v.y) / 2) * this.h };
   }
+  /** Glides the camera part of the way toward a point (a newly bought plot), so it is in view. */
+  private lookToward(x: number, z: number): void {
+    const from = this.target.clone();
+    const to = new THREE.Vector3((from.x + x) / 2, 0, (from.z + z) / 2);
+    const ease = (k: number) => 1 - Math.pow(1 - k, 3);
+    this.animate(700, (k) => {
+      this.target.lerpVectors(from, to, ease(k));
+      this.place();
+    });
+  }
+
   /** The opening move: start high and far, then settle on the farm. */
   glideIn(ms = 1300): void {
     const end = this.dist;

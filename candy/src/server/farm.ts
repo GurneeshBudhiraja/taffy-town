@@ -112,16 +112,22 @@ export const farmRoutes = (svc: Services) => {
   // A short summary for the feed card: read only, so scrolling past the post changes nothing.
   r.get('/card', async (c) => {
     const { name } = await svc.user();
-    if (!name) return c.json({ user: null });
-    const raw = await svc.kv.get(key(name));
-    if (!raw) return c.json({ user: name, fresh: true });
     const now = svc.now().getTime();
+    // Today's best price among the candies a beginner can grow or soon unlock: the day's headline.
+    const mult = await pricesFor(svc, todayUTC(new Date(now)));
+    const special = (['lollipop', 'gumdrop', 'cane', 'jellybean'] as const)
+      .map((id) => ({ c: id, pct: Math.round(((mult[id] ?? 1) - 1) * 100) }))
+      .sort((a, b) => b.pct - a.pct)[0];
+    const top = special && special.pct > 0 ? special : null;
+    if (!name) return c.json({ user: null, special: top });
+    const raw = await svc.kv.get(key(name));
+    if (!raw) return c.json({ user: name, fresh: true, special: top });
     const parsed: unknown = JSON.parse(raw);
-    if (!isFarm(parsed)) return c.json({ user: name, fresh: true });
+    if (!isFarm(parsed)) return c.json({ user: name, fresh: true, special: top });
     const farm = catchUp(normalize(parsed), now).farm;
     const ripe = farm.plots.filter((p) => p.stage === 'growing' && p.readyAt !== undefined && p.readyAt <= now).length;
     const growing = farm.plots.filter((p) => p.stage === 'growing' && p.readyAt !== undefined && p.readyAt > now).length;
-    return c.json({ user: name, fresh: false, coins: farm.coins, plots: farm.plots.length, trucks: farm.trucks.length, ripe, growing });
+    return c.json({ user: name, fresh: false, coins: farm.coins, plots: farm.plots.length, trucks: farm.trucks.length, ripe, growing, special: top });
   });
 
   r.post('/act', async (c) => {
