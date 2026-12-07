@@ -74,6 +74,10 @@ To see it locally with the same window sizes: `npm --prefix candy run phone`, th
 - From a code review of the night's work: a failed model download could freeze the intro (now retries
   and falls back); a crafted Daily Rush could pump its score by storing and selling to the Co-op (now
   refused in the Rush); the hint and Granny covered the basket (now move up); three smaller fixes.
+- From a second review of the town and helping code: watering a neighbour's plot used to rewrite their
+  whole farm, which could lose their own progress in a race; help now waits in a queue their own next
+  load applies. Also: your farm pauses while you visit; failed helps no longer count; visits reveal only
+  plots, vans filled and level; one bad save can no longer break the town list.
 
 ## Measured on Reddit (from the size report in the logs)
 Feed card 602 × 512. Game window 375 × 596 at first ("Mobile" in Reddit's menu), 724 × 596 on "Desktop".
