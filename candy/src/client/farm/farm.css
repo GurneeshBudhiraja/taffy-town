@@ -25,11 +25,11 @@ button:disabled { cursor: default; opacity: 0.45; }
 @keyframes cf-spin { to { rotate: 360deg; } }
 
 /* Top bar */
-.cf-hud { position: absolute; z-index: 5; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; padding: max(10px, env(safe-area-inset-top)) 12px 8px; pointer-events: none; }
+.cf-hud { position: absolute; z-index: 5; top: 0; left: 0; right: 0; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: max(10px, env(safe-area-inset-top)) 12px 8px; pointer-events: none; }
 .cf-level { position: relative; width: 44px; height: 44px; border-radius: 50%; background: #fff; display: grid; place-items: center; box-shadow: 0 3px 0 rgba(59, 35, 64, 0.18); overflow: hidden; }
 .cf-level span { position: relative; z-index: 1; font-weight: 700; font-size: 20px; }
 .cf-level i { position: absolute; left: 0; bottom: 0; height: 6px; background: var(--mint); }
-.cf-coins { display: flex; align-items: center; gap: 6px; background: #fff; border-radius: 999px; padding: 6px 14px 6px 8px; font-size: 20px; box-shadow: 0 3px 0 rgba(59, 35, 64, 0.18); }
+.cf-coins { justify-self: end; display: flex; align-items: center; gap: 6px; background: #fff; border-radius: 999px; padding: 6px 14px 6px 8px; font-size: 20px; box-shadow: 0 3px 0 rgba(59, 35, 64, 0.18); }
 .cf-bump { animation: cf-bump 0.35s ease-out; }
 @keyframes cf-bump { 40% { scale: 1.15; } }
 
@@ -96,7 +96,7 @@ button:disabled { cursor: default; opacity: 0.45; }
 
 .cf-bar { display: flex; gap: 6px; padding: 0 10px; }
 .cf-bar button { flex: 1; min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 6px; background: #fff; border-radius: 14px; font-weight: 600; font-size: 15px; box-shadow: 0 3px 0 rgba(59, 35, 64, 0.15); }
-.cf-bar button:active, .cf-load:active, .cf-basket button:active { translate: 0 2px; }
+.cf-menu button:active, .cf-load:active, .cf-basket button:active { translate: 0 2px; }
 
 /* Toasts and banner */
 .cf-toasts { position: absolute; z-index: 20; top: 108px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
@@ -232,3 +232,9 @@ button:disabled { cursor: default; opacity: 0.45; }
 .cf-stats { position: absolute; z-index: 30; left: 8px; top: 112px; padding: 4px 8px; border-radius: 8px; background: rgba(0, 0, 0, 0.6); color: #fff; font: 600 11px ui-monospace, monospace; pointer-events: none; }
 @keyframes cf3-bob { 50% { transform: translateY(-3px); } }
 @keyframes cf3-rise { to { transform: translateY(-44px); opacity: 0; } }
+
+/* Menu: a column of buttons on the right, under the coins. */
+.cf-menu { position: absolute; z-index: 5; top: calc(max(10px, env(safe-area-inset-top)) + 54px); right: 12px; display: flex; flex-direction: column; gap: 8px; }
+.cf-menu button { position: relative; width: 56px; height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; background: #fff; border-radius: 16px; font-weight: 600; font-size: 11px; box-shadow: 0 3px 0 rgba(59, 35, 64, 0.18); }
+.cf-menu .cf-badge { top: -6px; right: -6px; }
+.cf-hint { max-width: calc(100% - 160px); }

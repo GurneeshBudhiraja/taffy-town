@@ -8,7 +8,6 @@ import {
   CANDY,
   CANDIES,
   FERTILISER_PRICE,
-  LEVEL_XP,
   plotPrice,
   truckRules,
   type CandyId,
@@ -142,18 +141,10 @@ export const App = () => {
     );
   }
 
-  const lv = level(farm);
-  const xpFrom = LEVEL_XP[lv - 1] ?? 0;
-  const xpTo = LEVEL_XP[lv] ?? xpFrom + 100;
-  const xpPct = Math.min(1, (farm.xp - xpFrom) / (xpTo - xpFrom));
-
   return (
     <div className={`cf look-${LOOK} dow-${new Date().getUTCDay()}`}>
       <header className="cf-hud">
-        <div className="cf-level" title="Level">
-          <span>{lv}</span>
-          <i style={{ width: `${xpPct * 100}%` }} />
-        </div>
+        <span />
         <button
           type="button"
           className={`cf-rushbtn ${today?.result ? "done" : ""}`}
@@ -167,24 +158,8 @@ export const App = () => {
         </div>
       </header>
 
-      {/* The Daily Rush has its own field; only one 3D view runs at a time. */}
-      {!rush && <Field st={store} farm={farm} now={now} pops={pops} onSheet={setSheet} />}
-
-      <Hint farm={farm} now={now} />
-
-      <div className="cf-bottom">
-        <Basket
-          st={store}
-          farm={farm}
-          onSell={() => setSheet({ k: "stall" })}
-        />
-        <Trucks
-          st={store}
-          farm={farm}
-          now={now}
-          onShop={(c) => setSheet({ k: "market", c })}
-        />
-        <nav className="cf-bar">
+      {/* Shops and stores: a column under the coins, out of the way of the land. */}
+        <nav className="cf-menu" aria-label="Menu">
           <button type="button" onClick={() => setSheet({ k: "seeds" })}>
             <Sack size={26} />
             <span>Seeds</span>
@@ -203,6 +178,24 @@ export const App = () => {
             {farm.unread > 0 && <i className="cf-badge">{farm.unread}</i>}
           </button>
         </nav>
+
+      {/* The Daily Rush has its own field; only one 3D view runs at a time. */}
+      {!rush && <Field st={store} farm={farm} now={now} pops={pops} onSheet={setSheet} />}
+
+      <Hint farm={farm} now={now} />
+
+      <div className="cf-bottom">
+        <Basket
+          st={store}
+          farm={farm}
+          onSell={() => setSheet({ k: "stall" })}
+        />
+        <Trucks
+          st={store}
+          farm={farm}
+          now={now}
+          onShop={(c) => setSheet({ k: "market", c })}
+        />
       </div>
 
       <div className="cf-toasts" aria-live="polite">
@@ -400,12 +393,12 @@ const Hint = ({ farm, now }: { farm: Farm; now: number }) => {
     text = "The truck is ready: tap Load";
   else if (farm.stats.harvested === 0) {
     const p = farm.plots[0]!;
-    if (p.stage === "empty") text = "Tap a plot to plant · drag to look around";
+    if (p.stage === "empty") text = "Tap a plot to plant";
     else if (p.stage === "dry") text = "Tap it again to water it";
-    else if (!isRipe(p, now)) text = "Growing… plant and water the others too";
-    else text = "Ripe! Tap it to pick, or drag the basket across them all";
+    else if (!isRipe(p, now)) text = "Growing… plant the others too";
+    else text = "Ripe! Tap to pick, or drag the basket";
   } else if (farm.stats.delivered === 0 && farm.basket.length)
-    text = "Grow one more, or tap Store to keep candy fresh";
+    text = "Grow one more, or tap Store";
   if (!text) return null;
   return <div className="cf-hint">{text}</div>;
 };
