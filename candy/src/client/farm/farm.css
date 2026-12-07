@@ -41,8 +41,9 @@ button:disabled { cursor: default; }
 @keyframes cf-bump { 40% { scale: 1.12; } }
 
 .cf-rushbtn { pointer-events: auto; position: relative; display: flex; align-items: center; gap: 8px; background: var(--panel); color: var(--ink); font-family: var(--display); font-variation-settings: 'SOFT' 100; font-weight: 700; font-size: 17px; padding: 8px 16px 8px 14px; border-radius: 999px; box-shadow: var(--shadow-s), var(--hi); }
-.cf-rushbtn::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--act); box-shadow: 0 0 0 3px rgba(200, 54, 79, 0.18); }
-.cf-rushbtn.done::before { background: var(--good); box-shadow: none; }
+.cf-rushbtn::before { content: ''; width: 16px; height: 16px; border-radius: 50%; background: repeating-conic-gradient(var(--act) 0 30deg, #fffaf2 30deg 60deg); box-shadow: 0 0 0 1.5px var(--act-d); animation: rush-spin 6s linear infinite; }
+.cf-rushbtn.done::before { background: var(--good); box-shadow: none; animation: none; content: '✓'; color: #fff; font-family: var(--ui); font-size: 11px; font-weight: 800; display: grid; place-items: center; }
+@keyframes rush-spin { to { rotate: 360deg; } }
 .cf-rushbtn:active { translate: 0 1px; }
 
 /* Menu: a column of buttons on the left, under the top row. */
