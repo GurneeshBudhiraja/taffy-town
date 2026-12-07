@@ -4,7 +4,7 @@
 // - a drag that starts on a plot's bubble (seed, drop, basket) is a swipe: it does that step to
 //   every plot it crosses
 // In a Daily Rush the land hardly moves, so any drag that starts on a plot is a swipe.
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode, type WheelEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode, type RefObject, type WheelEvent } from 'react';
 import { isRipe, type Farm } from '../../../shared/farm/rules';
 import { CandyArt, Drop } from '../art';
 import type { Pop, Sheet } from '../App';
@@ -37,6 +37,8 @@ export const Field = ({
   focus?: number | null;
 }) => {
   const box = useRef<HTMLDivElement>(null);
+  const trailCv = useRef<HTMLCanvasElement>(null);
+  const trail = useTrail(trailCv);
   const overlay = useRef<HTMLDivElement>(null);
   const [scene, setScene] = useState<FarmScene | null>(null);
   const build = !farm.rush;
@@ -191,6 +193,7 @@ export const Field = ({
         if (hit && 'plot' in hit && !st.done.has(hit.plot) && doTool(hit.plot, st.tool)) st.done.add(hit.plot);
       }
       st.last = { x: e.clientX, y: e.clientY };
+      trail.add(e.clientX, e.clientY, st.tool);
     } else if (st.mode === 'pan' && far) {
       scene.panMove(e.clientX, e.clientY);
     }
@@ -300,6 +303,7 @@ export const Field = ({
   });
   return (
     <div ref={box} className="cf-field cf-field3d" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onWheel={wheel}>
+      <canvas ref={trailCv} className="cf-trail" aria-hidden="true" />
       <div ref={overlay} className="cf-labels" aria-hidden="true">
         {labels.map((l) => (
           <div key={l.a} data-a={l.a} className="a3">
@@ -336,3 +340,57 @@ const PickIcon = () => (
     <path d="M7 11v4M10 11v4M13 11v4" stroke="#c97a38" strokeWidth="1.4" strokeLinecap="round" />
   </svg>
 );
+
+const TRAIL = { harvest: "255, 250, 235", water: "120, 190, 255", plant: "232, 205, 150" } as const;
+const TRAIL_MS = 260;
+
+/**
+ * The swipe trail: a tapering stroke that follows the finger while it sweeps plots, coloured by what
+ * the swipe does (a bright slash for picking, blue for watering, wheat for sowing). Drawn on a 2D canvas
+ * over the farm, only while there is something to draw.
+ */
+const useTrail = (cv: RefObject<HTMLCanvasElement | null>) => {
+  const pts = useRef<{ x: number; y: number; t: number }[]>([]);
+  const colour = useRef<string>(TRAIL.harvest);
+  const raf = useRef(0);
+  const draw = useRef<() => void>(() => {});
+  useEffect(() => {
+    draw.current = () => {
+      const c = cv.current;
+      const ctx = c?.getContext("2d");
+      if (!c || !ctx) return;
+      const r = c.getBoundingClientRect();
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      if (c.width !== Math.round(r.width * dpr)) {
+        c.width = Math.round(r.width * dpr);
+        c.height = Math.round(r.height * dpr);
+      }
+      const now = performance.now();
+      pts.current = pts.current.filter((p) => now - p.t < TRAIL_MS);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, r.width, r.height);
+      const p = pts.current;
+      ctx.lineCap = "round";
+      for (let i = 1; i < p.length; i++) {
+        const age = (now - p[i]!.t) / TRAIL_MS;
+        ctx.strokeStyle = `rgba(${colour.current}, ${0.9 * (1 - age)})`;
+        ctx.lineWidth = 14 * (1 - age) + 1;
+        ctx.shadowColor = `rgba(${colour.current}, 0.8)`;
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.moveTo(p[i - 1]!.x - r.left, p[i - 1]!.y - r.top);
+        ctx.lineTo(p[i]!.x - r.left, p[i]!.y - r.top);
+        ctx.stroke();
+      }
+      raf.current = p.length ? requestAnimationFrame(draw.current) : 0;
+    };
+    return () => cancelAnimationFrame(raf.current);
+  }, [cv]);
+  return {
+    add: (x: number, y: number, tool: "plant" | "water" | "harvest" | null) => {
+      colour.current = TRAIL[tool ?? "harvest"];
+      pts.current.push({ x, y, t: performance.now() });
+      if (!raf.current) raf.current = requestAnimationFrame(draw.current);
+    },
+  };
+};
