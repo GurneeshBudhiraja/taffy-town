@@ -36,6 +36,11 @@ To see it locally with the same window sizes: `npm --prefix candy run phone`, th
 9. **Sound**: small effects made in the browser (sow, water, pick, coins, a horn when a van arrives).
    Speaker button top left mutes for good.
 10. **Candy Co-op**: sell stored candy at half price from the Pantry, so surplus is never wasted.
+11. **Granny's tips** after the tour: one short tip, once each, at the moment it applies (land you can
+    afford, a new candy at level up, a van that gave up, today's Daily Rush, a full pantry).
+12. **Daily headline on the feed card**: "Today: Candy canes sell +14%", or the day's Daily Rush line-up.
+13. **Buying land** glides the camera toward the new plot. The Daily Rush frames its whole field on
+    narrow windows.
 
 ## Bugs found and fixed
 - The intro never told the game it had finished, so later cards (like "while you were away") never
