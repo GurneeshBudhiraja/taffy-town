@@ -80,6 +80,17 @@ export const saveFarm = async (svc: Services, user: string, f: Farm): Promise<vo
   await svc.kv.zAdd(TOWN, { member: user, score: f.lastAt });
 };
 const TOWN = 'town:farmers';
+/** The town's weekly goal: vans filled by everyone, Monday to Sunday (UTC). */
+export const WEEK_GOAL = 200;
+const weekKey = (day: string): string => {
+  const d = new Date(`${day}T00:00:00Z`);
+  const monday = addDays(day, -((d.getUTCDay() + 6) % 7));
+  return `town:week:${monday}`;
+};
+export const townWeek = async (svc: Services, now: number): Promise<{ vans: number; goal: number }> => ({
+  vans: Number((await svc.kv.get(weekKey(todayUTC(new Date(now))))) ?? 0),
+  goal: WEEK_GOAL,
+});
 const HELPS_A_DAY = 5;
 const HELP_COINS = 2;
 /** Who you can visit: Granny Taffy's farm first, then the most recently active players. */
@@ -130,15 +141,16 @@ export const farmRoutes = (svc: Services) => {
       .map((id) => ({ c: id, pct: Math.round(((mult[id] ?? 1) - 1) * 100) }))
       .sort((a, b) => b.pct - a.pct)[0];
     const top = special && special.pct > 0 ? special : null;
-    if (!name) return c.json({ user: null, special: top });
+    const week = await townWeek(svc, now);
+    if (!name) return c.json({ user: null, special: top, week });
     const raw = await svc.kv.get(key(name));
-    if (!raw) return c.json({ user: name, fresh: true, special: top });
+    if (!raw) return c.json({ user: name, fresh: true, special: top, week });
     const parsed: unknown = JSON.parse(raw);
-    if (!isFarm(parsed)) return c.json({ user: name, fresh: true, special: top });
+    if (!isFarm(parsed)) return c.json({ user: name, fresh: true, special: top, week });
     const farm = catchUp(normalize(parsed), now).farm;
     const ripe = farm.plots.filter((p) => p.stage === 'growing' && p.readyAt !== undefined && p.readyAt <= now).length;
     const growing = farm.plots.filter((p) => p.stage === 'growing' && p.readyAt !== undefined && p.readyAt > now).length;
-    return c.json({ user: name, fresh: false, coins: farm.coins, plots: farm.plots.length, trucks: farm.trucks.length, ripe, growing, special: top });
+    return c.json({ user: name, fresh: false, coins: farm.coins, plots: farm.plots.length, trucks: farm.trucks.length, ripe, growing, special: top, week });
   });
 
   r.get('/town', async (c) => {
@@ -153,7 +165,7 @@ export const farmRoutes = (svc: Services) => {
       if (!isFarm(f)) continue;
       out.push({ name: m.member, level: level(f), plots: f.plots.length, delivered: f.stats.delivered });
     }
-    return c.json({ farmers: out });
+    return c.json({ farmers: out, week: await townWeek(svc, now) });
   });
 
   r.get('/visit', async (c) => {
@@ -221,6 +233,7 @@ export const farmRoutes = (svc: Services) => {
       if (e.e !== 'delivered') continue;
       const t = farm.trucks.find((x) => x.id === e.id) ?? catchUp(farm, now).farm.trucks.find((x) => x.id === e.id);
       for (const it of t?.items ?? []) await svc.kv.hIncrBy(soldKey(day), it.c, it.q);
+      await svc.kv.incrBy(weekKey(day), 1);
     }
     await saveFarm(svc, name, next);
     const out: FarmResponse = { user: name, now, farm: next, rejected: events.filter((e) => e.e === 'rejected').length };

@@ -20,3 +20,7 @@ body { font-family: 'DM Sans Variable', system-ui, sans-serif; color: #2b2118; b
 @keyframes sp-fade { from { opacity: 0; translate: 0 6px; } }
 @media (prefers-reduced-motion: reduce) { .sp *, .sp-hero { animation: none !important; } }
 .sp-special[hidden], .sp-status[hidden], .sp-granny[hidden] { display: none; }
+.sp-week { display: flex; align-items: center; gap: 8px; margin: 0; padding: 5px 12px; border-radius: 999px; background: rgba(43, 33, 24, 0.78); color: #fff; font-size: 12px; font-weight: 700; animation: sp-fade 0.5s both; }
+.sp-week i { display: block; width: 90px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.25); overflow: hidden; }
+.sp-week b { display: block; height: 100%; background: #f2c24f; }
+.sp-week[hidden] { display: none; }

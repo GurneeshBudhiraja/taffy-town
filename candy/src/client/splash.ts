@@ -22,6 +22,7 @@ type Card = {
   ripe?: number;
   growing?: number;
   special?: { c: string; pct: number } | null;
+  week?: { vans: number; goal: number };
 };
 const NAMES: Record<string, string> = { lollipop: 'Lollipops', gumdrop: 'Gumdrops', cane: 'Candy canes', jellybean: 'Jelly beans' };
 
@@ -41,6 +42,7 @@ root.innerHTML = `
     </div>
     <img class="sp-granny" id="granny" src="${grannyUrl}" alt="" hidden />
     <div class="sp-bottom">
+      <p class="sp-week" id="week" hidden></p>
       <p class="sp-status" id="status" hidden></p>
       <button id="play" type="button">Play</button>
     </div>
@@ -69,6 +71,12 @@ void fetch('/api/farm/card')
       sp.textContent = `Today's Daily Rush: ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
     }
     sp.hidden = false;
+    if (c?.week) {
+      const w = document.getElementById('week')!;
+      const pct = Math.min(100, Math.round((c.week.vans / c.week.goal) * 100));
+      w.innerHTML = `<span>Town goal this week</span><i><b style="width:${pct}%"></b></i><span>${c.week.vans} / ${c.week.goal} vans</span>`;
+      w.hidden = false;
+    }
     const text = c && say(c);
     if (!text) return;
     const el = document.getElementById('status')!;

@@ -15,16 +15,31 @@ type Neighbour = { name: string; level: number; plots: number; delivered: number
 
 export const TownSheet = ({ visit }: { visit: (name: string) => void }) => {
   const [list, setList] = useState<Neighbour[] | null>(null);
+  const [week, setWeek] = useState<{ vans: number; goal: number } | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    api<{ farmers: Neighbour[] }>('/api/farm/town')
-      .then((r) => setList(r.farmers))
+    api<{ farmers: Neighbour[]; week?: { vans: number; goal: number } }>('/api/farm/town')
+      .then((r) => {
+        setList(r.farmers);
+        setWeek(r.week ?? null);
+      })
       .catch(() => setFailed(true));
   }, []);
   return (
     <>
       <h2>Town</h2>
       <p className="cf-sub">Walk around other farms in this community. Look, but don't pick!</p>
+      {week && (
+        <div className="cf-week">
+          <span>Town goal this week</span>
+          <i>
+            <b style={{ width: `${Math.min(100, (week.vans / week.goal) * 100)}%` }} />
+          </i>
+          <span>
+            {week.vans} / {week.goal} vans
+          </span>
+        </div>
+      )}
       {failed && <p className="cf-empty">The town is not reachable right now.</p>}
       {!failed && !list && <p className="cf-empty">Finding farms…</p>}
       {list && (
