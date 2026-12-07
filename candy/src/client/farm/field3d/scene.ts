@@ -170,6 +170,7 @@ export class FarmScene {
   private batches: Record<Kind, Batch>;
   private owned: THREE.BufferGeometry[] = [];
   private tufts: THREE.InstancedMesh;
+  private trees: THREE.InstancedMesh;
   private root = new THREE.Object3D(); // never drawn itself; its parts are
   private tiles = new Map<string, Tile>();
   private plotAt = new Map<string, number>();
@@ -254,6 +255,7 @@ export class FarmScene {
       licorice: b(models.licorice, 32),
       rock: b(models.rock, 16),
       apple: b(models.apple, 16),
+      tree: b(models.tree, 4),
     };
 
     // The meadow: a faceted green ground with tufts of grass around the land.
@@ -274,6 +276,11 @@ export class FarmScene {
     this.tufts.receiveShadow = true;
     this.tufts.frustumCulled = false;
     this.scene.add(this.tufts);
+    this.trees = new THREE.InstancedMesh(models.tree, this.mat, 60);
+    this.trees.castShadow = true;
+    this.trees.receiveShadow = true;
+    this.trees.frustumCulled = false;
+    this.scene.add(this.trees);
 
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(box);
@@ -511,6 +518,31 @@ export class FarmScene {
     }
     this.tufts.instanceMatrix.needsUpdate = true;
     this.tufts.instanceColor!.needsUpdate = true;
+
+    // Pines around the land, never on it or on the land next in line to buy (two tiles of room).
+    const tr = rng(7);
+    const near = (x: number, z: number) => {
+      const gx = Math.round(x / S);
+      const gz = Math.round(z / S);
+      for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) if (this.plotAt.has(key(gx + dx, gz + dz))) return true;
+      return false;
+    };
+    for (let k = 0; k < this.trees.count; k++) {
+      let x = 0;
+      let z = 0;
+      for (let tries = 0; tries < 12; tries++) {
+        const a = tr() * Math.PI * 2;
+        const d = 6.5 + tr() * 11;
+        x = cx + Math.cos(a) * d;
+        z = cz + Math.sin(a) * d;
+        if (!near(x, z)) break;
+      }
+      const s = near(x, z) ? 0.0001 : 0.8 + tr() * 0.6;
+      q.setFromAxisAngle(up, tr() * 6);
+      m.compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(s, s * (0.9 + tr() * 0.3), s));
+      this.trees.setMatrixAt(k, m);
+    }
+    this.trees.instanceMatrix.needsUpdate = true;
   }
 
   // ---------------------------------------------------------------- camera
@@ -758,6 +790,7 @@ export class FarmScene {
     for (const b of Object.values(this.batches)) b.dispose();
     for (const g of this.owned) g.dispose();
     this.tufts.dispose();
+    this.trees.dispose();
     this.mat.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();

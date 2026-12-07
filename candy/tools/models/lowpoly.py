@@ -292,6 +292,16 @@ for f in bm.faces:
 tag(made(bmesh.ops.create_cone(bm, cap_ends=True, segments=4, radius1=0.012, radius2=0.012, depth=0.18, matrix=Matrix.Translation((0, 0, 0.27)))), 3)
 make("apple", bm, painter({1: "#d98a2b", 2: "#e2283a", 3: "#e6c08a"}))
 
+# ---------- pine tree: two stacked faceted cones on a trunk, about 1.6 tall, origin at the ground ----------
+bm = bmesh.new()
+bmesh.ops.create_cone(bm, cap_ends=True, segments=6, radius1=0.09, radius2=0.07, depth=0.36, matrix=Matrix.Translation((0, 0, 0.18)))
+tag(bm.faces[:], 1)
+r1 = bmesh.ops.create_cone(bm, cap_ends=True, segments=7, radius1=0.62, radius2=0.0, depth=0.85, matrix=Matrix.Translation((0, 0, 0.72)))
+tag(made(r1), 2)
+r2 = bmesh.ops.create_cone(bm, cap_ends=True, segments=7, radius1=0.45, radius2=0.0, depth=0.7, matrix=Matrix.Translation((0, 0, 1.18)))
+tag(made(r2), 3)
+make("tree", bm, painter({1: "#7a4e2d", 2: "#2f9e45", 3: "#38b04f"}))
+
 # ---------- export ----------
 bpy.ops.object.select_all(action="SELECT")
 kw = dict(filepath=GLB, export_format="GLB", use_selection=True, export_apply=True, export_yup=True, export_texcoords=False, export_normals=False)

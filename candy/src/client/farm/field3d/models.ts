@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import glbUrl from './candy.glb?url';
 
-export const MODEL_NAMES = ['leaf', 'stick', 'disc0', 'disc1', 'disc2', 'disc3', 'gum', 'crumb', 'tuft', 'sign', 'cane', 'bean', 'cotton', 'kiss', 'marsh', 'licorice', 'rock', 'apple'] as const;
+export const MODEL_NAMES = ['leaf', 'stick', 'disc0', 'disc1', 'disc2', 'disc3', 'gum', 'crumb', 'tuft', 'sign', 'cane', 'bean', 'cotton', 'kiss', 'marsh', 'licorice', 'rock', 'apple', 'tree'] as const;
 export type ModelName = (typeof MODEL_NAMES)[number];
 export type Models = Record<ModelName, THREE.BufferGeometry>;
 
