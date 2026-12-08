@@ -91,8 +91,8 @@ bottom of the screen with an order on their tag. Fill the order before the drive
 drives off with your candy and your coins.
 
 **Why it is a daily game.**
-- **The Daily Rush.** Once a day, everyone plays the same three-minute farm with the same vans arriving
-  at the same seconds. You get one to three stars, your rank among today's players, a streak, and the
+- **The Daily Rush.** Once a day, a three-minute race on your own farm: the day's vans arrive at the
+  same seconds for everyone, asking for what your plots grow. You get one to three stars, your rank among today's players, a streak, and the
   town's total of vans filled. Practice runs are allowed; only the first counts.
 - **Prices change every day.** Today's price for each candy moves with what the whole town delivered
   yesterday, so the market is never the same twice.
@@ -201,7 +201,7 @@ agent settled on while building.
 | Melt timers | Ripe candy melts only while you play, and slowly | A ten-year-old lost candy every minute before this; now the vans set the pace |
 | Market and stalls | List candy in your stall at your price; others buy from a market street; a house stall (the Co-op) always sells | Trade between Redditors that works asynchronously, and works with one player |
 | Daily prices | Each candy's price moves with what the town delivered yesterday | A reason to look at the market daily; the town's play shapes the market |
-| Daily Rush | A three-minute fixed farm, the same vans for everyone that day; stars, rank, streak, town counter; share as a comment | The daily, comparable challenge judges look for; comments become a scoreboard without auto-posting |
+| Daily Rush | Three minutes on your own farm; the day's vans arrive at the same seconds for everyone, asking for what your plots grow; stars, rank, streak, town counter, a prize in coins for your farm; share as a comment | A daily challenge that feels like your own game; comments become a scoreboard without auto-posting |
 | Granny Taffy | A guide who waits for you to do each step, then tips at the right moments | Teaching without text walls; a character for the game's identity |
 | Away card | What happened while you were gone | The farm runs in real time; returning should feel rewarding, not punishing |
 | Feed card | The island render, today's headline (the Candy of the Day), your farm's status, the town's weekly goal | Fast and self-explanatory in the feed; no play there, as Reddit requires |

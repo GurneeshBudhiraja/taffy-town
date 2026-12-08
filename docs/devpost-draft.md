@@ -17,8 +17,8 @@ the screen with an order on their tag. Fill the order before the driver gives up
 with your candy and your coins.
 
 **Why it is a daily game.**
-- **The Daily Rush.** Once a day, everyone plays the same three-minute farm with the same trucks arriving
-  at the same seconds. You get one to three stars, your rank among today's players, a streak, and the
+- **The Daily Rush.** Once a day, a three-minute race on your own farm: the day's vans arrive at the
+  same seconds for everyone, asking for what your plots grow. You get one to three stars, your rank among today's players, a streak, and the
   town's total of trucks filled. Practice runs are allowed; only the first counts.
 - **Prices change every day.** Today's price for each candy moves with what the whole town delivered
   yesterday, so the market is never the same twice.
