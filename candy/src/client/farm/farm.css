@@ -1130,3 +1130,16 @@ button:disabled:active { translate: none !important; }
 .cf-intro-load u { border-radius: 11px; background-size: 34px 100%; background-image: repeating-linear-gradient(-45deg, #ffe16b 0 12px, #ffbf2a 12px 24px); animation: intro-stripes 0.6s linear infinite, intro-fill 2.8s cubic-bezier(0.15, 0.7, 0.3, 1) both; }
 @keyframes intro-stripes { to { background-position: 34px 0; } }
 .cf-intro-load span { grid-area: 1 / 1; position: relative; min-width: 0; font-size: 16.5px; letter-spacing: 0.04em; -webkit-text-stroke: 4.5px #4a2410; white-space: nowrap; }
+
+/* --- The mouse pointer on the farm says what a press does: a sprout to sow, a drop to water, a basket to pick, a hand for anything else that opens, and a closed hand while the land is being moved. --- */
+.cf-field[data-cur='point'] { cursor: pointer; }
+.cf-field[data-cur='grabbing'] { cursor: grabbing; }
+.cf-field[data-cur='plant'] { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M16 29V15' stroke='%231c3d0a' stroke-width='5.5' stroke-linecap='round'/%3E%3Cpath d='M16 29V15' stroke='%2367c93a' stroke-width='2.5' stroke-linecap='round'/%3E%3Cpath d='M16 17C16 9 10 6 4 7c0 7 4 11 12 10z' fill='%2389e04a' stroke='%231c3d0a' stroke-width='2.3' stroke-linejoin='round'/%3E%3Cpath d='M16 14c0-7 5-10 12-9 0 7-4 10-12 9z' fill='%23a8f06a' stroke='%231c3d0a' stroke-width='2.3' stroke-linejoin='round'/%3E%3C/svg%3E") 16 28, copy; }
+.cf-field[data-cur='water'] { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M16 3C11 10 7 14.5 7 19.5a9 9 0 0 0 18 0C25 14.5 21 10 16 3z' fill='%234fb4f5' stroke='%23123a5c' stroke-width='2.5' stroke-linejoin='round'/%3E%3Cpath d='M12 19a4.5 4.5 0 0 0 3.2 4.6' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E") 16 18, cell; }
+.cf-field[data-cur='harvest'] { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M9 15C9 2 23 2 23 15' fill='none' stroke='%234a2410' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M9 15C9 2 23 2 23 15' fill='none' stroke='%23e9b56a' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M4 14h24l-3.5 14h-17z' fill='%23d59a4e' stroke='%234a2410' stroke-width='2.5' stroke-linejoin='round'/%3E%3Cpath d='M7.500 19h17M8.500 23.500h15' stroke='%234a2410' stroke-width='1.600'/%3E%3C/svg%3E") 16 18, pointer; }
+
+/* The road runs off the bottom of the screen instead of floating above a strip of grass. */
+.cf-road { bottom: calc(-1 * max(10px, env(safe-area-inset-bottom))); height: calc(40px + max(10px, env(safe-area-inset-bottom))); background:
+  linear-gradient(#d9cdb8 0 5px, #8d8178 5px 6px, transparent 6px),
+  repeating-linear-gradient(90deg, transparent 0 22px, rgba(251, 246, 238, 0.75) 22px 46px) 0 23px / 100% 3px no-repeat,
+  linear-gradient(#6b625c, #57504a); }

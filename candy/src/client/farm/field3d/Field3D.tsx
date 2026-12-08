@@ -117,6 +117,28 @@ export const Field = ({
     sfx(tool);
     return true;
   };
+  // The mouse pointer says what a press will do here: a sprout, a drop or a basket over a plot that is
+  // ready for that step, a hand over anything else that can be tapped, an open hand over land that
+  // only moves, and a closed one while it is moving.
+  const cur = (c: 'grab' | 'grabbing' | 'point' | Tool) => {
+    if (box.current && box.current.dataset.cur !== c) box.current.dataset.cur = c;
+  };
+  const hover = (x: number, y: number) => {
+    if (!scene) return;
+    if (readOnly) return cur('grab');
+    const handle = build ? bubbleAt(x, y) : null;
+    if (handle) return cur(handle.tool);
+    for (const el of overlay.current?.querySelectorAll<HTMLElement>('.cf-sale') ?? []) {
+      const r = el.getBoundingClientRect();
+      if (x >= r.left - 6 && x <= r.right + 6 && y >= r.top - 6 && y <= r.bottom + 6) return cur('point');
+    }
+    const hit = scene.pick(x, y);
+    if (hit && 'plot' in hit) {
+      const p = fs.farm.plots[hit.plot];
+      return cur((p && toolFor(fs.farm, p, fs.now())) ?? 'point');
+    }
+    cur('grab');
+  };
   const mid = () => {
     const [a, b] = [...g.current.pts.values()];
     return { x: (a!.x + b!.x) / 2, y: (a!.y + b!.y) / 2, d: Math.hypot(a!.x - b!.x, a!.y - b!.y) };
@@ -147,6 +169,7 @@ export const Field = ({
       const hit = scene.pick(e.clientX, e.clientY);
       st.plot = hit && 'plot' in hit ? hit.plot : null;
       st.frontier = null;
+      cur('grabbing');
       return;
     }
     st.done = new Set();
@@ -196,10 +219,13 @@ export const Field = ({
         }, 600);
       }
     }
+    cur(st.mode === 'swipe' && st.tool ? st.tool : st.mode === 'pan' ? 'grabbing' : (st.tool ?? 'point'));
   };
 
   const move = (e: PointerEvent) => {
     const st = g.current;
+    // A mouse moving with no button held: only the pointer changes.
+    if (scene && st.pts.size === 0 && e.pointerType === 'mouse') return hover(e.clientX, e.clientY);
     if (!scene || !st.pts.has(e.pointerId)) return;
     st.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (st.mode === 'pinch' && st.pts.size >= 2) {
@@ -215,6 +241,7 @@ export const Field = ({
         st.mode = 'swipe';
         if (doTool(st.plot!, st.tool)) st.done.add(st.plot!);
       } else st.mode = 'pan';
+      cur(st.mode === 'swipe' && st.tool ? st.tool : 'grabbing');
     }
     if (st.mode === 'swipe' && st.tool) {
       // Check points along the finger's path so a fast swipe does not skip plots between samples.
@@ -253,7 +280,11 @@ export const Field = ({
       st.mode = 'pan';
       st.frontier = null;
     }
-    if (st.pts.size === 0) st.mode = 'none';
+    if (st.pts.size === 0) {
+      st.mode = 'none';
+      if (e.pointerType === 'mouse') hover(e.clientX, e.clientY);
+      else cur('grab');
+    }
   };
 
   /** The plot whose bubble is under the finger, and what that bubble does. */
