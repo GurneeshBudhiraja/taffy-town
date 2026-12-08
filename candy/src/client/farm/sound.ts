@@ -1,6 +1,6 @@
 // Small sound effects made on the fly with Web Audio (no files to download). Quiet by design, and
 // one tap on the speaker button turns them off for good on this device.
-type Sfx = 'plant' | 'water' | 'harvest' | 'coins' | 'horn' | 'melt' | 'tap';
+type Sfx = 'plant' | 'water' | 'harvest' | 'coins' | 'horn' | 'melt' | 'tap' | 'ching';
 
 const KEY = 'cf-sound';
 let ctx: AudioContext | null = null;
@@ -62,7 +62,7 @@ export const sfx = (name: Sfx): void => {
   if (!c) return;
   const t = c.currentTime;
   // A swipe across many plots should not turn into a wall of sound.
-  if (t - last < 0.045 && name !== 'coins' && name !== 'horn') return;
+  if (t - last < 0.045 && name !== 'coins' && name !== 'horn' && name !== 'ching') return;
   last = t;
   switch (name) {
     case 'plant':
@@ -87,6 +87,12 @@ export const sfx = (name: Sfx): void => {
       break;
     case 'tap':
       note(c, t, 660, 600, 0.04, 'sine', 0.25);
+      break;
+    case 'ching':
+      // A soft till ring for a big buy or a milestone: two bell notes and a faint shimmer, kept quiet.
+      note(c, t, 2637, 2637, 0.1, 'sine', 0.16);
+      note(c, t + 0.075, 3520, 3520, 0.55, 'sine', 0.18);
+      note(c, t + 0.075, 7040, 7040, 0.3, 'sine', 0.04);
       break;
   }
 };

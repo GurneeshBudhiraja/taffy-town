@@ -4,7 +4,7 @@ import { dayNumber } from '../../shared/core';
 import { CANDY } from '../../shared/farm/candies';
 import { canFill, have, newRushFarm, step, type Action, type Farm, type FarmEvent, type Stamped } from '../../shared/farm/rules';
 import { rushPlan, type RushToday } from '../../shared/farm/rush';
-import { CandyArt, Coin } from './art';
+import { CandyArt, Clock, Coin } from './art';
 import { Basket, type Pop } from './App';
 import { Field } from './field3d/Field3D';
 import { store, type FarmLike } from './store';
@@ -163,8 +163,19 @@ export const Rush = ({
           <>
             <img src={grannyCheer} alt="" className="rs-granny" />
             <small className="rs-eyebrow">Daily Rush · Day {dayNumber(day)}</small>
-            <h2>Fill the vans!</h2>
-            <p>Three minutes. Everyone gets the same vans today. How many can you fill?</p>
+            <h2>Ready, set, sweet!</h2>
+            <p>The whole town gets the same vans today. Fill more than your neighbours!</p>
+            <div className="rs-chips">
+              <span>
+                <Clock size={18} /> {Math.round(plan.length / 60)} min
+              </span>
+              <span>
+                <VanIcon size={30} /> {plan.trucks.length} vans
+              </span>
+              <span>
+                <i>★★★</i> fill {plan.stars[2]}
+              </span>
+            </div>
             <div className="rs-crops">
               {plan.candies.map((c) => (
                 <span key={c}>
@@ -174,19 +185,19 @@ export const Rush = ({
               ))}
             </div>
             <ul className="rs-how">
-              <li>Swipe plots to plant, water and harvest</li>
-              <li>Tap a van when its tag turns green</li>
+              <li>Swipe your plots: sow, splash, pick!</li>
+              <li>Tag turns green? Tap that van!</li>
             </ul>
             <button type="button" className="rs-go" onClick={() => setPhase({ k: 'count', n: 3 })}>
-              Start
+              Let's roll!
             </button>
             <button type="button" className="rs-link" onClick={close}>
-              Not now
+              Maybe later
             </button>
           </>
         )}
         {phase.k === 'count' && <div className="rs-count">{phase.n}</div>}
-        {phase.k === 'sending' && <div className="rs-count small">Counting trucks…</div>}
+        {phase.k === 'sending' && <div className="rs-count small">Counting your vans…</div>}
         {phase.k === 'done' && <RushResultCard today={today} local={phase.local} day={day} close={close} practice={() => setPhase({ k: 'count', n: 3 })} />}
       </div>
     </div>

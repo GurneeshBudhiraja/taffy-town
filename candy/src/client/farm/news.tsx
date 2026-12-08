@@ -48,7 +48,7 @@ export const NewsSheet = ({ farm }: { farm: Farm }) => {
         <div className="cf-news-none">
           <MenuIcon name="bell" size={56} />
           <b>No news yet</b>
-          <small>Sales from your stall show up here</small>
+          <small>When someone buys from your stall, it shows up here</small>
         </div>
       )}
     </>

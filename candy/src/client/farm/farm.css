@@ -965,3 +965,168 @@ button:disabled:active { translate: none !important; }
 .cf-fresh i { border-radius: 4px; background: linear-gradient(#c9fb9c, #6ad84c 50%, #45b52e); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.55); }
 .cf-basket.fading .cf-fresh i { background: linear-gradient(#ffb0a1, #f25a48 50%, #d43324); }
 .cf-basket button { min-height: 38px; padding: 0 15px 1px; font-size: 17px; border-radius: 10px; }
+
+/* Names on the small picture tiles (the plot panel's Grow instead row) are set smaller and the tiles a little wider, so "Cotton candy" and "Marshmallow" are never cut off. */
+.cf-tiles.small { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
+.cf-tiles.small .cf-tile > b:not(.cf-tile-big) { font-size: 13px; letter-spacing: 0; -webkit-text-stroke-width: 2.5px; padding: 6px 2px 7px; text-overflow: clip; }
+
+/* --- The van panel as a picture: the van and its clock, then candy -> coins, then one big button. --- */
+.vn-top { display: flex; align-items: center; justify-content: center; gap: 14px; margin: -4px 0 0; }
+.vn-top.cf-pager button { flex: none; width: 40px; height: 44px; border-radius: 11px; font-size: 28px; }
+.vn-van { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.vn-van > img { display: block; width: 172px; max-width: 100%; height: auto; margin: -10px 0 -12px; filter: drop-shadow(0 7px 5px rgba(43, 33, 24, 0.3)); pointer-events: none; }
+.vn-time { position: relative; display: grid; place-items: center; width: 150px; }
+.vn-time i { grid-area: 1 / 1; display: block; width: 100%; height: 20px; padding: 2px; border-radius: 10px; background: #3b1d0c; border: 2.5px solid #2a1206; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.22); overflow: hidden; }
+.vn-time u { display: block; height: 100%; border-radius: 6px; background: linear-gradient(#c9fb9c, #6ad84c 50%, #45b52e); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55); transition: width 1s linear; }
+.vn-time.hurry u { background: linear-gradient(#ffc2b5, #f76856 50%, #d93424); }
+.vn-time b { grid-area: 1 / 1; position: relative; font: 400 16px/1 var(--display); letter-spacing: 0.03em; color: #fff; -webkit-text-stroke: 3px var(--ol); paint-order: stroke fill; }
+.vn-time.hurry b { animation: vn-hurry 0.6s ease-in-out infinite alternate; }
+@keyframes vn-hurry { to { scale: 1.14; } }
+.vn-dots { display: flex; justify-content: center; gap: 6px; margin: 9px 0 0; }
+.vn-dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(122, 86, 40, 0.3); }
+.vn-dots i.on { background: #5a3415; scale: 1.25; }
+.vn-trade { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 12px 0 14px; padding: 16px 10px 12px; border-radius: 13px; background: rgba(122, 86, 40, 0.11); box-shadow: inset 0 0 0 2px rgba(122, 86, 40, 0.2); }
+.vn-wants { display: flex; align-items: flex-start; justify-content: center; gap: 9px; min-width: 0; }
+.vn-slot { position: relative; flex: 0 1 78px; min-width: 60px; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 7px 4px 7px; border-radius: 12px; border: 2.5px solid #7a5628; background: linear-gradient(#fffdf6, #f5e7c8); box-shadow: 0 3px 0 #7a5628; }
+.vn-slot.done { border-color: #1f6e14; background: linear-gradient(#f4ffe9, #d4f4bd); box-shadow: 0 3px 0 #1f6e14; }
+.vn-slot.short { border-color: #a5301f; background: linear-gradient(#fff5f1, #ffdcd2); box-shadow: 0 3px 0 #a5301f; }
+.vn-slot > b { font: 400 20px/1 var(--display); letter-spacing: 0.03em; color: #fff; -webkit-text-stroke: 3.5px var(--ol); paint-order: stroke fill; }
+.vn-slot.short > b { color: #ffb4a6; }
+.vn-slot.done > b { color: #d9ffb8; }
+.vn-ok { position: absolute; top: -10px; right: -10px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; border: 2.5px solid #123f0b; background: linear-gradient(#a8f283, #45b52e); color: #fff; font: 800 15px/1 var(--ui); font-style: normal; text-shadow: 0 1px 0 #123f0b; }
+.vn-slot .cf-buy { margin-top: 6px; min-height: 28px; padding: 0 9px 1px; border-radius: 9px; font-size: 14px; white-space: nowrap; }
+.vn-arrow { flex: none; filter: drop-shadow(0 2px 0 rgba(40, 16, 4, 0.25)); animation: vn-nudge 1s ease-in-out infinite alternate; }
+@keyframes vn-nudge { to { translate: 4px 0; } }
+.vn-pay { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; gap: 0; min-width: 62px; }
+.vn-pay > b { margin-top: -4px; font: 400 26px/1 var(--display); letter-spacing: 0.02em; color: #ffe16b; -webkit-text-stroke: 4px var(--ol); paint-order: stroke fill; }
+.vn-bonus { margin-top: 4px; padding: 3px 8px 4px; border-radius: 9px; border: 2px solid #123f0b; background: linear-gradient(#a8f283, #45b52e); font: 400 12.5px/1 var(--display); font-style: normal; letter-spacing: 0.03em; color: #fff; -webkit-text-stroke: 2.5px #123f0b; paint-order: stroke fill; white-space: nowrap; }
+.vn-load { min-height: 54px; font-size: 24px; gap: 8px; }
+.vn-load span { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; }
+.vn-load:disabled img { filter: grayscale(0.2); }
+
+/* --- Notes: a picture in a round badge, a short line, and the coins it brought. A repeat adds a count. --- */
+.cf-toasts { gap: 7px; }
+.cf-toast { display: flex; align-items: center; gap: 9px; max-width: min(88%, 430px); padding: 5px 14px 6px 6px; text-align: left; border: 2.5px solid #2e1c10; border-radius: 22px; background: linear-gradient(#fffaf0, #f6e4c1); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.8), 0 4px 0 rgba(30, 14, 4, 0.45), 0 10px 16px rgba(30, 14, 4, 0.22); font: 600 14.5px/1.2 var(--ui); color: #4a2a12; animation: cf-toast 3.2s ease forwards; }
+.cf-toast.good, .cf-toast.bad { border-color: #2e1c10; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.8), 0 4px 0 rgba(30, 14, 4, 0.45), 0 10px 16px rgba(30, 14, 4, 0.22); }
+@keyframes cf-toast { 0% { opacity: 0; translate: 0 -10px; scale: 0.92; } 7% { opacity: 1; translate: 0 0; scale: 1.04; } 11%, 88% { opacity: 1; translate: 0 0; scale: 1; } 100% { opacity: 0; translate: 0 -6px; } }
+.cf-toast-i { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; border: 2.5px solid #7a5628; background: radial-gradient(circle at 50% 35%, #fff, #f1dcae); overflow: hidden; }
+.cf-toast.good .cf-toast-i { border-color: #1f6e14; background: radial-gradient(circle at 50% 35%, #f7ffee, #c5efa8); }
+.cf-toast.bad .cf-toast-i { border-color: #7a1a12; background: radial-gradient(circle at 50% 35%, #fff1ec, #ffc1b3); }
+.cf-toast-i > b { font: 400 22px/1 var(--display); color: #fff; -webkit-text-stroke: 4px #7a1a12; paint-order: stroke fill; }
+.cf-toast-i img { display: block; }
+.cf-toast-t { min-width: 0; }
+.cf-toast-c { flex: none; display: inline-flex; align-items: center; gap: 3px; margin-left: 2px; font: 400 18px/1 var(--display); letter-spacing: 0.02em; color: #ffe16b; -webkit-text-stroke: 3.5px var(--ol); paint-order: stroke fill; white-space: nowrap; }
+.cf-toast-n { flex: none; margin: 0 -6px 0 0; padding: 3px 7px 4px; border-radius: 10px; background: var(--ol); font: 400 13px/1 var(--display); font-style: normal; color: #fff; }
+
+/* The van panel fits the phone-width window without scrolling. */
+@media (max-width: 559px) {
+  .vn-van > img { width: 150px; margin: -10px 0 -12px; }
+  .vn-trade { margin: 10px 0 11px; padding: 14px 8px 9px; }
+  .vn-load { min-height: 50px; }
+  .cf-win-b > .cf-textbtn { margin-top: 9px; }
+}
+
+/* Facts under a candy: words on the big Seeds tiles, picture and number only on the small pick tiles. */
+.cf-facts.words { flex-direction: column; align-items: center; gap: 1px; font-size: 13px; }
+.cf-facts.words span { gap: 3px; }
+.cf-tile-n { white-space: nowrap; }
+/* New plot: the candy tiles sit in the middle, the chosen one wears a tick, and the buy button stays in view however many candies there are. */
+.cf-tiles.small.picks { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 9px; margin-bottom: 12px; }
+.cf-tiles.small.picks > .cf-tile { flex: 0 0 104px; position: relative; overflow: visible; }
+.cf-tiles.small.picks > .cf-tile > b:not(.cf-tile-big) { border-radius: 9px 9px 0 0; }
+.cf-tiles.small.picks .vn-ok { top: -9px; right: -9px; z-index: 1; }
+.cf-win-b > .cf-wide.cf-primary:last-child { position: sticky; bottom: 0; z-index: 2; }
+
+/* --- The opening screen, filled out: a line under the name, candy drifting round a bigger island, Granny with a tip, and a proper loading bar. --- */
+.cf-intro { gap: 0; padding-bottom: 0; }
+.cf-intro-tag { margin: 9px 0 0; font: 400 clamp(15px, 4.4vw, 21px)/1 var(--display); letter-spacing: 0.05em; color: #fff; -webkit-text-stroke: 4.5px #6b2f12; paint-order: stroke fill; animation: intro-tag 0.5s 0.9s both; }
+.cf-intro.short .cf-intro-tag { animation-delay: 0.35s; }
+@keyframes intro-tag { from { opacity: 0; translate: 0 8px; } }
+.cf-intro > img { width: min(124%, 820px); max-width: none; margin: -1% 0 -4%; }
+.cf-intro > .cf-intro-float { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.cf-intro-float span { position: absolute; translate: -50% -50%; filter: drop-shadow(0 7px 6px rgba(110, 40, 10, 0.28)); animation: intro-bob 3.2s ease-in-out infinite alternate; }
+.cf-intro-float span:nth-child(n + 5) { opacity: 0.85; filter: blur(0.6px) drop-shadow(0 6px 6px rgba(110, 40, 10, 0.2)); }
+@keyframes intro-bob { from { translate: -50% calc(-50% - 8px); } to { translate: -50% calc(-50% + 8px); } }
+.cf-intro-foot { flex: none; width: 100%; max-width: 540px; display: flex; align-items: flex-end; gap: 2px; }
+.cf-intro-granny { flex: none; width: clamp(116px, 31vw, 150px); height: auto; margin: 0 0 -22px -12px; filter: drop-shadow(0 8px 8px rgba(60, 20, 5, 0.3)); animation: intro-granny 0.6s 0.45s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+@keyframes intro-granny { from { translate: 0 70%; } }
+.cf-intro-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 0 2px 16px 0; }
+.cf-intro-tip { position: relative; margin: 0; padding: 7px 13px 9px; border-radius: 15px; border: 2.5px solid #2e1c10; background: linear-gradient(#fffdf6, #ffeccb); box-shadow: 0 4px 0 rgba(46, 28, 16, 0.5); font: 600 14.5px/1.25 var(--ui); color: #4a2a12; animation: intro-tag 0.4s 0.8s both; }
+.cf-intro-tip::before { content: ''; position: absolute; left: -9px; bottom: 12px; width: 14px; height: 14px; rotate: 45deg; background: #fff3d9; border-left: 2.5px solid #2e1c10; border-bottom: 2.5px solid #2e1c10; border-radius: 0 0 0 3px; }
+.cf-intro-tip b { display: block; margin-bottom: 1px; font: 400 13px/1.2 var(--display); letter-spacing: 0.05em; color: #d2432f; }
+.cf-intro-load { height: auto; display: flex; align-items: center; gap: 9px; place-items: initial; }
+.cf-intro-load i, .cf-intro-load i.done { flex: 1; width: auto; height: 20px; padding: 2.5px; border-radius: 11px; background: #3b1d0c; border: 2.5px solid #2a1206; box-shadow: 0 3px 0 rgba(42, 18, 6, 0.35); animation: none; overflow: hidden; }
+.cf-intro-load u { display: block; width: 90%; height: 100%; border-radius: 6px; background: repeating-linear-gradient(-45deg, #ffe16b 0 9px, #ffbf2a 9px 18px); background-size: 25.5px 100%; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55); animation: intro-stripes 0.5s linear infinite, intro-fill 2.6s cubic-bezier(0.15, 0.7, 0.3, 1) both; transition: width 0.3s ease; }
+.cf-intro-load.done u { width: 100%; }
+@keyframes intro-stripes { to { background-position: 25.5px 0; } }
+@keyframes intro-fill { from { width: 5%; } }
+.cf-intro-load span { flex: none; min-width: 72px; font: 400 15px/1 var(--display); letter-spacing: 0.04em; color: #fff; -webkit-text-stroke: 4px #6b2f12; paint-order: stroke fill; }
+.cf-intro.out .cf-intro-foot { translate: 0 30px; transition: translate 0.6s ease-in; }
+
+/* Daily Rush start card: three picture facts under the line. */
+.rs-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; }
+.rs-chips span { display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 0 11px 1px 8px; border-radius: 17px; border: 2.5px solid #7a5628; background: linear-gradient(#fffdf6, #f5e3bd); box-shadow: 0 3px 0 #7a5628; font: 400 15px/1 var(--display); letter-spacing: 0.02em; color: #5a3415; white-space: nowrap; }
+.rs-chips i { font-style: normal; color: #ffc21f; -webkit-text-stroke: 2.5px #6a4203; paint-order: stroke fill; letter-spacing: 0.02em; }
+
+/* --- The New plot pill under the coins, more vivid: a gold coin-plus and a fuller bar while saving up; a glossy green button that hops and glints once you can afford it. --- */
+.cf-goal { top: calc(max(10px, env(safe-area-inset-top)) + 52px); }
+.cf-goal i { width: 30px; height: 30px; margin-right: -12px; border: 2.5px solid #5a3703; background: linear-gradient(#fff3b0, #ffdb57 49%, #f9b825 51%, #e2960a); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.5), 0 3px 0 rgba(30, 12, 2, 0.45); font: 400 23px/1 var(--display); color: #fff; -webkit-text-stroke: 3.5px #5a3703; paint-order: stroke fill; text-shadow: none; }
+.cf-goal span { width: 106px; height: 26px; border: 2.5px solid #2a1206; box-shadow: 0 3px 0 rgba(30, 12, 2, 0.45), 0 6px 10px rgba(30, 12, 2, 0.2); }
+.cf-goal u { inset: 2px auto 2px 2px; max-width: calc(100% - 4px); background: linear-gradient(#fff0a0, #ffcf3f 50%, #f5a81c); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.6); }
+.cf-goal b { padding-left: 10px; font-size: 14.5px; -webkit-text-stroke-width: 3.5px; }
+.cf-goal.can { animation: cf-goal-hop 1.7s cubic-bezier(0.3, 0, 0.3, 1) infinite; }
+@keyframes cf-goal-hop { 0%, 55%, 100% { translate: 0 0; scale: 1; } 20% { translate: 0 -6px; scale: 1.05; } 35% { translate: 0 0; scale: 0.98; } 45% { translate: 0 -2px; } }
+.cf-goal.can i { width: 34px; height: 34px; margin-right: -13px; font-size: 26px; }
+.cf-goal.can span { width: 116px; height: 32px; border-color: #1c3d0a; background: linear-gradient(#d6fb97, #9be552 49%, #66c92c 51%, #4dab1e); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.5), 0 4px 0 #1c3d0a, 0 0 0 0 rgba(190, 255, 120, 0.9); animation: cf-goal-glow 1.7s ease-out infinite; }
+@keyframes cf-goal-glow { 0% { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.5), 0 4px 0 #1c3d0a, 0 0 0 0 rgba(190, 255, 120, 0.9); } 70%, 100% { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.5), 0 4px 0 #1c3d0a, 0 0 0 12px rgba(190, 255, 120, 0); } }
+.cf-goal.can u { display: none; }
+.cf-goal.can span::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.8) 50%, transparent 62%); translate: -110% 0; animation: cf-goal-glint 1.7s ease-in-out infinite; }
+@keyframes cf-goal-glint { 0%, 40% { translate: -110% 0; } 80%, 100% { translate: 110% 0; } }
+.cf-goal.can b { padding-left: 12px; font-size: 16.5px; letter-spacing: 0.03em; -webkit-text-stroke: 3.5px #1b1208; z-index: 1; }
+
+/* --- Scrollbars in the game's own look: a dark sunk groove (like the timer bars) with a glossy gold handle. --- */
+.cf ::-webkit-scrollbar, .mk ::-webkit-scrollbar, .rs-wrap ::-webkit-scrollbar { width: 14px; height: 14px; }
+.cf ::-webkit-scrollbar-track, .mk ::-webkit-scrollbar-track, .rs-wrap ::-webkit-scrollbar-track { margin: 6px 0; border-radius: 8px; background: #3b1d0c; border: 2.5px solid #2a1206; box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.35); background-clip: padding-box; }
+.cf ::-webkit-scrollbar-thumb, .mk ::-webkit-scrollbar-thumb, .rs-wrap ::-webkit-scrollbar-thumb { border-radius: 8px; border: 2.5px solid #2a1206; background: linear-gradient(90deg, #fff3b0, #ffdb57 45%, #f9b825 55%, #e2960a); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45); min-height: 36px; }
+.cf ::-webkit-scrollbar-thumb:active, .mk ::-webkit-scrollbar-thumb:active { background: linear-gradient(90deg, #ffe68a, #f5a81c 50%, #d98a06); }
+.cf ::-webkit-scrollbar-corner, .mk ::-webkit-scrollbar-corner { background: transparent; }
+/* Rows that scroll sideways keep no bar: they are swiped. */
+.mk-cats::-webkit-scrollbar, .cf-lot::-webkit-scrollbar { display: none; }
+/* Browsers without those (Firefox): the same colours on the standard thin bar. */
+@supports not selector(::-webkit-scrollbar) { .cf *, .mk * { scrollbar-width: thin; scrollbar-color: #f5b01c #3b1d0c; } }
+.cf-win-b, .mk-list { scrollbar-gutter: stable; }
+
+/* How many seeds (or boosts) you hold sits under the picture, never over it. */
+.cf-tile > .cf-tile-n, .cf-tile.boost > .cf-tile-n { position: static; order: 1; align-self: center; margin: -5px 0 3px; padding: 3px 9px 4px; }
+.cf-tile > .cf-facts, .cf-tile > small { order: 2; }
+.cf-tile > .cf-tile-buy, .cf-tile > .cf-tile-lv, .cf-tile > .cf-tile-acts { order: 3; }
+
+/* Pantry: the grow boost is a wide card across the top, so the candy jars underneath all share one shape. */
+.cf-boost { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 7px 10px 7px 8px; border-radius: 14px; border: 2.5px solid #5b3aa8; border-bottom-width: 4px; background: linear-gradient(#f8f1ff, #e4d5ff); }
+.cf-boost > img { flex: none; filter: drop-shadow(0 3px 2px rgba(60, 30, 120, 0.25)); }
+.cf-boost > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.cf-boost b { display: flex; align-items: center; gap: 7px; font: 400 18px/1.1 var(--display); letter-spacing: 0.02em; color: #4a2a8a; }
+.cf-boost b i { padding: 2px 8px 3px; border-radius: 10px; background: #4a2a8a; font: 400 13.5px/1 var(--display); font-style: normal; color: #fff; }
+.cf-boost b i.zero { background: #c2372b; }
+.cf-boost small { font: 600 13px/1.25 var(--ui); color: #5c4690; }
+.cf-boost .cf-tile-buy { flex: none; width: auto; margin: 0; padding: 0 12px 1px; white-space: nowrap; }
+
+/* The opening screen, calmer: the island a little inside the edges, four small candies, and the loading bar alone at the bottom. */
+.cf-intro { padding-bottom: 20px; }
+.cf-intro > img { width: min(112%, 760px); margin: 0 0 -1%; }
+.cf-intro-float span:nth-child(n) { opacity: 0.9; filter: drop-shadow(0 6px 5px rgba(110, 40, 10, 0.22)); }
+.cf-intro > .cf-intro-load { flex: none; width: min(78%, 300px); gap: 10px; }
+.cf-intro.out .cf-intro-load { opacity: 0; transition: opacity 0.3s; }
+
+/* New plot: the buy button rides at the bottom of the panel on a soft fade, with the candy list scrolling behind it. */
+.cf-win-b > .cf-wide.cf-primary:last-child { position: static; }
+.cf-stick { position: sticky; bottom: -14px; z-index: 2; margin: 0 -13px -14px; padding: 14px 13px 14px; background: linear-gradient(rgba(246, 232, 203, 0), #f6e8cb 30%); }
+.cf-stick > .cf-wide { width: 100%; }
+
+/* Opening screen: the loading bar is big, sits right under the island, and carries its words inside. */
+.cf-intro > img { flex: 0 1 auto; margin: auto 0 0; }
+.cf-intro > .cf-intro-load { position: relative; display: grid; place-items: center; width: min(76%, 360px); margin: 6px 0 auto; }
+.cf-intro-load i, .cf-intro-load i.done { grid-area: 1 / 1; width: 100%; height: 34px; padding: 3px; border-radius: 17px; border-width: 3px; box-shadow: 0 4px 0 rgba(42, 18, 6, 0.4), 0 10px 16px rgba(60, 20, 5, 0.22); }
+.cf-intro-load u { border-radius: 11px; background-size: 34px 100%; background-image: repeating-linear-gradient(-45deg, #ffe16b 0 12px, #ffbf2a 12px 24px); animation: intro-stripes 0.6s linear infinite, intro-fill 2.8s cubic-bezier(0.15, 0.7, 0.3, 1) both; }
+@keyframes intro-stripes { to { background-position: 34px 0; } }
+.cf-intro-load span { grid-area: 1 / 1; position: relative; min-width: 0; font-size: 16.5px; letter-spacing: 0.04em; -webkit-text-stroke: 4.5px #4a2410; white-space: nowrap; }

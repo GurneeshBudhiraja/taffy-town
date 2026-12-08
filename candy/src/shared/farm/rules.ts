@@ -457,13 +457,9 @@ export const step = (f: Farm, a: Action, now: number, ev: FarmEvent[]): void => 
       f.plots.push({ x: Math.round(a.x), y: Math.round(a.y), candy: a.c, stage: 'empty' });
       break;
     }
-    case 'setCandy': {
-      const p = f.plots[a.i];
-      if (!p || p.stage !== 'empty') return reject(ev, a.t, 'not empty');
-      if (!f.unlocked.includes(a.c)) return reject(ev, a.t, 'locked');
-      p.candy = a.c;
-      break;
-    }
+    case 'setCandy':
+      // A plot grows the candy it was bought for, for good: another candy needs another plot.
+      return reject(ev, a.t, 'fixed');
     case 'sellCoop': {
       if (f.rush) return reject(ev, a.t, 'rush');
       // The Candy Co-op always takes stored candy, at half today's price: a floor, never the best deal.

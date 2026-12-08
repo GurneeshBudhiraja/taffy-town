@@ -49,11 +49,12 @@ export class FarmStore implements FarmLike {
   now = (): number => Date.now() + this.offset;
 
   async load(): Promise<void> {
-    const demo = !onReddit && new URLSearchParams(location.search).has('demo');
+    const q = new URLSearchParams(location.search);
+    const demo = !onReddit && q.has('demo');
     if (demo) {
       this.offline = true;
       this.demo = true;
-      this.confirmed = demoFarm(Date.now());
+      this.confirmed = demoFarm(Date.now(), q.get('demo') === 'full');
       this.ready = true;
       this.emit();
       return;

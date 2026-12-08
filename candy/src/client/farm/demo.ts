@@ -1,7 +1,8 @@
 // A ready-made farm for comparing looks side by side (local only, never on Reddit).
+import { CANDIES } from '../../shared/farm/candies';
 import { newFarm, type Farm } from '../../shared/farm/rules';
 
-export const demoFarm = (now: number): Farm => {
+export const demoFarm = (now: number, full = false): Farm => {
   const f = newFarm('demo', now);
   f.coins = 186;
   f.xp = 26;
@@ -29,9 +30,23 @@ export const demoFarm = (now: number): Farm => {
   f.truckSeq = 9;
   f.nextTruckAt = now + 30_000;
   f.unread = 2;
+  f.unread = 4;
   f.sales = [
-    { at: now - 120_000, buyer: 'maplesyrup', c: 'gumdrop', q: 2, coins: 14 },
+    { at: now - 40_000, buyer: 'maplesyrup', c: 'gumdrop', q: 2, coins: 14 },
+    { at: now - 400_000, buyer: 'a_very_long_reddit_username', c: 'cane', q: 5, coins: 60 },
     { at: now - 900_000, buyer: 'toffeeking', c: 'lollipop', q: 3, coins: 12 },
+    { at: now - 5_400_000, buyer: 'sourpatch', c: 'jellybean', q: 1, coins: 16 },
+    { at: now - 30_000_000, buyer: 'fudge_fan', c: 'gumdrop', q: 4, coins: 28 },
+    { at: now - 100_000_000, buyer: 'mintleaf', c: 'lollipop', q: 2, coins: 8 },
   ];
+  if (full) {
+    // Everything a long-running farm could have: every candy unlocked, seeds and a pantry jar for each.
+    f.xp = 100_000;
+    f.coins = 12_480;
+    f.unlocked = CANDIES.map((c) => c.id);
+    f.seeds = Object.fromEntries(CANDIES.map((c, k) => [c.id, k === 3 ? 0 : 3 + k * 7]));
+    f.pantry = Object.fromEntries(CANDIES.map((c, k) => [c.id, 2 + k * 13]));
+    f.fert = 12;
+  }
   return f;
 };

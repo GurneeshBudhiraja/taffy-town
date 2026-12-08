@@ -19,6 +19,9 @@ const PAINTS = [
   { name: 'Sky', url: skyUrl },
 ] as const;
 const paint = (id: number) => PAINTS[id % PAINTS.length]!;
+
+// The van and crate pictures are fetched as the game opens, so a van never drives in before its picture has arrived.
+if (typeof Image !== 'undefined') for (const url of [...PAINTS.map((p) => p.url), crateUrl]) new Image().src = url;
 export const truckName = (id: number): string => `${paint(id).name} van`;
 
 type Leaving = { t: Truck; loaded: boolean; coins: number };
@@ -166,7 +169,6 @@ export const TruckSheet = ({
   shop: (c: CandyId) => void;
   show: (id: number) => void;
 }) => {
-  const [skipping, setSkipping] = useState(false);
   const t = farm.trucks.find((x) => x.id === id);
   if (!t)
     return (
@@ -179,73 +181,77 @@ export const TruckSheet = ({
       </>
     );
   const k = farm.trucks.indexOf(t);
+  const many = farm.trucks.length > 1;
   const ok = canFill(farm, t);
   const tip = tipFor(t);
-  const missing = t.items
-    .map((it) => ({ c: it.c, n: it.q - have(farm, it.c) }))
-    .filter((x) => x.n > 0)
-    .map((x) => count(x.n, CANDY[x.c].name, true))
-    .join(' and ');
+  const left = t.wait / t.waitMax;
+  const short = t.items.map((it) => ({ c: it.c, n: it.q - have(farm, it.c) })).filter((x) => x.n > 0);
   return (
     <>
-      <div className="cf-thead">
-        <img src={paint(t.id).url} alt="" />
-        <div>
-          <small className={t.wait / t.waitMax < 0.25 ? 'hurry' : ''}>Leaves in {span(t.wait * 1000)}</small>
-        </div>
-        {farm.trucks.length > 1 && (
-          <span className="cf-pager">
-            <button type="button" aria-label="Previous van" disabled={k === 0} onClick={() => show(farm.trucks[k - 1]!.id)}>
-              ‹
-            </button>
-            <small>
-              {k + 1} of {farm.trucks.length}
-            </small>
-            <button type="button" aria-label="Next van" disabled={k === farm.trucks.length - 1} onClick={() => show(farm.trucks[k + 1]!.id)}>
-              ›
-            </button>
+      {/* The van with its clock; with more than one van waiting, arrows either side step through them. */}
+      <div className="vn-top cf-pager">
+        {many && (
+          <button type="button" aria-label="Previous van" disabled={k === 0} onClick={() => show(farm.trucks[k - 1]!.id)}>
+            ‹
+          </button>
+        )}
+        <div className="vn-van">
+          <img src={paint(t.id).url} alt="" />
+          <span className={`vn-time ${left < 0.25 ? 'hurry' : ''}`} aria-label={`Leaves in ${span(t.wait * 1000)}`}>
+            <i>
+              <u style={{ width: `${Math.max(4, left * 100)}%` }} />
+            </i>
+            <b className="ol">{span(t.wait * 1000)}</b>
           </span>
+        </div>
+        {many && (
+          <button type="button" aria-label="Next van" disabled={k === farm.trucks.length - 1} onClick={() => show(farm.trucks[k + 1]!.id)}>
+            ›
+          </button>
         )}
       </div>
-      <ul className="cf-list cf-check">
-        {t.items.map((it) => {
-          const inBasket = farm.basket.filter((x) => x.c === it.c).length;
-          const inPantry = farm.pantry[it.c] ?? 0;
-          const h = inBasket + inPantry;
-          const done = h >= it.q;
-          const from = [inBasket && `${inBasket} in basket`, inPantry && `${inPantry} in pantry`].filter(Boolean).join(' · ');
-          return (
-            <li key={it.c} className={done ? 'done' : ''}>
-              <CandyArt c={it.c} size={34} />
-              <div>
-                <b>{count(it.q, CANDY[it.c].name)}</b>
-                <small>{from || 'None picked yet'}</small>
-              </div>
-              {done ? (
-                <span className="cf-tick" aria-label="Ready">
-                  ✓
-                </span>
-              ) : (
-                <>
-                  <span className="cf-count">
-                    {h}/{it.q}
-                  </span>
+      {many && (
+        <div className="vn-dots" aria-label={`Van ${k + 1} of ${farm.trucks.length}`}>
+          {farm.trucks.map((x, j) => (
+            <i key={x.id} className={j === k ? 'on' : ''} />
+          ))}
+        </div>
+      )}
+      {/* The trade as a picture: the candy it wants, an arrow, the coins it pays. */}
+      <div className="vn-trade">
+        <div className="vn-wants">
+          {t.items.map((it) => {
+            const h = have(farm, it.c);
+            const done = h >= it.q;
+            return (
+              <div key={it.c} className={`vn-slot ${done ? 'done' : 'short'}`} aria-label={`${count(it.q, CANDY[it.c].name)}, you have ${h}`}>
+                <CandyArt c={it.c} size={46} />
+                <b className="ol">
+                  {Math.min(h, it.q)}/{it.q}
+                </b>
+                {done ? (
+                  <i className="vn-ok">✓</i>
+                ) : (
                   <button type="button" className="cf-buy alt" onClick={() => shop(it.c)}>
                     Buy {it.q - h}
                   </button>
-                </>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      <p className="cf-payline">
-        Pays <Coin size={14} /> {t.pay + tip}
-        {tip > 0 && <> · includes +{tip} for being quick</>}
-      </p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <svg className="vn-arrow" viewBox="0 0 34 30" width="34" height="30" aria-hidden="true">
+          <path d="M3 10.5h14V3.5L31 15 17 26.5v-7H3z" fill="#ffd23f" stroke="#5a3703" strokeWidth="3" strokeLinejoin="round" />
+        </svg>
+        <div className="vn-pay" aria-label={`Pays ${t.pay + tip} coins`}>
+          <Coin size={46} />
+          <b className="ol">{t.pay + tip}</b>
+          {tip > 0 && <i className="vn-bonus">+{tip} fast</i>}
+        </div>
+      </div>
       <button
         type="button"
-        className="cf-wide cf-primary"
+        className="cf-wide cf-primary vn-load"
         disabled={!ok}
         onClick={() => {
           store.act({ t: 'deliver', id: t.id });
@@ -254,23 +260,28 @@ export const TruckSheet = ({
       >
         {ok ? (
           <>
-            Load the van · <Coin size={16} /> {t.pay + tip}
+            Load <Coin size={18} /> {t.pay + tip}
           </>
         ) : (
-          `Still need ${missing}`
+          <>
+            Need
+            {short.map((x) => (
+              <span key={x.c}>
+                {x.n} <CandyArt c={x.c} size={22} />
+              </span>
+            ))}
+          </>
         )}
       </button>
       <button
         type="button"
         className="cf-textbtn"
         onClick={() => {
-          // Two taps: the first asks, the second sends the van away.
-          if (!skipping) return setSkipping(true);
           store.act({ t: 'dismiss', id: t.id });
           close();
         }}
       >
-        {skipping ? 'Tap again to send this van away' : 'Skip this van'}
+        Skip
       </button>
     </>
   );

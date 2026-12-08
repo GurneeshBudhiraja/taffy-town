@@ -130,3 +130,29 @@ test('before the first van is loaded (the tour), nothing is lost to the clock', 
   assert.equal(r.farm.plots[0]!.stage, 'growing', 'the ripe lollipop has not melted');
   assert.equal(r.farm.stats.missed + r.farm.stats.melted, 0);
 });
+
+test('skipping a van sends it away unpaid: no coins, no candy taken, nothing counted as delivered', () => {
+  const t0 = 1_000_000;
+  const f = newFarm('skip', t0);
+  // Enough candy in the pantry to fill the waiting van, so a skip could not be mistaken for a delivery.
+  f.pantry = { lollipop: 5 };
+  const van = f.trucks[0]!;
+  const before = { coins: f.coins, pantry: f.pantry.lollipop, delivered: f.stats.delivered, xp: f.xp };
+  const { farm, events } = applyAll(f, [{ t: 'dismiss', id: van.id, at: t0 + 1000 }]);
+  assert.equal(farm.trucks.some((x) => x.id === van.id), false);
+  assert.equal(farm.coins, before.coins);
+  assert.equal(farm.pantry.lollipop, before.pantry);
+  assert.equal(farm.stats.delivered, before.delivered);
+  assert.equal(farm.xp, before.xp);
+  assert.equal(events.some((e) => e.e === 'delivered'), false);
+});
+
+test('a plot keeps the candy it was bought for', () => {
+  const t0 = 1_000_000;
+  const f = newFarm('fixed', t0);
+  const was = f.plots[0]!.candy;
+  const other = was === 'lollipop' ? 'gumdrop' : 'lollipop';
+  const { farm, events } = applyAll(f, [{ t: 'setCandy', i: 0, c: other, at: t0 + 1000 }]);
+  assert.equal(farm.plots[0]!.candy, was);
+  assert.equal(events.some((e) => e.e === 'rejected'), true);
+});

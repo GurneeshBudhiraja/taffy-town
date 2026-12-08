@@ -1,17 +1,16 @@
-// The market: a farmers'-market street. Your own tent is in front, with four baskets on the counter
-// and Granny Taffy minding it; shoppers stroll along the path behind. Underneath, a short row of
-// other stalls picked for you (sellers of what your vans need first, never the whole town), the
-// Candy Co-op, and a few farms you can visit.
+// The market, in two tabs. My stall: your tent with four baskets on the counter and Granny Taffy minding
+// it, shoppers strolling along the path behind. Buy candy: pick a candy from the row across the top and
+// see everyone selling it (the farmer's name, the price, a buy button), with the Candy Co-op last.
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import './market.css';
 import { CANDY, CANDIES, type CandyId } from '../../shared/farm/candies';
 import { HOUSE_NAME, priceBand, todayPrice, type Listing } from '../../shared/farm/market';
 import { have, type Farm } from '../../shared/farm/rules';
-import type { MyStall, Street, StreetStall } from '../../shared/farm/api';
-import { api } from '../lib/platform';
-import { CandyArt, Coin, Drop, MenuIcon } from './art';
+import type { MarketList, MyStall } from '../../shared/farm/api';
+import { CandyArt, Coin, Lock, MenuIcon } from './art';
 import { sfx } from './sound';
 import { store } from './store';
+import { VanIcon } from './trucks';
 import bgUrl from './img/market/market-bg.webp';
 import backUrl from './img/market/stall-back.webp';
 import frontUrl from './img/market/stall-front.webp';
@@ -26,10 +25,8 @@ import s3 from './img/market/shopper-3.webp';
 const SHOPPERS = [s0, s1, s2, s3];
 /** Where the four baskets sit on the counter, as fractions of the tent picture (from tools/models/market.py). */
 const SLOT_X = [0.1933, 0.3978, 0.6022, 0.8067];
-const BASKETS = 4;
-type Neighbour = { name: string; thirsty: number; house?: boolean };
 type Toast = (t: string, tone?: 'good' | 'bad') => void;
-type Pick = { who: 'me'; slot: number; l: Listing | null } | { who: 'them'; l: Listing; seller: string };
+type Pick = { who: 'me'; slot: number; l: Listing | null };
 
 /** A little mound of candy for a basket: up to six pieces, bottom row first. */
 const PILE: [number, number][] = [
@@ -84,12 +81,13 @@ const Basket = ({ l, onTap, delay, mine }: { l: Listing | null; onTap: () => voi
   );
 };
 
-/** The Market screen, over the farm. */
-export const Market = ({ farm, close, visit, toast }: { farm: Farm; close: () => void; visit: (name: string) => void; toast: Toast }) => {
+/** How many more of a candy the waiting vans want than the farm has. */
+const vansNeed = (farm: Farm, c: CandyId): number => Math.max(0, farm.trucks.reduce((s, t) => s + (t.items.find((it) => it.c === c)?.q ?? 0), 0) - have(farm, c));
+
+/** The Market screen, over the farm: your own stall to sell from, and a board to buy from everyone else. */
+export const Market = ({ farm, close, toast }: { farm: Farm; close: () => void; toast: Toast }) => {
+  const [tab, setTab] = useState<'stall' | 'buy'>('stall');
   const [mine, setMine] = useState<Listing[] | null>(null);
-  const [street, setStreet] = useState<StreetStall[] | null>(null);
-  const [farms, setFarms] = useState<Neighbour[]>([]);
-  const [at, setAt] = useState<string | null>(null); // whose tent is in front; null = yours
   const [pick, setPick] = useState<Pick | null>(null);
   const [busy, setBusy] = useState(false);
   const [cheer, setCheer] = useState(false);
@@ -103,29 +101,11 @@ export const Market = ({ farm, close, visit, toast }: { farm: Farm; close: () =>
         .catch(() => setMine([])),
     [],
   );
-  const loadStreet = useCallback(
-    () =>
-      fetch('/api/market/street')
-        .then((res) => (res.ok ? (res.json() as Promise<Street>) : { stalls: [] }))
-        .then((d) => setStreet(d.stalls))
-        .catch(() => setStreet([])),
-    [],
-  );
   useEffect(() => {
-    if (offline) return;
-    void loadMine();
-    void loadStreet();
-    api<{ farmers: Neighbour[] }>('/api/farm/town')
-      .then((r) => setFarms(r.farmers))
-      .catch(() => setFarms([]));
-  }, [offline, loadMine, loadStreet]);
+    if (!offline) void loadMine();
+  }, [offline, loadMine]);
 
-  const front = at === null ? null : (street ?? []).find((s) => s.name === at) ?? null;
-  const listings = at === null ? (mine ?? []) : (front?.listings ?? []);
-  const thirsty = (name: string) => farms.find((f) => f.name === name)?.thirsty ?? 0;
-  // Farms with no stall today, so a neighbour without candy can still be visited (Granny's first).
-  const onlyFarms = farms.filter((f) => !(street ?? []).some((s) => s.name === f.name)).slice(0, 5);
-
+  const listings = mine ?? [];
   const put = async (c: CandyId, q: number, price: number) => {
     setBusy(true);
     const r = await store.market('sell', { c, q, price });
@@ -146,27 +126,17 @@ export const Market = ({ farm, close, visit, toast }: { farm: Farm; close: () =>
     setPick(null);
     void loadMine();
   };
-  const buy = async (l: Listing, q: number) => {
-    setBusy(true);
-    const r = await store.market('buy', { id: l.id, q });
-    setBusy(false);
-    if (!r) return toast('Could not reach the market', 'bad');
-    toast(r.msg, r.ok ? 'good' : 'bad');
-    if (r.ok) {
-      sfx('coins');
-      setPick(null);
-    }
-    void loadStreet();
-  };
-
-  const title = at === null ? 'Your stall' : at === HOUSE_NAME ? HOUSE_NAME : `u/${at}`;
-  const house = at === HOUSE_NAME;
-  // Each neighbour's tent gets its own colour (the Co-op's is green).
-  const hue = at === null ? 0 : house ? 110 : 40 + ((at.charCodeAt(0) * 37 + at.length * 53) % 280);
+  // A badge on the Buy tab: how many kinds of candy the waiting vans are still short of.
+  const wanted = CANDIES.filter((c) => vansNeed(farm, c.id) > 0).length;
 
   return (
-    <div className="mk" role="dialog" aria-label="Market">
+    <div className={`mk tab-${tab}`} role="dialog" aria-label="Market">
       <img className="mk-bg" src={bgUrl} alt="" draggable={false} />
+      <div className="mk-sky" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </div>
       <div className="mk-walk" aria-hidden="true">
         {SHOPPERS.map((u, k) => (
           <img key={k} src={u} alt="" className={`mk-shopper s${k}`} draggable={false} />
@@ -174,11 +144,11 @@ export const Market = ({ farm, close, visit, toast }: { farm: Farm; close: () =>
       </div>
 
       <header className="mk-top">
-        <button type="button" className="mk-back" onClick={at === null ? close : () => setAt(null)}>
-          ‹ {at === null ? 'Farm' : 'My stall'}
+        <button type="button" className="mk-back" onClick={close}>
+          ‹ Farm
         </button>
         <h2 className="mk-title">
-          <span>{title}</span>
+          <span>{tab === 'stall' ? 'My stall' : 'Buy candy'}</span>
         </h2>
         <div className="cf-coins">
           <Coin size={20} />
@@ -186,81 +156,47 @@ export const Market = ({ farm, close, visit, toast }: { farm: Farm; close: () =>
         </div>
       </header>
 
-      <div className="mk-stage">
-        <div key={at ?? 'me'} className="mk-tent">
-          <img className="mk-layer" src={backUrl} alt="" draggable={false} style={{ filter: hue ? `hue-rotate(${hue}deg)` : undefined }} />
-          {at === null && <img className={`mk-keeper ${cheer ? 'cheer' : ''}`} src={cheer ? grannyCheer : granny} alt="Granny Taffy minds your stall" draggable={false} />}
-          <img className="mk-layer" src={frontUrl} alt="" draggable={false} />
-          <div className="mk-counter">
-            {SLOT_X.map((x, k) => {
-              const l = listings[k] ?? null;
-              return (
-                <span key={k} className="mk-slot" style={{ left: `${x * 100}%` }}>
-                  <Basket
-                    l={l}
-                    delay={250 + k * 90}
-                    mine={at === null}
-                    onTap={() => {
-                      if (offline) return toast('Open the game on Reddit to trade', 'bad');
-                      if (at === null) setPick({ who: 'me', slot: k, l });
-                      else if (l) setPick({ who: 'them', l, seller: at });
-                    }}
-                  />
-                </span>
-              );
-            })}
+      {tab === 'stall' ? (
+        <div className="mk-stage">
+          <div className="mk-tent">
+            <img className="mk-layer" src={backUrl} alt="" draggable={false} />
+            <img className={`mk-keeper ${cheer ? 'cheer' : ''}`} src={cheer ? grannyCheer : granny} alt="Granny Taffy minds your stall" draggable={false} />
+            <img className="mk-layer" src={frontUrl} alt="" draggable={false} />
+            <div className="mk-counter">
+              {SLOT_X.map((x, k) => {
+                const l = listings[k] ?? null;
+                return (
+                  <span key={k} className="mk-slot" style={{ left: `${x * 100}%` }}>
+                    <Basket
+                      l={l}
+                      delay={250 + k * 90}
+                      mine
+                      onTap={() => {
+                        if (offline) return toast('Open the game on Reddit to trade', 'bad');
+                        setPick({ who: 'me', slot: k, l });
+                      }}
+                    />
+                  </span>
+                );
+              })}
+            </div>
+            <Board farm={farm} empty={listings.every((l) => l.q < 1)} />
           </div>
-          <Board farm={farm} mine={at === null} empty={listings.every((l) => l.q < 1)} />
         </div>
-        {at !== null && !house && (
-          <button type="button" className="mk-visit" onClick={() => visit(at)}>
-            <MenuIcon name="town" size={26} /> Visit farm
-            {thirsty(at) > 0 && (
-              <span className="mk-drops">
-                <Drop size={13} />
-                {thirsty(at)}
-              </span>
-            )}
-          </button>
-        )}
-      </div>
+      ) : (
+        <Shop farm={farm} toast={toast} offline={offline} />
+      )}
 
-      <nav className="mk-row" aria-label="Other stalls">
-        <button type="button" className={`mk-card stall mine ${at === null ? 'on' : ''}`} onClick={() => setAt(null)}>
-          <span className="mk-card-goods">
-            <MenuIcon name="stall" size={34} />
-          </span>
-          <b>Mine</b>
+      <nav className="mk-tabs" aria-label="Market">
+        <button type="button" className={`mk-tab ${tab === 'stall' ? 'on' : ''}`} aria-pressed={tab === 'stall'} onClick={() => setTab('stall')}>
+          <MenuIcon name="stall" size={36} />
+          <b>My stall</b>
         </button>
-        {(street ?? []).map((s) => (
-          <button key={s.name} type="button" className={`mk-card stall ${at === s.name ? 'on' : ''} ${s.house ? 'house' : ''}`} style={{ ['--hue' as string]: `${s.house ? 110 : 40 + ((s.name.charCodeAt(0) * 37 + s.name.length * 53) % 280)}deg` }} onClick={() => setAt(s.name)}>
-            <span className="mk-card-goods">
-              {s.listings.slice(0, 3).map((l) => (
-                <CandyArt key={l.id} c={l.c} size={28} />
-              ))}
-            </span>
-            <b>{s.house ? 'Co-op' : s.name}</b>
-            {thirsty(s.name) > 0 && (
-              <span className="mk-drops">
-                <Drop size={11} />
-              </span>
-            )}
-          </button>
-        ))}
-        {onlyFarms.length > 0 && <i className="mk-sep" aria-hidden="true" />}
-        {onlyFarms.map((f) => (
-          <button key={f.name} type="button" className="mk-card farm" onClick={() => visit(f.name)} aria-label={`Visit ${f.house ? 'Granny' : f.name}'s farm`}>
-            <MenuIcon name="town" size={34} />
-            <b>{f.house ? 'Granny' : f.name}</b>
-            {f.thirsty > 0 && (
-              <span className="mk-drops">
-                <Drop size={11} />
-                {f.thirsty}
-              </span>
-            )}
-          </button>
-        ))}
-        {street === null && !offline && <span className="mk-loading">Opening the market…</span>}
+        <button type="button" className={`mk-tab ${tab === 'buy' ? 'on' : ''}`} aria-pressed={tab === 'buy'} onClick={() => setTab('buy')}>
+          <MenuIcon name="market" size={36} />
+          <b>Buy candy</b>
+          {wanted > 0 && tab !== 'buy' && <i className="cf-badge">{wanted}</i>}
+        </button>
       </nav>
 
       {pick && (
@@ -269,9 +205,8 @@ export const Market = ({ farm, close, visit, toast }: { farm: Farm; close: () =>
             <button type="button" className="cf-close" aria-label="Close" onClick={() => setPick(null)}>
               ×
             </button>
-            {pick.who === 'me' && !pick.l && <Fill farm={farm} busy={busy} put={put} />}
-            {pick.who === 'me' && pick.l && <Mine l={pick.l} busy={busy} takeBack={takeBack} />}
-            {pick.who === 'them' && <Theirs farm={farm} l={pick.l} busy={busy} buy={buy} />}
+            {!pick.l && <Fill farm={farm} busy={busy} put={put} />}
+            {pick.l && <Mine l={pick.l} busy={busy} takeBack={takeBack} />}
           </div>
         </div>
       )}
@@ -280,26 +215,124 @@ export const Market = ({ farm, close, visit, toast }: { farm: Farm; close: () =>
 };
 
 /**
- * The chalkboard on the counter front. On your own stall: what it took today, or how it works when
- * nothing has sold yet. On someone else's: how to buy.
+ * The buying board: a row of candy to pick from across the top, and under it everyone selling that
+ * candy, cheapest first, with the Candy Co-op (always in stock, a little dearer) at the end.
  */
-const Board = ({ farm, mine, empty }: { farm: Farm; mine: boolean; empty: boolean }) => {
+const Shop = ({ farm, toast, offline }: { farm: Farm; toast: Toast; offline: boolean }) => {
+  const [c, setC] = useState<CandyId>(() => CANDIES.find((k) => vansNeed(farm, k.id) > 0)?.id ?? farm.unlocked[0] ?? 'lollipop');
+  // What is on sale, kept with the candy it was fetched for: while another candy loads, nothing stale shows.
+  const [got, setGot] = useState<{ c: CandyId; rows: Listing[] } | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const load = useCallback((candy: CandyId) => {
+    fetch(`/api/market/list?c=${candy}`)
+      .then((res) => (res.ok ? (res.json() as Promise<MarketList>) : { listings: [] as Listing[] }))
+      .then((d) => setGot({ c: candy, rows: [...d.listings].sort((a, b) => Number(!!a.house) - Number(!!b.house) || a.price - b.price) }))
+      .catch(() => setGot({ c: candy, rows: [] }));
+  }, []);
+  useEffect(() => {
+    if (!offline) load(c);
+  }, [c, offline, load]);
+  const rows = offline ? [] : got?.c === c ? got.rows : null;
+
+  const need = vansNeed(farm, c);
+  const locked = !farm.unlocked.includes(c);
+  const others = (rows ?? []).filter((l) => !l.house && l.seller !== farm.seed);
+  const buy = async (l: Listing, q: number) => {
+    setBusy(l.id);
+    const r = await store.market('buy', { id: l.id, q });
+    setBusy(null);
+    if (!r) return toast('Could not reach the market', 'bad');
+    toast(r.msg, r.ok ? 'good' : 'bad');
+    if (r.ok) sfx('coins');
+    load(c);
+  };
+
+  return (
+    <section className="mk-shop">
+      <div className="mk-cats" role="tablist" aria-label="Candy">
+        {CANDIES.map((k) => {
+          const n = vansNeed(farm, k.id);
+          const lock = !farm.unlocked.includes(k.id);
+          return (
+            <button key={k.id} type="button" role="tab" aria-selected={c === k.id} className={`mk-cat ${c === k.id ? 'on' : ''} ${lock ? 'locked' : ''}`} onClick={() => setC(k.id)}>
+              <CandyArt c={k.id} size={38} />
+              <b>{k.name}</b>
+              {n > 0 && <i className="cf-badge">{n}</i>}
+              {lock && <Lock size={16} />}
+            </button>
+          );
+        })}
+      </div>
+      <div className="mk-list">
+        <div className="mk-list-h">
+          <b className="ol">{CANDY[c].name}</b>
+          {need > 0 && (
+            <span className="mk-list-need">
+              <VanIcon size={28} /> needs {need}
+            </span>
+          )}
+        </div>
+        {locked && <p className="mk-list-note">Unlock {CANDY[c].name.toLowerCase()} in Seeds before you buy it.</p>}
+        {rows === null && <p className="mk-list-note">Opening the market…</p>}
+        {rows !== null && !locked && others.length === 0 && <p className="mk-list-note">No farmer is selling {CANDY[c].name.toLowerCase()} right now. The Co-op always has some.</p>}
+        <ul>
+          {(rows ?? [])
+            .filter((l) => l.seller !== farm.seed)
+            .map((l) => {
+              const q = Math.max(1, Math.min(need || 1, l.house ? 20 : l.q));
+              const cost = q * l.price;
+              return (
+                <li key={l.id} className={`mk-item ${l.house ? 'house' : ''}`}>
+                  <span className="mk-item-art">
+                    <CandyArt c={l.c} size={42} />
+                    {!l.house && <i>×{l.q}</i>}
+                  </span>
+                  <span className="mk-item-who">
+                    <b>{l.house ? HOUSE_NAME : `u/${l.seller}`}</b>
+                    <small>
+                      <Coin size={14} /> {l.price} each{l.house ? ' · always in stock' : ''}
+                    </small>
+                  </span>
+                  <button type="button" className={`cf-buy ${farm.coins < cost ? 'short' : ''}`} disabled={locked || busy !== null || farm.coins < cost} onClick={() => void buy(l, q)}>
+                    Buy {q}
+                    <span>
+                      <Coin size={15} />
+                      {cost}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+        </ul>
+      </div>
+    </section>
+  );
+};
+
+/** The chalkboard on the counter front: what the stall took today, or how it works when nothing has sold yet. */
+const Board = ({ farm, empty }: { farm: Farm; empty: boolean }) => {
   const since = store.now() - 24 * 3600 * 1000;
   const today = farm.sales.filter((x) => x.at > since);
   const coins = today.reduce((n, x) => n + x.coins, 0);
   return (
     <div className="mk-board">
-      {!mine ? (
-        <span>{empty ? 'Sold out today' : 'Tap a basket to buy'}</span>
-      ) : today.length ? (
+      {today.length ? (
         <>
-          <small>Sold today</small>
+          <small>Sweet! Sold today</small>
           <b>
             <Coin size={18} /> {coins}
           </b>
         </>
+      ) : empty ? (
+        <>
+          <small>Shelves are bare!</small>
+          <span>Tap a basket to sell candy</span>
+        </>
       ) : (
-        <span>{empty ? 'Fill a basket to start selling' : 'Sells while you farm'}</span>
+        <>
+          <small>Open for business!</small>
+          <span>Granny sells while you farm</span>
+        </>
       )}
     </div>
   );
@@ -393,32 +426,3 @@ const Mine = ({ l, busy, takeBack }: { l: Listing; busy: boolean; takeBack: (l: 
     </button>
   </div>
 );
-
-const Theirs = ({ farm, l, busy, buy }: { farm: Farm; l: Listing; busy: boolean; buy: (l: Listing, q: number) => void }) => {
-  const need = farm.trucks.reduce((s, t) => s + (t.items.find((it) => it.c === l.c)?.q ?? 0), 0) - have(farm, l.c);
-  const locked = !farm.unlocked.includes(l.c);
-  const want = Math.max(1, Math.min(need, l.house ? 20 : l.q));
-  return (
-    <div className="mk-one">
-      <CandyArt c={l.c} size={72} />
-      <b>{CANDY[l.c].name}</b>
-      <span className="mk-price">
-        <Coin size={16} /> {l.price} each{!l.house && ` · ${l.q} left`}
-      </span>
-      {locked ? (
-        <small>Unlock it in Seeds first</small>
-      ) : (
-        <div className="mk-buys">
-          <button type="button" className="cf-wide" disabled={busy || farm.coins < l.price} onClick={() => buy(l, 1)}>
-            Buy 1 · <Coin size={14} /> {l.price}
-          </button>
-          {want > 1 && (
-            <button type="button" className="cf-wide cf-primary" disabled={busy || farm.coins < l.price * want} onClick={() => buy(l, want)}>
-              Buy {want} for the vans · <Coin size={14} /> {l.price * want}
-            </button>
-          )}
-        </div>
-      )}
-    </div>
-  );
-};
