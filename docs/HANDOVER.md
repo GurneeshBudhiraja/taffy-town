@@ -32,13 +32,11 @@ Ask for all of these in one go, then fill the form:
 
 1. **Reddit username(s)** of the team (the form's first required field). The owner's own account; add
    anyone else who worked on it.
-2. **The final app's page on developers.reddit.com.** As of this writing the game is uploaded as the
-   *test* app `test-hack-26-02` (<https://developers.reddit.com/apps/test-hack-26-02>, version 0.0.53, which already carries the Taffy Town name)
-   installed on the private test subreddit r/test_hack_26_dev2. The owner planned to create the real
-   app under its permanent name (app names cannot be changed later) and install it on a **public**
-   subreddit for judges. The agreed names: app `taffy-town` (fallbacks `taffytown`, `taffy-town-game`), subreddit **r/TaffyTown** (fallback r/TaffyTownGame). Ask which app page and which subreddit to use. If they have not done it yet,
-   the test app page is a fallback, but the subreddit must be public for the demo post to count.
-3. **The demo post URL**: a post in that public subreddit running the game. The app makes one on
+2. **The app's page on developers.reddit.com: done.** The permanent app is **`taffy-town`**,
+   <https://developers.reddit.com/apps/taffy-town>, installed on the public subreddit **r/TaffyTown**
+   (<https://www.reddit.com/r/TaffyTown>). Use these. (The old test app `test-hack-26-02` on the
+   private r/test_hack_26_dev2 is for testing only; do not put it in the form.)
+3. **The demo post URL**: a post in r/TaffyTown running the game. Ask the owner to open r/TaffyTown and copy the newest Taffy Town post's link. The app makes one on
    install and one every day at 00:05 UTC; the owner can also make one from the subreddit's "…" menu
    ("New post" / Taffy Town). The form's example shape:
    `https://www.reddit.com/r/<subreddit>/comments/<id>/<slug>/`.
@@ -47,9 +45,8 @@ Ask for all of these in one go, then fill the form:
    rather than linking anything else.
 5. Whether to **nominate a helpful user** from r/Devvit or the Reddit Devs Discord (optional; leave
    blank unless the owner names someone).
-6. Whether the GitHub repository should be linked. The code is at
-   <https://github.com/GurneeshBudhiraja/reddit-hackathon-> on branch `candy`, but **that branch has
-   not been pushed**; the owner has to push first if they want the link in the form.
+6. Whether the GitHub repository should be linked. The code is pushed at
+   <https://github.com/GurneeshBudhiraja/reddit-hackathon-/tree/candy>.
 
 ## 4. What the hackathon asks for (fetched from Devpost on 8 Dec)
 
@@ -66,7 +63,7 @@ Ask for all of these in one go, then fill the form:
 | Field (id) | Answer |
 |---|---|
 | Reddit username (29013), required | from the owner (section 3.1) |
-| developers.reddit.com app page (29014), required | from the owner (3.2): `https://developers.reddit.com/apps/taffy-town` once created; fallback `https://developers.reddit.com/apps/test-hack-26-02` |
+| developers.reddit.com app page (29014), required | `https://developers.reddit.com/apps/taffy-town` |
 | Link to test post (29015) | from the owner (3.3) |
 | Nominate a most helpful user (29016) | blank unless the owner names someone |
 | Is this submission a ported game? (30057), required | **No, this submission is not a ported game** |
@@ -168,9 +165,10 @@ short steps that each wait for you to do the thing. Everything on screen was mod
 devvit, reddit, typescript, react, three.js, hono, redis, vite, blender, web-audio
 
 ### Links
-- App page: from the owner (section 3.2).
+- App page: https://developers.reddit.com/apps/taffy-town
+- Subreddit: https://www.reddit.com/r/TaffyTown
 - Demo post: from the owner (3.3).
-- Repository: only if the owner pushed and wants it (3.6).
+- Repository: https://github.com/GurneeshBudhiraja/reddit-hackathon-/tree/candy (pushed; link it only if the owner wants it).
 
 ## 7. Pictures for the gallery and thumbnail
 
@@ -233,7 +231,6 @@ agent settled on while building.
 - The social parts (stall sales, votes from others) need other players; Granny's entries and the Co-op
   cover a lone judge.
 - Nothing new to unlock after level 11 (about 80 minutes of play).
-- The repository branch `candy` is local until the owner pushes.
 
 ## 11. Where things are
 
