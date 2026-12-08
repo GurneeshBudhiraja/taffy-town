@@ -1,6 +1,6 @@
 // The loading bay: trucks park along the road at the bottom of the screen, each with its order on
 // a tag. Tapping a truck opens its checklist, where one button loads it.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { CANDY, truckRules, type CandyId } from '../../shared/farm/candies';
 import { canFill, have, level, tipFor, type Farm, type FarmEvent, type Truck } from '../../shared/farm/rules';
 import { CandyArt, Coin } from './art';
@@ -120,13 +120,124 @@ const useLeaving = (trucks: Truck[], listen: Listen): Leaving[] => {
   return leaving;
 };
 
-// How many vans fit side by side (on narrow screens the next-truck note moves above the road).
-const fits = (guide: boolean) => {
-  const w = window.innerWidth;
-  // A short window has smaller vans (see the short-window layout in farm.css).
-  if (window.innerHeight < 480 && w >= 520) return Math.max(1, Math.floor((w - (guide ? 230 : 130)) / 108));
-  // Granny takes the left corner while she is talking (see .cf.guide-on .cf-lot).
-  return w < 560 ? Math.max(1, Math.floor((w - (guide ? 148 : 24)) / 124)) : Math.max(1, Math.floor((w - (guide ? 328 : 140)) / 158));
+/** The road as a sideways scroller: which vans are out of view, mouse drag and wheel on desktop, a page at a time from the chips. */
+const useRoad = (key: string) => {
+  const lotRef = useRef<HTMLDivElement>(null);
+  const [out, setOut] = useState<{ left: number[]; right: number[] }>({ left: [], right: [] });
+  const drag = useRef<{ x: number; at: number; moved: boolean } | null>(null);
+  const dragged = useRef(false);
+  const measure = useCallback(() => {
+    const lot = lotRef.current;
+    if (!lot) return;
+    const lo = lot.scrollLeft;
+    const hi = lo + lot.clientWidth;
+    const left: number[] = [];
+    const right: number[] = [];
+    // A van counts as out of view when less than half of it shows.
+    for (const el of lot.querySelectorAll<HTMLElement>('[data-van]')) {
+      const mid = el.offsetLeft + el.offsetWidth / 2;
+      if (mid < lo) left.push(Number(el.dataset.van));
+      else if (mid > hi) right.push(Number(el.dataset.van));
+    }
+    setOut((o) => (o.left.join() === left.join() && o.right.join() === right.join() ? o : { left, right }));
+  }, []);
+  useEffect(() => {
+    measure();
+    // Vans drive in and out with an animation: look again once they have settled.
+    const id = window.setTimeout(measure, 1000);
+    window.addEventListener('resize', measure);
+    return () => {
+      window.clearTimeout(id);
+      window.removeEventListener('resize', measure);
+    };
+  }, [key, measure]);
+  // The mouse wheel turns the road sideways.
+  useEffect(() => {
+    const lot = lotRef.current;
+    if (!lot) return;
+    const wheel = (e: WheelEvent) => {
+      if (lot.scrollWidth <= lot.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      lot.scrollLeft += e.deltaY;
+    };
+    lot.addEventListener('wheel', wheel, { passive: false });
+    return () => lot.removeEventListener('wheel', wheel);
+  }, []);
+  // A mouse can drag the road along (a finger swipes it natively).
+  const down = useCallback((e: ReactPointerEvent) => {
+    const lot = lotRef.current;
+    if (e.pointerType !== 'mouse' || !lot || lot.scrollWidth <= lot.clientWidth) return;
+    drag.current = { x: e.clientX, at: lot.scrollLeft, moved: false };
+    dragged.current = false;
+    const move = (m: PointerEvent) => {
+      const d = drag.current;
+      if (!d) return;
+      const dx = m.clientX - d.x;
+      if (Math.abs(dx) > 6) d.moved = true;
+      if (d.moved) lot.scrollLeft = d.at - dx;
+    };
+    const up = () => {
+      dragged.current = !!drag.current?.moved;
+      drag.current = null;
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  }, []);
+  // A drag that moved the road is not a tap on the van under the mouse.
+  const click = useCallback((e: ReactMouseEvent) => {
+    if (!dragged.current) return;
+    dragged.current = false;
+    e.stopPropagation();
+    e.preventDefault();
+  }, []);
+  // Bring one van fully into view: at the right end of the road when it comes from the right, at the left end when from the left.
+  const show = useCallback((id: number) => {
+    const lot = lotRef.current;
+    const el = lot?.querySelector<HTMLElement>(`[data-van="${id}"]`);
+    if (!lot || !el) return;
+    const fromRight = el.offsetLeft + el.offsetWidth / 2 > lot.scrollLeft + lot.clientWidth / 2;
+    const left = fromRight ? el.offsetLeft + el.offsetWidth - lot.clientWidth + 16 : el.offsetLeft - 16;
+    lot.scrollTo({ left, behavior: 'smooth' });
+  }, []);
+  return { lotRef, out, measure, down, click, show };
+};
+
+/**
+ * The vans waiting out of view, parked at the end of the road: a little queue of their own pictures (a green tick on one that
+ * can be loaded) and how many there are. A tap drives the road to them, to a van that can be loaded first.
+ */
+const RoadQueue = ({ side, vans, farm, go }: { side: 'left' | 'right'; vans: Truck[]; farm: Farm; go: (id: number) => void }) => {
+  const ready = vans.filter((t) => canFill(farm, t));
+  // The van to bring into view: one that can be loaded, else the nearest.
+  const near = side === 'right' ? vans[0] : vans[vans.length - 1];
+  const target = (side === 'right' ? ready[0] : ready[ready.length - 1]) ?? near;
+  const shown = side === 'right' ? vans.slice(0, 3) : vans.slice(-3).reverse();
+  return (
+    <button
+      type="button"
+      className={`cf-queue ${side} ${ready.length ? 'ready' : ''}`}
+      aria-label={`${count(vans.length, 'more van')} ${side === 'left' ? 'back' : 'along'} the road${ready.length ? `, ${count(ready.length, 'van')} ready to load` : ''}`}
+      onClick={() => target && go(target.id)}
+    >
+      <span className="cf-queue-vans" aria-hidden="true">
+        {shown.map((t, i) => (
+          <img key={t.id} src={paint(t.id).url} alt="" draggable={false} style={{ zIndex: 3 - i }} className={canFill(farm, t) ? 'ok' : ''} />
+        ))}
+      </span>
+      <span className="cf-queue-n" aria-hidden="true">
+        {side === 'left' && <i>‹</i>}
+        <b>+{vans.length}</b>
+        {side === 'right' && <i>›</i>}
+      </span>
+      {ready.length > 0 && (
+        <span className="cf-queue-go" aria-hidden="true">
+          {ready.length > 1 ? `${ready.length} ready` : 'Ready!'}
+        </span>
+      )}
+    </button>
+  );
 };
 
 const listenMain: Listen = (fn) => store.onEvents(fn);
@@ -143,36 +254,26 @@ export const Bay = ({
   now: number;
   onOpen: (id: number) => void;
   listen?: Listen;
-  /** Granny is out in the corner: fewer vans fit. */
+  /** Granny is out in the corner: the road starts after her. */
   guide?: boolean;
   /** A first-time player has a van ready: a hand taps on it. */
   nudge?: boolean;
 }) => {
   const leaving = useLeaving(farm.trucks, listen);
-  // The window's size (a short window has smaller vans, so its height matters too).
-  const [size, setSize] = useState(() => `${window.innerWidth}x${window.innerHeight}`);
-  useEffect(() => {
-    const on = () => setSize(`${window.innerWidth}x${window.innerHeight}`);
-    window.addEventListener('resize', on);
-    return () => window.removeEventListener('resize', on);
-  }, []);
-  const room = size ? fits(guide) : 1;
   const gate = truckRules(level(farm)).gate;
   const next = farm.trucks.length < gate && !farm.rush ? farm.nextTruckAt - now : null;
-  // When more vans wait than fit on screen, the ones on show are the ones that matter now: any that
-  // can be loaded, then those closest to giving up. They keep their arrival order on the road.
-  const urgent = (t: Truck) => (canFill(farm, t) ? -1 : t.wait / t.waitMax);
-  const shown = farm.trucks.length <= room ? farm.trucks : [...farm.trucks].sort((a, b) => urgent(a) - urgent(b) || a.id - b.id).slice(0, room);
-  const hidden = farm.trucks.filter((t) => !shown.includes(t));
-  const more = hidden.length;
-  const moreReady = hidden.some((t) => canFill(farm, t));
-  const firstReady = shown.find((t) => canFill(farm, t))?.id ?? -1;
-  const all = [...shown.map((t) => ({ t, off: null as Leaving | null })), ...leaving.map((x) => ({ t: x.t, off: x }))].sort((a, b) => a.t.id - b.t.id);
+  const firstReady = farm.trucks.find((t) => canFill(farm, t))?.id ?? -1;
+  const all = [...farm.trucks.map((t) => ({ t, off: null as Leaving | null })), ...leaving.map((x) => ({ t: x.t, off: x }))].sort((a, b) => a.t.id - b.t.id);
+  const { lotRef, out, measure, down, click, show } = useRoad(`${farm.trucks.length}:${leaving.length}:${guide}`);
+  // The vans out of view on either side, and whether one of them can be loaded.
+  const outLeft = farm.trucks.filter((t) => out.left.includes(t.id));
+  const outRight = farm.trucks.filter((t) => out.right.includes(t.id));
 
   return (
-    <div className="cf-bay">
+    <div className={`cf-bay ${outRight.length ? 'more-r' : ''}`}>
       <div className="cf-road" aria-hidden="true" />
-      <div className="cf-lot">
+      {/* The road scrolls sideways when more vans wait than fit: swipe it, drag it, or turn the mouse wheel over it. */}
+      <div className={`cf-lot ${outLeft.length ? "fade-l" : ""} ${outRight.length ? "fade-r" : ""}`} ref={lotRef} onScroll={measure} onPointerDown={down} onClickCapture={click}>
         {all.map(({ t, off }) => {
           const ready = !off && canFill(farm, t);
           const pct = Math.max(0, t.wait / t.waitMax);
@@ -181,6 +282,7 @@ export const Bay = ({
             <button
               key={t.id}
               type="button"
+              data-van={off ? undefined : t.id}
               className={`cf-slot ${ready ? 'ready' : ''} ${!off && pct < 0.25 ? 'hurry' : ''} ${off ? 'off' : ''} ${off?.loaded ? 'loaded' : ''} ${mood ? `m-${mood}` : ''}`}
               disabled={!!off}
               onClick={() => onOpen(t.id)}
@@ -192,26 +294,24 @@ export const Bay = ({
                 </span>
               ) : (
                 <span className="cf-tag">
+                  {/* One row: each candy with how many the van wants (a tick once the pantry has them), then the pay where there is room. */}
                   <span className="cf-tag-items">
-                    {t.items.map((it) => {
-                      const h = Math.min(have(farm, it.c), it.q);
-                      return (
-                        <span key={it.c} className={h >= it.q ? 'got' : ''}>
-                          <CandyArt c={it.c} size={18} />
-                          {h}/{it.q}
-                        </span>
-                      );
-                    })}
+                    {t.items.map((it) => (
+                      <span key={it.c} className={have(farm, it.c) >= it.q ? 'got' : ''}>
+                        <CandyArt c={it.c} size={18} />
+                        {it.q}
+                      </span>
+                    ))}
                   </span>
-                  <span className="cf-tag-pay">{ready ? 'Load' : <><Coin size={13} /> {t.pay + tipFor(t)}</>}</span>
+                  {!ready && (
+                    <span className="cf-tag-pay">
+                      <Coin size={13} />
+                      {t.pay + tipFor(t)}
+                    </span>
+                  )}
                   <i className="cf-patience">
                     <b style={{ width: `${pct * 100}%` }} />
                   </i>
-                  {mood && (
-                    <i className="cf-mood">
-                      <Face f={mood} size={24} />
-                    </i>
-                  )}
                 </span>
               )}
               <Feels mood={mood} burst={off ? (off.loaded ? 'love' : t.wait <= 1.5 ? 'down' : null) : null} />
@@ -224,6 +324,12 @@ export const Bay = ({
               )}
               <span className="cf-van">
                 <img src={paint(t.id).url} alt="" draggable={false} />
+                {/* The driver's mood, over the cab. */}
+                {mood && (
+                  <i className="cf-mood">
+                    <Face f={mood} size={24} />
+                  </i>
+                )}
                 {off?.loaded && (
                   <span className="cf-crates">
                     <img src={crateUrl} alt="" />
@@ -235,14 +341,11 @@ export const Bay = ({
             </button>
           );
         })}
-        {more > 0 && (
-          <button type="button" className={`cf-more ${moreReady ? 'ready' : ''}`} onClick={() => onOpen((hidden.find((t) => canFill(farm, t)) ?? hidden[0]!).id)}>
-            <b>+{more}</b> {more === 1 ? 'van' : 'vans'}
-          </button>
-        )}
       </div>
-      {/* With vans already queueing off screen (the +N chip), the countdown to the next one is left out: it would sit on the chip. */}
-      {next !== null && next >= 1000 && more === 0 && <span className="cf-next-truck">Next van {span(next)}</span>}
+      {outLeft.length > 0 && <RoadQueue side="left" vans={outLeft} farm={farm} go={show} />}
+      {outRight.length > 0 && <RoadQueue side="right" vans={outRight} farm={farm} go={show} />}
+      {/* With vans out of view to the right, the countdown to the next one is left out: it would sit on the chip. */}
+      {next !== null && next >= 1000 && outRight.length === 0 && <span className="cf-next-truck">Next van {span(next)}</span>}
     </div>
   );
 };

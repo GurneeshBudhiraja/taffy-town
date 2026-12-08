@@ -666,10 +666,10 @@ export class FarmScene {
   private insets(): { l: number; r: number; t: number; b: number } {
     if (!this.framed) return { l: 0, r: 0, t: 50, b: 20 };
     // A short window (a phone held sideways): the menu sits in the top bar and the vans are smaller.
-    if (this.h < 480 && this.w >= 520) return { l: 12, r: 12, t: 58, b: 112 + Math.min(this.lane, 30) };
+    if (this.h < 480 && this.w >= 520) return { l: 12, r: 12, t: 58, b: 98 + Math.min(this.lane, 30) };
     const narrow = this.w < 560;
     // The bottom keeps a lane clear above the vans' order tags, for hints and Granny's words.
-    return { l: narrow ? 62 : 78, r: 12, t: 56, b: (narrow ? 186 : 210) + this.lane };
+    return { l: narrow ? 62 : 78, r: 12, t: 56, b: (narrow ? 158 : 182) + this.lane };
   }
 
   /** Frames the beds, and the lot for sale, so they sit whole between the menu, the top row and the vans. */

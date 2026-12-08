@@ -1308,3 +1308,104 @@ button:disabled:active { translate: none !important; }
   .rs-card { gap: 6px; padding: 12px 16px 12px; }
   .rs-card h2 { font-size: 24px; }
 }
+
+/* ==== Small van tags (8 Dec): one row, so the road takes less of the screen. Each candy shows how
+   many the van wants and gets a green tick once the pantry has them; the pay follows where there is
+   room (not on a phone). A van that can be loaded turns its whole tag green. */
+.cf-tag { flex-direction: row; align-items: center; justify-content: center; gap: 0; padding: 3px 7px 5px; white-space: nowrap; }
+.cf-tag-items { flex-wrap: nowrap; justify-content: center; gap: 6px; padding: 0; }
+.cf-tag-items span { position: relative; gap: 2px; font: 400 14px/1 var(--display); color: #5a3415; }
+.cf-tag-items span.got::after { content: '✓'; position: absolute; left: 9px; top: -5px; width: 13px; height: 13px; display: grid; place-items: center; border-radius: 50%; background: var(--good); border: 1.5px solid #1f6e14; color: #fff; font: 700 9px/1 var(--ui); -webkit-text-stroke: 0; }
+.cf-slot.ready .cf-tag-items span.got::after { display: none; }
+.cf-tag-pay { gap: 2px; margin-left: 7px; padding: 0 0 0 7px; border-top: 0; border-left: 2px solid rgba(46, 28, 16, 0.14); font: 400 13px/1 var(--display); }
+.cf-patience { left: 8px; right: 8px; bottom: 2px; }
+@media (max-width: 559px) { .cf-tag-pay { display: none; } }
+.cf-hint, .cf-say { bottom: calc(152px + env(safe-area-inset-bottom)); }
+@media (max-width: 559px) { .cf-hint, .cf-say { bottom: calc(140px + env(safe-area-inset-bottom)); } }
+
+.cf-more { flex-direction: column; align-items: center; gap: 1px; align-self: flex-end; margin-bottom: 4px; padding: 0; background: none; border: 0; box-shadow: none; color: #fff; }
+.cf-more small { padding: 2px 7px 3px; border-radius: 999px; background: rgba(58, 28, 10, 0.88); border: 2px solid #2a1206; font: 700 11px/1 var(--ui); color: #fff; }
+.cf-more.ready { background: none; border: 0; }
+@media (max-height: 480px) and (min-width: 520px) {
+  .cf-tag { padding: 2px 6px 4px; }
+  .cf-tag-items span { font-size: 13px; }
+  .cf-tag-pay { font-size: 12px; margin-left: 5px; padding-left: 5px; }
+  .cf-more { margin-bottom: 2px; }
+  .cf-say { bottom: calc(118px + env(safe-area-inset-bottom)); }
+}
+/* The tick sits on the top of the candy (not over its number), and the van's face moves to the tag's right corner so the two never meet. */
+.cf-tag-items span.got::after { left: 3px; top: -9px; width: 12px; height: 12px; font-size: 8px; }
+.cf-mood { left: auto; right: -12px; }
+@media (max-height: 480px) and (min-width: 520px) { .cf-mood { left: auto; right: -10px; } }
+/* The driver's face sits over the van's cab, clear of the tag. */
+.cf-van .cf-mood { left: auto; right: 9%; top: 4%; z-index: 2; }
+@media (max-height: 480px) and (min-width: 520px) { .cf-van .cf-mood { right: 6%; top: 0; } .cf-tag-pay { display: none; } }
+@media (max-height: 480px) and (min-width: 520px) { .cf-tag { padding: 2px 4px 4px; } .cf-tag-items { gap: 3px; } .cf-tag-items span { gap: 1px; } }
+
+/* ==== The road scrolls (8 Dec): every waiting van is on it, in the order they came. When more wait
+   than fit, the road is swiped (or dragged, or turned with the mouse wheel), and a chip at each end
+   says how many are out of view that way ("3 more ›"), green when one of them can be loaded; a tap
+   on a chip moves the road along. The lot is tall enough for the faces that float up from the vans,
+   and only the vans themselves catch taps, so the farm behind stays tappable. */
+.cf-lot { top: auto; padding-top: 96px; margin-top: -96px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; pointer-events: none; padding-right: 12px; }
+.cf-slot { pointer-events: auto; }
+/* The road fades out at an end where more vans wait, instead of cutting a van in half. */
+.cf-lot.fade-l { -webkit-mask-image: linear-gradient(90deg, transparent, #000 40px); mask-image: linear-gradient(90deg, transparent, #000 40px); }
+.cf-lot.fade-r { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); }
+.cf-lot.fade-l.fade-r { -webkit-mask-image: linear-gradient(90deg, transparent, #000 40px, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, transparent, #000 40px, #000 calc(100% - 48px), transparent); }
+
+/* ==== Vans out of view wait as a little queue parked at the end of the road (8 Dec): their own pictures,
+   stacked going away, with "+N ›" under them, so it reads as "more vans this way" without words. Green, with
+   "Ready!" over it, when one of them can be loaded; a tap drives the road to that van. The road keeps a bay
+   free for the queue on the right, so it never sits on a van. */
+.cf-queue { position: absolute; z-index: 4; bottom: 12px; display: flex; flex-direction: column; align-items: center; gap: 2px; width: 96px; padding: 6px 4px 5px; border-radius: 16px; background: linear-gradient(#5a2f12, #3a1c0a); border: 2px solid #2a1206; box-shadow: 0 4px 0 rgba(30, 12, 2, 0.5), inset 0 2px 0 rgba(255, 255, 255, 0.14); color: #fff; cursor: pointer; }
+.cf-queue.right { right: 10px; }
+.cf-queue.left { left: 6px; width: 64px; }
+.cf.guide-on .cf-queue.left { left: 200px; }
+.cf-queue:active { translate: 0 3px; box-shadow: 0 1px 0 rgba(30, 12, 2, 0.5), inset 0 2px 0 rgba(255, 255, 255, 0.14); }
+.cf-queue-vans { position: relative; display: block; width: 100%; height: 44px; }
+.cf-queue-vans img { position: absolute; bottom: 0; width: 58px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35)); pointer-events: none; }
+.cf-queue.right .cf-queue-vans img:nth-child(1) { left: 2px; }
+.cf-queue.right .cf-queue-vans img:nth-child(2) { left: 20px; bottom: 9px; width: 48px; opacity: 0.85; }
+.cf-queue.right .cf-queue-vans img:nth-child(3) { left: 36px; bottom: 17px; width: 40px; opacity: 0.7; }
+.cf-queue.left .cf-queue-vans img { width: 50px; transform: scaleX(-1); }
+.cf-queue.left .cf-queue-vans img:nth-child(1) { right: 2px; }
+.cf-queue.left .cf-queue-vans img:nth-child(n + 2) { display: none; }
+.cf-queue-vans img.ok { filter: drop-shadow(0 0 3px #b8ff9a) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35)); opacity: 1; }
+.cf-queue-n { display: flex; align-items: center; gap: 4px; }
+.cf-queue-n b { font: 400 18px/1 var(--display); }
+.cf-queue-n i { font: 400 22px/0.8 var(--display); font-style: normal; animation: cf-queue-arrow 1.4s ease-in-out infinite; }
+.cf-queue.left .cf-queue-n i { animation-name: cf-queue-arrow-l; }
+@keyframes cf-queue-arrow { 0%, 100% { translate: 0 0; } 50% { translate: 4px 0; } }
+@keyframes cf-queue-arrow-l { 0%, 100% { translate: 0 0; } 50% { translate: -4px 0; } }
+.cf-queue.ready { background: linear-gradient(#8fe86f, #3fae2a); border-color: #1f6e14; box-shadow: 0 4px 0 #1f6e14, inset 0 2px 0 rgba(255, 255, 255, 0.35); }
+.cf-queue-go { position: absolute; top: -12px; left: 50%; translate: -50% 0; padding: 2px 8px 3px; border-radius: 999px; background: #fff; border: 2px solid #1f6e14; color: #1f6e14; font: 700 11px/1 var(--ui); white-space: nowrap; animation: cf-more-nudge 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .cf-queue-n i, .cf-queue-go { animation: none; } }
+@media (max-width: 559px) {
+  .cf-bay.more-r .cf-lot { right: 76px; }
+  .cf-queue { bottom: 8px; width: 66px; padding: 5px 3px 4px; border-radius: 14px; }
+  .cf-queue.left { width: 54px; }
+  .cf.guide-on .cf-queue.left { left: 136px; }
+  .cf-queue-vans { height: 34px; }
+  .cf-queue-vans img { width: 44px; }
+  .cf-queue.right .cf-queue-vans img:nth-child(2) { left: 14px; bottom: 7px; width: 36px; }
+  .cf-queue.right .cf-queue-vans img:nth-child(3) { left: 26px; bottom: 13px; width: 30px; }
+  .cf-queue.left .cf-queue-vans img { width: 40px; }
+  .cf-queue-n b { font-size: 16px; }
+}
+@media (max-height: 480px) and (min-width: 520px) {
+  .cf-bay.more-r .cf-lot { right: 72px; }
+  .cf-queue { bottom: 6px; width: 62px; padding: 4px 3px 3px; border-radius: 12px; }
+  .cf-queue.left { width: 50px; }
+  .cf.guide-on .cf-queue.left { left: 112px; }
+  .cf-queue-vans { height: 28px; }
+  .cf-queue-vans img { width: 38px; }
+  .cf-queue.right .cf-queue-vans img:nth-child(2) { left: 13px; bottom: 6px; width: 32px; }
+  .cf-queue.right .cf-queue-vans img:nth-child(3) { left: 24px; bottom: 11px; width: 26px; }
+  .cf-queue.left .cf-queue-vans img { width: 34px; }
+  .cf-queue-n b { font-size: 14px; }
+  .cf-queue-go { top: -10px; font-size: 10px; }
+}
+/* The "Ready!" label stays inside the screen: it hangs from the queue's inner corner. */
+.cf-queue.right .cf-queue-go { left: auto; right: 4px; translate: 0 0; }
+.cf-queue.left .cf-queue-go { left: 4px; translate: 0 0; }
