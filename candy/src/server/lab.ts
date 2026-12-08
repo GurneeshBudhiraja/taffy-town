@@ -1,7 +1,7 @@
 // The Candy Lab's server side: entries, the taste test's votes, and picking each day's winner.
 // Votes happen only here, inside the game (one place, one rule: three votes a day, never your own).
 import { Hono } from 'hono';
-import { dayNumber } from '../shared/core';
+import { GAME_TITLE, dayNumber } from '../shared/core';
 import type { LabOp, LabState } from '../shared/farm/api';
 import {
   GRANNY,
@@ -108,7 +108,7 @@ export const payRoyalty = async (svc: Services, day: string, crates: number): Pr
 
 /** The daily post's title, and the app's comment on it, naming the Candy of the Day and its inventor. */
 export const dailyPostText = (day: string, cotd: Invention | null): { title: string; comment: string | null } => {
-  const base = `Candy Farm · Day ${dayNumber(day)}`;
+  const base = `${GAME_TITLE} · Day ${dayNumber(day)}`;
   if (!cotd) return { title: base, comment: null };
   const name = nameOf(cotd.recipe);
   const who = cotd.house ? GRANNY : `u/${cotd.by}`;

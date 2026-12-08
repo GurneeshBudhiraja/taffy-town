@@ -1,7 +1,7 @@
 // Daily Rush scoring. The client plays the rush on its own and sends its actions; the server
 // replays them on the day's farm with the same rules, so the score is the server's.
 import { Hono } from 'hono';
-import { addDays, dayNumber, todayUTC } from '../shared/core';
+import { GAME_TITLE, addDays, dayNumber, todayUTC } from '../shared/core';
 import { applyAll, newRushFarm, type Stamped } from '../shared/farm/rules';
 import { rushPlan, rushReward, starsFor, type RushResult, type RushToday } from '../shared/farm/rush';
 import { prepareFarm, saveFarm } from './farm';
@@ -84,7 +84,7 @@ export const rushRoutes = (svc: Services) => {
     const stars = '★'.repeat(res.stars) + '☆'.repeat(3 - res.stars);
     const t = await today(svc, name, day);
     const place = t.rank && t.town.players ? ` · #${t.rank} of ${t.town.players}` : '';
-    const ok = await svc.commentAsUser(`Candy Farm Daily Rush, day ${dayNumber(day)}: ${stars} · ${res.trucks} of ${res.total} vans filled${place}`, { scoreOnly: true });
+    const ok = await svc.commentAsUser(`${GAME_TITLE} Daily Rush, day ${dayNumber(day)}: ${stars} · ${res.trucks} of ${res.total} vans filled${place}`, { scoreOnly: true });
     return c.json({ ok });
   });
 

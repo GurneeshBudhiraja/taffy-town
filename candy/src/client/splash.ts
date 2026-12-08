@@ -42,7 +42,7 @@ const letters = (word: string, from: number) =>
 root.innerHTML = `
   <div class="sp">
     <div class="sp-rays" aria-hidden="true"></div>
-    <h1 aria-label="Candy Farm">${letters('Candy', 0)} <b>${letters('Farm', 6)}</b></h1>
+    <h1 aria-label="Taffy Town">${letters('Taffy', 0)} <b>${letters('Town', 6)}</b></h1>
     <div class="sp-scene">
       <img class="sp-hero" src="${heroUrl}" alt="" />
       <img class="sp-granny" id="granny" src="${grannyUrl}" alt="" hidden />

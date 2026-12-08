@@ -66,8 +66,8 @@ export const Intro = ({ ready, onLeave, onDone }: { ready: boolean; onLeave: () 
     <div className={`cf-intro ${leaving ? 'out' : ''} ${short ? 'short' : ''}`} onPointerDown={() => setMinDone(true)}>
       <div className="cf-intro-rays" aria-hidden="true" />
       <div className="cf-intro-title">
-        <h1 aria-label="Candy Farm">
-          {['Candy', 'Farm'].map((word, w) => {
+        <h1 aria-label="Taffy Town">
+          {['Taffy', 'Town'].map((word, w) => {
             const letters = word.split('').map((ch, i) => (
               <span key={i} style={{ animationDelay: `${(short ? 0 : 150) + (w * 6 + i) * (short ? 20 : 55)}ms` }}>
                 {ch}
@@ -76,7 +76,7 @@ export const Intro = ({ ready, onLeave, onDone }: { ready: boolean; onLeave: () 
             return w ? <b key={w}> {letters}</b> : <span key={w} className="cf-intro-word">{letters}</span>;
           })}
         </h1>
-        <p className="cf-intro-tag">Grow it. Pick it. Sell it!</p>
+        <p className="cf-intro-tag">Grow candy. Fill the vans!</p>
       </div>
       <div className="cf-intro-float" aria-hidden="true">
         {FLOAT.map((f) => (

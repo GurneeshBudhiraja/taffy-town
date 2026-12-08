@@ -63,4 +63,4 @@ export const makeRng = (seed: string | number): Rng => {
   };
 };
 
-export const GAME_TITLE = 'Candy Farm';
+export const GAME_TITLE = 'Taffy Town';

@@ -25,7 +25,7 @@ Redditors invent candies; the town votes; the winner grows on every farm the nex
   it, the inventor earns a royalty (one coin per crate anyone delivers, 200 a day at most, paid into
   their coins with a line in the bell). When the day turns, leftover crates in the pantry are bought by
   the Co-op at full price (a line in the bell); unsown seeds carry over.
-- **Reddit:** the daily post is titled "Candy Farm · Day N · Candy of the Day: <name> by u/<inventor>",
+- **Reddit:** the daily post is titled "Taffy Town · Day N · Candy of the Day: <name> by u/<inventor>",
   the app pins a comment naming them, and the feed card's ribbon says "Today's candy: … by u/…".
 
 ## The clock

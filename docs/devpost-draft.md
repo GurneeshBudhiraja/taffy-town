@@ -1,12 +1,12 @@
-# Candy Farm: Devpost draft
+# Taffy Town: Devpost draft
 
 A draft to copy into the Devpost form. Edit freely; nothing has been submitted.
 
 ## Name
-Candy Farm
+Taffy Town
 
 ## One line (tagline)
-Grow candy on your own little farm, fill the vans before they drive off, invent a candy in the Lab, and
+A candy farm game: grow candy on your own little farm, fill the vans before they drive off, invent a candy in the Lab, and
 if Reddit votes for it, it grows on every farm tomorrow.
 
 ## About the project
