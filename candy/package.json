@@ -6,7 +6,9 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
-    "deploy": "npm run test:types && npm run lint && devvit upload",
+    "deploy": "node tools/release.mjs test",
+    "release:test": "node tools/release.mjs test",
+    "release:main": "node tools/release.mjs main",
     "dev": "devvit playtest",
     "launch": "npm run deploy && devvit publish",
     "lint": "eslint 'src/**/*.{ts,tsx}'",
