@@ -1,6 +1,6 @@
 // The loading bay: trucks park along the road at the bottom of the screen, each with its order on
 // a tag. Tapping a truck opens its checklist, where one button loads it.
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CANDY, truckRules, type CandyId } from '../../shared/farm/candies';
 import { canFill, have, level, tipFor, type Farm, type FarmEvent, type Truck } from '../../shared/farm/rules';
 import { CandyArt, Coin } from './art';
@@ -29,6 +29,71 @@ type Listen = (fn: (evs: FarmEvent[]) => void) => () => void;
 
 /** A small van picture for counters (the Daily Rush's trucks-filled pill). */
 export const VanIcon = ({ size = 34 }: { size?: number }) => <img src={roseUrl} width={size} height={Math.round(size * 0.65)} alt="" draggable={false} />;
+
+/** How a waiting van feels, from how much of its patience is left. */
+type Mood = 'happy' | 'meh' | 'cross' | 'angry';
+type Feel = Mood | 'love' | 'down';
+const moodOf = (left: number): Mood => (left > 0.6 ? 'happy' : left > 0.35 ? 'meh' : left > 0.15 ? 'cross' : 'angry');
+const FACE: Record<Mood, string> = { happy: '#8fe36a', meh: '#ffd84d', cross: '#ffa64a', angry: '#f2594b' };
+
+/** A little round face for a mood, a heart for a loaded van, a thumbs-down for one that gave up. */
+const Face = ({ f, size = 24 }: { f: Feel; size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+    {f === 'love' ? (
+      <path d="M12 21C5 15.8 2.2 12.3 2.2 8.6a4.8 4.8 0 0 1 9.8-1.3 4.8 4.8 0 0 1 9.8 1.3c0 3.7-2.8 7.2-9.8 12.4z" fill="#ff5a79" stroke="#2b1608" strokeWidth="2" strokeLinejoin="round" />
+    ) : f === 'down' ? (
+      <>
+        <circle cx="12" cy="12" r="10.5" fill="#f2594b" stroke="#2b1608" strokeWidth="2" />
+        <path d="M7 6.5h6.5a1.5 1.5 0 0 1 1.4 1l1.5 4a1.5 1.5 0 0 1-1.4 2h-3l.5 2.6a1.3 1.3 0 0 1-2.4.9L7 13.5zM17.2 6.5h1.6v7h-1.6z" fill="#fff" stroke="#2b1608" strokeWidth="1.2" strokeLinejoin="round" />
+      </>
+    ) : (
+      <>
+        <circle cx="12" cy="12" r="10.5" fill={FACE[f]} stroke="#2b1608" strokeWidth="2" />
+        <circle cx="8.4" cy="10.6" r="1.5" fill="#2b1608" />
+        <circle cx="15.6" cy="10.6" r="1.5" fill="#2b1608" />
+        {(f === 'cross' || f === 'angry') && <path d={f === 'angry' ? 'M5.5 6.5l4.5 2.3M18.5 6.5L14 8.8' : 'M6 7.8l4 1.2M18 7.8l-4 1.2'} stroke="#2b1608" strokeWidth="1.8" strokeLinecap="round" />}
+        <path d={f === 'happy' ? 'M7.5 14q4.5 4.5 9 0' : f === 'meh' ? 'M8 15.5h8' : f === 'cross' ? 'M8 16.5q4-2.6 8 0' : 'M7.5 17.5q4.5-4.2 9 0'} fill="none" stroke="#2b1608" strokeWidth="1.9" strokeLinecap="round" />
+      </>
+    )}
+  </svg>
+);
+
+// How often a van in each mood lets a face float up (ms); a happy van only says hello once.
+const PACE: Record<Mood, number> = { happy: 0, meh: 4500, cross: 2600, angry: 1200 };
+
+/** Faces that pop out of a van and drift up and away: its mood while it waits, hearts or thumbs-down as it leaves. */
+const Feels = ({ mood, burst }: { mood: Mood | null; burst: 'love' | 'down' | null }) => {
+  const [list, setList] = useState<{ id: number; f: Feel; x: number }[]>([]);
+  const seq = useRef(0);
+  const emit = useCallback((f: Feel) => {
+    const id = seq.current++;
+    setList((l) => [...l.slice(-5), { id, f, x: Math.round(Math.random() * 30 - 6) }]);
+    window.setTimeout(() => setList((l) => l.filter((x) => x.id !== id)), 2000);
+  }, []);
+  useEffect(() => {
+    if (!mood) return;
+    const first = window.setTimeout(() => emit(mood), mood === 'happy' ? 1000 : 150);
+    const every = PACE[mood] ? window.setInterval(() => emit(mood), PACE[mood]) : 0;
+    return () => {
+      window.clearTimeout(first);
+      if (every) window.clearInterval(every);
+    };
+  }, [mood, emit]);
+  useEffect(() => {
+    if (!burst) return;
+    const ids = [0, 170, 340].map((d) => window.setTimeout(() => emit(burst), d));
+    return () => ids.forEach((id) => window.clearTimeout(id));
+  }, [burst, emit]);
+  return (
+    <span className="cf-feels" aria-hidden="true">
+      {list.map((x) => (
+        <i key={x.id} style={{ ['--x' as string]: `${x.x}px` }}>
+          <Face f={x.f} size={26} />
+        </i>
+      ))}
+    </span>
+  );
+};
 
 /** Trucks that just drove off stay on screen for a moment so they can leave properly. */
 const useLeaving = (trucks: Truck[], listen: Listen): Leaving[] => {
@@ -99,11 +164,12 @@ export const Bay = ({
         {all.map(({ t, off }) => {
           const ready = !off && canFill(farm, t);
           const pct = Math.max(0, t.wait / t.waitMax);
+          const mood = off ? null : moodOf(pct);
           return (
             <button
               key={t.id}
               type="button"
-              className={`cf-slot ${ready ? 'ready' : ''} ${!off && pct < 0.25 ? 'hurry' : ''} ${off ? 'off' : ''} ${off?.loaded ? 'loaded' : ''}`}
+              className={`cf-slot ${ready ? 'ready' : ''} ${!off && pct < 0.25 ? 'hurry' : ''} ${off ? 'off' : ''} ${off?.loaded ? 'loaded' : ''} ${mood ? `m-${mood}` : ''}`}
               disabled={!!off}
               onClick={() => onOpen(t.id)}
               aria-label={`${truckName(t.id)}: ${t.items.map((it) => count(it.q, CANDY[it.c].name, true)).join(', ')}`}
@@ -129,8 +195,14 @@ export const Bay = ({
                   <i className="cf-patience">
                     <b style={{ width: `${pct * 100}%` }} />
                   </i>
+                  {mood && (
+                    <i className="cf-mood">
+                      <Face f={mood} size={24} />
+                    </i>
+                  )}
                 </span>
               )}
+              <Feels mood={mood} burst={off ? (off.loaded ? 'love' : t.wait <= 1.5 ? 'down' : null) : null} />
               <span className="cf-van">
                 <img src={paint(t.id).url} alt="" draggable={false} />
                 {off?.loaded && (

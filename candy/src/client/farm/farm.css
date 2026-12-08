@@ -1153,3 +1153,31 @@ button:disabled:active { translate: none !important; }
 .cf-menu button { position: relative; }
 .cf-menu-in { position: absolute; z-index: 2; top: -4px; right: -8px; padding: 2px 7px 3px; border-radius: 10px; border: 2px solid #123f0b; background: linear-gradient(#a8f283, #45b52e); font: 400 14px/1 var(--display); font-style: normal; color: #fff; -webkit-text-stroke: 2.5px #123f0b; paint-order: stroke fill; pointer-events: none; animation: cf-menu-in 1.3s ease-out forwards; }
 @keyframes cf-menu-in { 0% { opacity: 0; translate: 0 8px; scale: 0.7; } 15% { opacity: 1; translate: 0 0; scale: 1.1; } 70% { opacity: 1; translate: 0 -4px; scale: 1; } 100% { opacity: 0; translate: 0 -14px; } }
+
+/* --- Van moods: a face on the corner of each van's tag (smiling, flat, cross, angry as its patience drains), and faces that pop out of the van and drift up and away like live reactions. A loaded van sends hearts; one that gave up, thumbs-down. --- */
+.cf-mood { position: absolute; left: -12px; top: -12px; width: 24px; height: 24px; display: grid; place-items: center; filter: drop-shadow(0 2px 0 rgba(30, 14, 4, 0.35)); }
+.cf-mood svg, .cf-feels svg { display: block; }
+.cf-slot.m-cross .cf-mood { animation: cf-mood-nod 0.9s ease-in-out infinite alternate; }
+.cf-slot.m-angry .cf-mood { animation: cf-mood-nod 0.3s ease-in-out infinite alternate; scale: 1.15; }
+@keyframes cf-mood-nod { from { rotate: -9deg; } to { rotate: 9deg; } }
+.cf-slot.m-angry .cf-van > img { animation: van-fume 0.28s linear infinite; }
+@keyframes van-fume { 0%, 100% { rotate: -1deg; translate: -1px 0; } 50% { rotate: 1deg; translate: 1px 0; } }
+.cf-slot.m-angry .cf-tag { border-color: #7a1a12; box-shadow: 0 3px 0 #7a1a12; }
+.cf-feels { position: absolute; z-index: 3; left: 76%; bottom: 62px; width: 0; height: 0; pointer-events: none; }
+.cf-feels i { position: absolute; left: -13px; bottom: 0; filter: drop-shadow(0 3px 2px rgba(30, 14, 4, 0.3)); animation: cf-feel 1.95s cubic-bezier(0.2, 0.6, 0.3, 1) forwards; }
+@keyframes cf-feel {
+  0% { opacity: 0; transform: translate(0, 10px) scale(0.3); }
+  12% { opacity: 1; transform: translate(0, 0) scale(1.2); }
+  22% { transform: translate(calc(var(--x) * 0.25), -10px) scale(1); }
+  55% { opacity: 1; transform: translate(calc(var(--x) * 0.9), -44px) scale(1) rotate(6deg); }
+  100% { opacity: 0; transform: translate(var(--x), -78px) scale(0.85) rotate(-4deg); }
+}
+@media (max-width: 559px) { .cf-feels { bottom: 50px; } }
+@media (prefers-reduced-motion: reduce) { .cf-slot.m-angry .cf-van > img, .cf-mood { animation: none !important; } }
+/* The reactions leave from the top of the van's tag, so they never cover what the tag says. */
+.cf-feels { left: 82%; bottom: calc(100% - 1px); }
+@media (max-width: 559px) { .cf-feels { bottom: calc(100% - 1px); } }
+
+/* The tag's pointer is only the triangle below the tag, so it never sits over the patience bar; it takes the tag's edge colour when the van is angry. */
+.cf-tag::after { clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+.cf-slot.m-angry .cf-tag::after { border-color: #7a1a12; }
