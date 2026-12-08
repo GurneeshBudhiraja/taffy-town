@@ -93,3 +93,8 @@ export const BASKET_FLOOR = 0.5;
 export const TRUCK_MARKUP = 1.25;
 /** Largest speed tip, as a share of the order's pay. */
 export const TIP_MAX = 0.3;
+
+/** The candies a beginner grows first: the feed card's price headline and the Rush pick from these. */
+export const STARTER_IDS: CandyId[] = ['lollipop', 'gumdrop', 'cane', 'jellybean'];
+
+export const isCandyId = (c: unknown): c is CandyId => typeof c === 'string' && (CANDY_IDS as string[]).includes(c);

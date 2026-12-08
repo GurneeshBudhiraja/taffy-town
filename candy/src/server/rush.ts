@@ -49,7 +49,10 @@ export const rushRoutes = (svc: Services) => {
     if (await svc.kv.get(resultKey(day, name))) return c.json(await today(svc, name, day));
     const body = (await c.req.json().catch(() => ({}))) as { start?: number; actions?: Stamped[] };
     // The Rush is played on the player's own land: built here from their saved farm, as the client built it.
-    const own = (await prepareFarm(svc, name, now)).plots.map((p) => ({ x: p.x, y: p.y, candy: p.candy }));
+    // Loaded once and saved straight away, so coins collected from the inbox on the way are kept.
+    const home = await prepareFarm(svc, name, now);
+    await saveFarm(svc, name, home);
+    const own = home.plots.map((p) => ({ x: p.x, y: p.y, candy: p.candy }));
     const plan = rushPlanFor(day, own);
     const start = Number(body.start);
     const end = start + plan.length * 1000;
@@ -70,9 +73,8 @@ export const rushRoutes = (svc: Services) => {
     const cur = st.last === addDays(day, -1) ? Number(st.cur ?? 0) + 1 : 1;
     await svc.kv.hSet(streakKey(name), { last: day, cur: String(cur), best: String(Math.max(cur, Number(st.best ?? 0))) });
     // The rush pays into your own farm.
-    const f = await prepareFarm(svc, name, now);
-    f.coins += result.reward;
-    await saveFarm(svc, name, f);
+    home.coins += result.reward;
+    await saveFarm(svc, name, home);
     return c.json(await today(svc, name, day));
   });
 

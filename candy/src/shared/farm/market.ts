@@ -14,6 +14,8 @@ export type Listing = {
 };
 
 export type Sale = { at: number; buyer: string; c: CandyId; q: number; coins: number };
+/** How many sales a farm keeps in its news. */
+export const SALES_KEEP = 30;
 
 /** The house stall always sells, a little above today's price, so the market works on day one. */
 export const HOUSE_MARKUP = 1.3;

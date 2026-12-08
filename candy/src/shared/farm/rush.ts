@@ -1,6 +1,6 @@
-// The Daily Rush: three minutes, the same farm and the same trucks for everyone that day.
+// The Daily Rush: three minutes on your own farm, with the same trucks at the same moments for everyone that day.
 import { makeRng } from '../core';
-import type { CandyId } from './candies';
+import { STARTER_IDS, type CandyId } from './candies';
 
 export const RUSH_GATE = 4;
 
@@ -18,7 +18,7 @@ export type RushPlan = {
   heat: number;
 };
 
-const POOL: CandyId[] = ['lollipop', 'gumdrop', 'cane', 'jellybean'];
+const POOL = STARTER_IDS;
 
 export const rushPlan = (day: string): RushPlan => {
   const rng = makeRng(`rush:${day}`);

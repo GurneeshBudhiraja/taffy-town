@@ -114,7 +114,7 @@ export const dailyPostText = (day: string, cotd: Invention | null): { title: str
   const who = cotd.house ? GRANNY : `u/${cotd.by}`;
   const votes = cotd.votes === 1 ? '1 vote' : `${cotd.votes} votes`;
   return {
-    title: `${base} · Candy of the Day: ${name} by ${cotd.house ? GRANNY : `u/${cotd.by}`}`,
+    title: `${base} · Candy of the Day: ${name} by ${who}`,
     comment:
       `🍬 Today's Candy of the Day is **${name}**, invented by ${who} (${votes} in yesterday's taste test). ` +
       `Every farm gets free seeds of it today, and the vans pay double for it.\n\n` +
@@ -142,7 +142,7 @@ export const labRoutes = (svc: Services) => {
     const { day } = contestNow(now);
     if (await svc.kv.hGet(byKey(day), name)) return c.json(await reply(name, false, 'You already entered a candy today. Come back tomorrow for another!'));
     const entries = await entriesFor(svc, day);
-    if (entries.length >= MAX_ENTRIES + 3) return c.json(await reply(name, false, "Today's taste test is full. Try again tomorrow!"));
+    if (entries.length >= MAX_ENTRIES + grannyEntries(day).length) return c.json(await reply(name, false, "Today's taste test is full. Try again tomorrow!"));
     if (entries.some((e) => sameCandy(e.recipe, recipe))) return c.json(await reply(name, false, 'That exact candy is already in the taste test. Change a colour or the pattern!'));
     const id = `p${await svc.kv.incrBy(SEQ, 1)}`;
     const inv: Invention = { id, by: name, day, recipe, votes: 0, at: now };

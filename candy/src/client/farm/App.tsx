@@ -20,7 +20,6 @@ import {
   level,
   type Farm,
   type FarmEvent,
-  type Plot,
 } from "../../shared/farm/rules";
 import {
   CandyArt,

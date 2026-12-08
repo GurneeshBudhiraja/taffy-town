@@ -2,9 +2,9 @@
 // actions the client sends through the same rules the client already ran.
 import { Hono } from 'hono';
 import { addDays, todayUTC } from '../shared/core';
-import { CANDY, type CandyId } from '../shared/farm/candies';
-import { dailyMult, type Sale } from '../shared/farm/market';
-import { applyAll, catchUp, isFarm, level, newDay, newFarm, normalize, showcaseFarm, type Farm, type Stamped } from '../shared/farm/rules';
+import { STARTER_IDS, type CandyId } from '../shared/farm/candies';
+import { SALES_KEEP, dailyMult, type Sale } from '../shared/farm/market';
+import { applyAll, catchUp, isFarm, isRipe, newDay, newFarm, normalize, type Farm, type Stamped } from '../shared/farm/rules';
 import { nameOf } from '../shared/farm/lab';
 import { candyOfTheDay, payRoyalty } from './lab';
 import type { ActRequest, FarmResponse } from '../shared/farm/api';
@@ -16,7 +16,6 @@ const AWAY_MS = 90_000;
 /** Away at least this long and the game opens with a short "while you were away" card. */
 const BACK_MS = 5 * 60_000;
 const MAX_ACTIONS = 300;
-const SALES_KEEP = 30;
 
 export const soldKey = (day: string) => `sold:${day}`;
 export const inboxKey = (user: string) => `inbox:${user}`;
@@ -137,9 +136,6 @@ export const townWeek = async (svc: Services, now: number): Promise<{ vans: numb
   vans: Number((await svc.kv.get(weekKey(todayUTC(new Date(now))))) ?? 0),
   goal: WEEK_GOAL,
 });
-const HELPS_A_DAY = 5;
-const HELP_COINS = 2;
-/** Who you can visit: Granny Taffy's farm first, then the most recently active players. */
 export const farmRoutes = (svc: Services) => {
   const r = new Hono();
 
@@ -164,7 +160,7 @@ export const farmRoutes = (svc: Services) => {
         mins: Math.round((now - since) / 60_000),
         trucksIn: caught.events.filter((e) => e.e === 'truckIn').length,
         trucksLeft: caught.events.filter((e) => e.e === 'truckLeft').length,
-        ripe: farm.plots.filter((p) => p.stage === 'growing' && p.readyAt !== undefined && p.readyAt <= now).length,
+        ripe: farm.plots.filter((p) => isRipe(p, now)).length,
         helpers: [...new Set((farm.helps ?? []).filter((h) => h.at > since).map((h) => h.by))].slice(0, 3),
         helped: (farm.helps ?? []).filter((h) => h.at > since).length,
         sold: sales.reduce((n, x) => n + x.q, 0),
@@ -181,7 +177,7 @@ export const farmRoutes = (svc: Services) => {
     const now = svc.now().getTime();
     // Today's best price among the candies a beginner can grow or soon unlock: the day's headline.
     const mult = await pricesFor(svc, todayUTC(new Date(now)));
-    const special = (['lollipop', 'gumdrop', 'cane', 'jellybean'] as const)
+    const special = STARTER_IDS
       .map((id) => ({ c: id, pct: Math.round(((mult[id] ?? 1) - 1) * 100) }))
       .sort((a, b) => b.pct - a.pct)[0];
     const top = special && special.pct > 0 ? special : null;
@@ -189,12 +185,10 @@ export const farmRoutes = (svc: Services) => {
     const win = await candyOfTheDay(svc, todayUTC(new Date(now))).catch(() => null);
     const cotd = win ? { name: nameOf(win.recipe), by: win.by, house: !!win.house } : null;
     if (!name) return c.json({ user: null, special: top, week, cotd });
-    const raw = await svc.kv.get(key(name));
-    if (!raw) return c.json({ user: name, fresh: true, special: top, week, cotd });
-    const parsed: unknown = JSON.parse(raw);
-    if (!isFarm(parsed)) return c.json({ user: name, fresh: true, special: top, week, cotd });
-    const farm = catchUp(normalize(parsed), now).farm;
-    const ripe = farm.plots.filter((p) => p.stage === 'growing' && p.readyAt !== undefined && p.readyAt <= now).length;
+    const saved = await readFarm(svc, name);
+    if (!saved) return c.json({ user: name, fresh: true, special: top, week, cotd });
+    const farm = catchUp(saved, now).farm;
+    const ripe = farm.plots.filter((p) => isRipe(p, now)).length;
     const growing = farm.plots.filter((p) => p.stage === 'growing' && p.readyAt !== undefined && p.readyAt > now).length;
     return c.json({ user: name, fresh: false, coins: farm.coins, plots: farm.plots.length, trucks: farm.trucks.length, ripe, growing, special: top, week, cotd });
   });

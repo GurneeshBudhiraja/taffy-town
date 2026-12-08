@@ -2,7 +2,7 @@
 // the server runs the same actions on its own copy and that copy is the truth.
 import { makeRng } from '../core';
 import { nextLot } from './land';
-import { STALL_MAX, STALL_START, coopPrice, slotPrice, todayPrice, type Sale } from './market';
+import { SALES_KEEP, STALL_MAX, STALL_START, coopPrice, slotPrice, todayPrice, type Sale } from './market';
 import { RUSH_GATE, rushPlanFor, type RushPlot } from './rush';
 import { DAY_SEEDS, type Recipe } from './lab';
 import {
@@ -11,6 +11,7 @@ import {
   CANDY,
   CANDY_IDS,
   FERTILISER_PRICE,
+  isCandyId,
   TIP_MAX,
   TRUCK_MARKUP,
   jarSize,
@@ -93,7 +94,7 @@ export const newDay = (f: Farm, fresh: boolean, cotd: Farm['cotd'] | null, now: 
       const coins = left * todayPrice(f.mult, 'special');
       f.coins += coins;
       f.pantry.special = 0;
-      f.sales = [{ at: now, buyer: '#coop', c: 'special' as const, q: left, coins }, ...f.sales].slice(0, 30);
+      f.sales = [{ at: now, buyer: '#coop', c: 'special' as const, q: left, coins }, ...f.sales].slice(0, SALES_KEEP);
       f.unread += 1;
     }
     if (cotd) f.seeds.special = (f.seeds.special ?? 0) + DAY_SEEDS;
@@ -179,42 +180,6 @@ export const newFarm = (seed: string, now: number): Farm => {
 };
 
 export const level = (f: Farm): number => levelFor(f.xp);
-
-/**
- * Granny Taffy's own farm, for the town list: game-made content (never presented as a player), so a
- * lone visitor on day one still has a big farm to look at. Its crops cycle with the clock, so it is
- * always partly ripe, partly growing.
- */
-export const showcaseFarm = (now: number): Farm => {
-  const f = newFarm('granny-taffy', now);
-  f.trucks = [];
-  f.xp = 240;
-  f.coins = 0;
-  f.unlocked = CANDY_IDS.slice(0, 8);
-  const layout: CandyId[][] = [
-    ['lollipop', 'lollipop', 'gumdrop', 'gumdrop'],
-    ['cane', 'jellybean', 'jellybean', 'cotton'],
-    ['choco', 'cane', 'cotton', 'marsh'],
-    ['marsh', 'lollipop', 'choco', 'gumdrop'],
-  ];
-  f.plots = layout.flatMap((row, y) =>
-    row.map((candy, x) => {
-      const grow = CANDY[candy].grow * 1000;
-      // Each plot started at a different moment of a repeating cycle: some ripe, some growing.
-      const phase = ((x * 7 + y * 13) % 10) / 10;
-      const start = now - ((now / 1000 + phase * CANDY[candy].grow * 1.6) % (CANDY[candy].grow * 1.6)) * 1000;
-      return { x: x - 1, y: y - 1, candy, stage: 'growing' as const, readyAt: start + grow };
-    }),
-  );
-  // Two plots are always sown and thirsty, so a visitor can try lending a hand.
-  for (const i of [5, 10]) {
-    const p = f.plots[i]!;
-    p.stage = 'dry';
-    delete p.readyAt;
-  }
-  f.stats = { delivered: 212, harvested: 640, trucks: 230, missed: 9, melted: 4 };
-  return f;
-};
 
 export const isRipe = (p: Plot, now: number): boolean => p.stage === 'growing' && p.readyAt !== undefined && now >= p.readyAt;
 
@@ -358,7 +323,6 @@ const rescue = (f: Farm, ev: FarmEvent[]): void => {
 };
 
 const isInt = (n: unknown, lo: number, hi: number): boolean => typeof n === 'number' && Number.isInteger(n) && n >= lo && n <= hi;
-const isCandy = (c: unknown): boolean => typeof c === 'string' && CANDY_IDS.some((id) => id === c);
 
 /** Actions arrive from the client: anything with a missing or odd field is refused, never applied. */
 export const validAction = (a: Action): boolean => {
@@ -374,17 +338,17 @@ export const validAction = (a: Action): boolean => {
     case 'dismiss':
       return isInt(a.id, 0, 1e9);
     case 'buySeeds':
-      return isCandy(a.c) && isInt(a.n, 1, 100);
+      return isCandyId(a.c) && isInt(a.n, 1, 100);
     case 'unlock':
-      return isCandy(a.c);
+      return isCandyId(a.c);
     case 'buyPlot':
-      return isCandy(a.c) && isInt(a.x, -1000, 1000) && isInt(a.y, -1000, 1000);
+      return isCandyId(a.c) && isInt(a.x, -1000, 1000) && isInt(a.y, -1000, 1000);
     case 'setCandy':
-      return isCandy(a.c) && isInt(a.i, 0, 10_000);
+      return isCandyId(a.c) && isInt(a.i, 0, 10_000);
     case 'buyFert':
       return isInt(a.n, 1, 20);
     case 'sellCoop':
-      return isCandy(a.c) && isInt(a.n, 1, 999);
+      return isCandyId(a.c) && isInt(a.n, 1, 999);
     case 'store':
     case 'away':
     case 'buySlot':
@@ -631,8 +595,6 @@ export const normalize = (f: Farm): Farm => {
   f.unread ??= 0;
   return f;
 };
-
-export { CANDY_IDS };
 
 /** A fresh Daily Rush farm for a day, on the player's own plots (or the day's own six for a farm with none). */
 export const newRushFarm = (day: string, start: number, own?: RushPlot[] | null): Farm => {

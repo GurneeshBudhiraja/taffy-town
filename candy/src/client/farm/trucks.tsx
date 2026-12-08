@@ -1,7 +1,7 @@
 // The loading bay: trucks park along the road at the bottom of the screen, each with its order on
 // a tag. Tapping a truck opens its checklist, where one button loads it.
 import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { CANDY, truckRules, type CandyId } from '../../shared/farm/candies';
+import { truckRules, type CandyId } from '../../shared/farm/candies';
 import { canFill, have, level, tipFor, type Farm, type FarmEvent, type Truck } from '../../shared/farm/rules';
 import { CandyArt, Coin } from './art';
 import crateUrl from './img/crate.webp';
@@ -10,7 +10,7 @@ import mintUrl from './img/truck-mint.webp';
 import roseUrl from './img/truck-rose.webp';
 import skyUrl from './img/truck-sky.webp';
 import { store } from './store';
-import { count, secs, span, candyName } from './util';
+import { count, span, candyName } from './util';
 
 const PAINTS = [
   { name: 'Rose', url: roseUrl },

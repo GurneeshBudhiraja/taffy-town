@@ -1,5 +1,5 @@
 // Thin wrapper over the Reddit client SDK that also works in the local test server.
-import { context as devvitContext, navigateTo, requestExpandedMode, showToast } from '@devvit/web/client';
+import { context as devvitContext, requestExpandedMode, showToast } from '@devvit/web/client';
 import { todayUTC, type PostData } from '../../shared/core';
 
 const params = new URLSearchParams(location.search);

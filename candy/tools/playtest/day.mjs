@@ -127,8 +127,8 @@ ok(lab.hall[0]?.by === 'bob', 'the Hall lists it first');
   const splash = await open(`/splash.html?u=alice&skew=${DAY}`);
   await splash.waitForTimeout(3000);
   await splash.screenshot({ path: join(out, '4-card-tomorrow.png') });
-  const ribbon = await splash.textContent('#special');
-  ok(/Today's candy: .* by u\/bob/.test(ribbon ?? ''), `the feed card ribbon: "${ribbon}"`);
+  const say = (await splash.textContent('.sp-say'))?.replace(/\s+/g, ' ');
+  ok(/Today's candy.*by u\/bob/i.test(say ?? ''), `Granny's bubble on the feed card: "${say}"`);
   await splash.close();
 }
 // Royalties: carol loads a van with two of bob's candy (put in her jar directly; the rules are the same as growing it).
