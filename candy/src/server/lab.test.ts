@@ -123,3 +123,22 @@ test('royalties: the inventor earns a coin for every crate of their candy anyone
   assert.equal(bob.sales[0]?.buyer, '#royalty');
   assert.equal(bob.sales[0]?.coins, 2);
 });
+
+test('test data: only on the test subreddit, once a day; fills the Lab, market, Rush board, bell, and makes today\'s candy yours', async () => {
+  const { as, app, kv, ctx } = setup();
+  ctx.user = 'owner';
+  const r1 = (await (await app.request('/internal/menu/test-data', { method: 'POST' })).json()) as { showToast: string };
+  assert.match(r1.showToast, /Test data loaded/);
+  const r2 = (await (await app.request('/internal/menu/test-data', { method: 'POST' })).json()) as { showToast: string };
+  assert.match(r2.showToast, /already loaded/);
+  const lab = await as<LabState>('owner', 'GET', '');
+  assert.equal(lab.entries.filter((e) => e.by.startsWith('test_')).length, 4);
+  assert.equal(lab.cotd?.by, 'owner');
+  assert.ok(lab.hall.length >= 3);
+  ctx.user = 'owner';
+  const farm = ((await (await app.request('/api/farm/state')).json()) as { farm: { seeds: Record<string, number>; sales: { buyer: string }[]; cotd?: { by: string } } }).farm;
+  assert.ok((farm.seeds.special ?? 0) >= 5);
+  assert.equal(farm.cotd?.by, 'owner');
+  assert.ok(farm.sales.some((s) => s.buyer === 'test_maple'));
+  assert.ok((await kv.zCard('mkt:gumdrop')) >= 1);
+});

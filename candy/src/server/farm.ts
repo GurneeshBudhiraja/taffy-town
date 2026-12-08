@@ -129,6 +129,10 @@ const weekKey = (day: string): string => {
   const monday = addDays(day, -((d.getUTCDay() + 6) % 7));
   return `town:week:${monday}`;
 };
+/** Adds vans to the town's weekly counter (also used by the test data). */
+export const bumpWeek = async (svc: Services, day: string, n: number): Promise<void> => {
+  await svc.kv.incrBy(weekKey(day), n);
+};
 export const townWeek = async (svc: Services, now: number): Promise<{ vans: number; goal: number }> => ({
   vans: Number((await svc.kv.get(weekKey(todayUTC(new Date(now))))) ?? 0),
   goal: WEEK_GOAL,

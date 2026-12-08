@@ -6,6 +6,7 @@ import { marketRoutes } from './market';
 import { rushRoutes } from './rush';
 import { labRoutes } from './lab';
 import { createDailyPost } from './posts';
+import { loadTestData } from './testdata';
 import type { Services } from './services';
 
 export const buildApp = (svc: Services) => {
@@ -38,6 +39,18 @@ export const buildApp = (svc: Services) => {
     } catch (e) {
       console.error('new-post failed', e);
       return c.json({ showToast: 'Could not create the post' }, 400);
+    }
+  });
+
+  // Moderators on the test subreddit only: test players' candies, stalls, Rush scores and a sale.
+  app.post('/internal/menu/test-data', async (c) => {
+    try {
+      const { name } = await svc.user();
+      if (!name) return c.json({ showToast: 'Log in first' });
+      return c.json({ showToast: await loadTestData(svc, name) });
+    } catch (e) {
+      console.error('test-data failed', e);
+      return c.json({ showToast: 'Could not load the test data' }, 400);
     }
   });
 
