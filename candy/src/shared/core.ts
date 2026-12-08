@@ -5,8 +5,8 @@ export const GAME_IDS: GameId[] = ['candy'];
 
 export type PostData = { game: GameId; day: string };
 
-/** Day 1 of the daily series. Days are UTC calendar dates. */
-export const EPOCH = '2026-12-01';
+/** Day 1 of the daily series: launch day on r/TaffyTown. Days are UTC calendar dates. */
+export const EPOCH = '2026-12-08';
 
 export const todayUTC = (now: Date = new Date()): string => now.toISOString().slice(0, 10);
 
