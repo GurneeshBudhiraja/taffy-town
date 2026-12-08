@@ -1,12 +1,12 @@
 # Handover: submitting Taffy Town to Reddit's Game of the Day Hackathon
 
-Written 8 December 2026, 11:40 am Pacific, by the agent that built the game, for the agent that will
+Written 8 December 2026, updated 12:15 pm Pacific, by the agent that built the game, for the agent that will
 fill in the Devpost submission in the owner's browser. Everything you need is in this file; the files it
 points to are in this repository (`/Users/gurneeshbudhiraja/Developer/hackathons/reddit`).
 
 ## 1. The job, in one paragraph
 
-Fill in the Devpost submission form for **Taffy Town** (the candy farm game; it was called Taffy Town until 8 Dec) at
+Fill in the Devpost submission form for **Taffy Town** (the candy farm game; it was called Candy Farm until 8 Dec) at
 <https://redditgameofday2026.devpost.com/> with the copy in section 6, upload the pictures in section 7,
 answer the hackathon's custom questions in section 5, and then **stop and show the owner** before
 pressing Submit. The deadline is **Tuesday 8 December 2026, 6:00 pm Pacific** (02:00 UTC on 9 Dec).
@@ -33,7 +33,7 @@ Ask for all of these in one go, then fill the form:
 1. **Reddit username(s)** of the team (the form's first required field). The owner's own account; add
    anyone else who worked on it.
 2. **The final app's page on developers.reddit.com.** As of this writing the game is uploaded as the
-   *test* app `test-hack-26-02` (<https://developers.reddit.com/apps/test-hack-26-02>, version 0.0.52)
+   *test* app `test-hack-26-02` (<https://developers.reddit.com/apps/test-hack-26-02>, version 0.0.53, which already carries the Taffy Town name)
    installed on the private test subreddit r/test_hack_26_dev2. The owner planned to create the real
    app under its permanent name (app names cannot be changed later) and install it on a **public**
    subreddit for judges. The agreed names: app `taffy-town` (fallbacks `taffytown`, `taffy-town-game`), subreddit **r/TaffyTown** (fallback r/TaffyTownGame). Ask which app page and which subreddit to use. If they have not done it yet,
