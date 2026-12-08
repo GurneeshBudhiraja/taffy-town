@@ -191,10 +191,6 @@ export const Rush = ({
                 </span>
               ))}
             </div>
-            <ul className="rs-how">
-              <li>Swipe your plots: sow, splash, pick!</li>
-              <li>Tag turns green? Tap that van!</li>
-            </ul>
             <button type="button" className="rs-go" onClick={() => setPhase({ k: 'count', n: 3 })}>
               Let's roll!
             </button>

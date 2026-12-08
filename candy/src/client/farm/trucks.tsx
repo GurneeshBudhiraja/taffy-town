@@ -278,7 +278,7 @@ export const Bay = ({
                 <span className="cf-paid">
                   +{off.coins} <Coin size={16} />
                 </span>
-              ) : (
+              ) : off ? null /* a van leaving without its candy (skipped or out of patience) takes its order with it */ : (
                 <span className="cf-tag">
                   {/* One row: each candy with how many the van wants (a tick once the pantry has them), then the pay where there is room. */}
                   <span className="cf-tag-items">
@@ -300,7 +300,8 @@ export const Bay = ({
                   </i>
                 </span>
               )}
-              <Feels mood={mood} burst={off ? (off.loaded ? 'love' : t.wait <= 1.5 ? 'down' : null) : null} />
+              {/* Leaving: hearts when it was loaded, a sad face and thumbs down when it was skipped or gave up. */}
+              <Feels mood={mood} burst={off ? (off.loaded ? 'love' : 'down') : null} />
               {nudge && ready && t.id === firstReady && (
                 <i className="cf-tap" aria-hidden="true">
                   <svg viewBox="0 0 40 48" width="34" height="41">

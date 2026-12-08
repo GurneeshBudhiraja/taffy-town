@@ -1397,3 +1397,8 @@ button:disabled:active { translate: none !important; }
 .cf-next-spot .cf-next-truck { position: static; inset: auto; white-space: nowrap; }
 @media (max-width: 559px) { .cf-next-spot { min-width: 100px; padding-bottom: 26px; } }
 @media (max-height: 480px) and (min-width: 520px) { .cf-next-spot { min-width: 96px; padding-bottom: 20px; } }
+
+/* ==== Notes match Granny's speech bubble (8 Dec, evening): the same cream, the same brown rim and corner,
+   the same drop, the same lettering, so a note and Granny read as one family. */
+.cf-toast, .cf-toast.good, .cf-toast.bad { border: 2.5px solid var(--edge); border-radius: 18px; background: linear-gradient(#fffdf6, #fff1d8); box-shadow: 0 4px 0 var(--edge-d), 0 12px 22px rgba(40, 16, 4, 0.22); font: 600 15px/1.25 var(--ui); color: var(--ink); }
+.cf-toast-i { border-color: var(--edge); }
