@@ -93,6 +93,10 @@ export const devvitServices: Services = {
       }
     }
   },
+  deletePost: async (postId) => {
+    const post = await reddit.getPostById(postId as `t3_${string}`);
+    await post.delete();
+  },
   setFlair: async (username, text) => {
     await reddit.setUserFlair({ subredditName: context.subredditName ?? '', username, text });
   },

@@ -142,3 +142,20 @@ test('test data: only on the test subreddit, once a day; fills the Lab, market, 
   assert.ok(farm.sales.some((s) => s.buyer === 'test_maple'));
   assert.ok((await kv.zCard('mkt:gumdrop')) >= 1);
 });
+
+test('an upgrade replaces today\'s post only when its title is out of date, and deletes the old one', async () => {
+  const { app, logs, kv } = setup();
+  const install = () => app.request('/internal/triggers/on-app-install', { method: 'POST' });
+  await install();
+  const first = await kv.get(`post:2026-12-08`);
+  assert.ok(first);
+  // The same title again: nothing new.
+  await install();
+  assert.equal(await kv.get(`post:2026-12-08`), first);
+  // An old post from before the title changed (no title kept for it): it is replaced and deleted.
+  await kv.del(`posttitle:2026-12-08`);
+  await install();
+  const second = await kv.get(`post:2026-12-08`);
+  assert.notEqual(second, first);
+  assert.ok(logs.some((l) => l.includes(`[delete post] ${first}`)));
+});

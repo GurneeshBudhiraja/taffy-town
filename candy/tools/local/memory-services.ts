@@ -72,6 +72,10 @@ export const makeLocalServices = (kv: KV, ctx: () => LocalRequestCtx, log: (m: s
       return true;
     },
     setFlair: async (username, text) => log(`[flair] ${username}: ${text}`),
+    deletePost: async (postId) => {
+      log(`[delete post] ${postId}`);
+      await kv.hDel('local:posts', [postId]);
+    },
     commentAsApp: async (postId, text, opts) => log(`[app comment${opts?.pin ? ', pinned' : ''} on ${postId}]\n${text}`),
   };
 };

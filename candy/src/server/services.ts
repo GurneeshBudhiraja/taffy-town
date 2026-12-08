@@ -51,4 +51,6 @@ export type Services = {
   setFlair?(username: string, text: string): Promise<void>;
   /** The app comments on a post (optionally pinned). Used for the daily recap. */
   commentAsApp?(postId: string, text: string, opts?: { pin?: boolean }): Promise<void>;
+  /** Deletes a post the app made (a day's post replaced by one with an up-to-date title). */
+  deletePost?(postId: string): Promise<void>;
 };

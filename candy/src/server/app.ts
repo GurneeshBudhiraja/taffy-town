@@ -54,9 +54,10 @@ export const buildApp = (svc: Services) => {
     }
   });
 
+  // Installing or upgrading the app: today's post is made if there is none, and replaced if its title is out of date.
   app.post('/internal/triggers/on-app-install', async (c) => {
     try {
-      const id = await createDailyPost(svc);
+      const id = await createDailyPost(svc, false, true);
       return c.json({ status: 'success', message: id ? `created ${id}` : 'post already exists' });
     } catch (e) {
       console.error('install trigger failed', e);
