@@ -222,7 +222,11 @@ export class FarmScene {
     private models: Models,
     private now: () => number,
   ) {
-    this.maxDpr = Math.min(window.devicePixelRatio || 1, 2);
+    // A phone with few cores or little memory starts at 1.5x: a third less for the graphics chip to
+    // draw each frame (measured), and still sharp on a small screen.
+    const nav: Navigator & { deviceMemory?: number } = navigator;
+    const weak = (nav.hardwareConcurrency || 8) <= 4 || (nav.deviceMemory ?? 8) <= 4;
+    this.maxDpr = Math.min(window.devicePixelRatio || 1, weak ? 1.5 : 2);
     this.dpr = this.maxDpr;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(this.dpr);
