@@ -89,6 +89,8 @@ export const App = () => {
   const [pops, setPops] = useState<Pop[]>([]);
   const [banner, setBanner] = useState<string | null>(null);
   const [coinBump, setCoinBump] = useState(0);
+  // Picked candy goes to the pantry: its button hops and shows how many just went in.
+  const [pantryIn, setPantryIn] = useState({ k: 0, n: 0 });
   const [rush, setRush] = useState(params.get('rush') === 'result');
   const [rushPlaying, setRushPlaying] = useState(false);
   const [market, setMarket] = useState(() => { const k = params.get('sheet'); return k === 'stall' || k === 'market'; });
@@ -199,7 +201,10 @@ export const App = () => {
   useEffect(() => {
     return store.onEvents((evs: FarmEvent[]) => {
       for (const e of evs) {
-        if (e.e === "harvested") pop(e.i, `+${e.n}`);
+        if (e.e === "harvested") {
+          pop(e.i, `+${e.n}`);
+          setPantryIn((x) => ({ k: x.k + 1, n: e.n }));
+        }
         if (e.e === "truckIn") sfx("horn");
         if (e.e === "truckLeft") setMissedOne(true);
         if (e.e === "levelUp") setLevelUp(e.level);
@@ -269,9 +274,10 @@ export const App = () => {
             <MenuIcon name="seeds" size={44} />
             <span>Seeds</span>
           </button>
-          <button type="button" onClick={() => setSheet({ k: "pantry" })}>
+          <button type="button" key={pantryIn.k} className={pantryIn.k ? "cf-bump" : ""} onClick={() => setSheet({ k: "pantry" })}>
             <MenuIcon name="pantry" size={44} />
             <span>Pantry</span>
+            {pantryIn.k > 0 && <i className="cf-menu-in">+{pantryIn.n}</i>}
           </button>
           <button type="button" onClick={() => setMarket(true)}>
             <MenuIcon name="stall" size={44} />
@@ -298,11 +304,6 @@ export const App = () => {
       )}
 
       <div className="cf-bottom">
-        <Basket
-          st={store}
-          farm={farm}
-          onSell={() => setMarket(true)}
-        />
         <Bay farm={farm} now={now} onOpen={(id) => setSheet({ k: "truck", id })} guide={!!step && introDone && !away && !sheet && !rush} />
       </div>
 
@@ -514,8 +515,7 @@ const Hint = ({ farm, now }: { farm: Farm; now: number }) => {
     else if (p.stage === "dry") text = "Tap it again to water it";
     else if (!isRipe(p, now)) text = "Growing… plant the others too";
     else text = "Ripe! Tap to pick, or drag the basket";
-  } else if (farm.stats.delivered === 0 && farm.basket.length)
-    text = "Grow one more, or tap Store";
+  }
   if (!text) return null;
   return <div className="cf-hint">{text}</div>;
 };
@@ -630,7 +630,7 @@ const PantrySheet = ({ farm, sell }: { farm: Farm; sell: () => void }) => {
           <b>
             Grow boost <i className={farm.fert ? "" : "zero"}>×{farm.fert}</i>
           </b>
-          <small>Hold a growing plot: it grows twice as fast</small>
+          <small>Tap the potion on a growing plot: it grows twice as fast</small>
         </div>
         <TileBuy cost={FERTILISER_PRICE} coins={farm.coins} onClick={() => store.act({ t: "buyFert", n: 1 })}>
           Buy 1
@@ -668,7 +668,7 @@ const PantrySheet = ({ farm, sell }: { farm: Farm; sell: () => void }) => {
           );
         })}
       </div>
-      {!rows.length && <p className="cf-empty">Empty for now. Pick candy, then tap Store.</p>}
+      {!rows.length && <p className="cf-empty">Empty for now. Candy you pick lands here.</p>}
     </>
   );
 };

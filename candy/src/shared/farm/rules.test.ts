@@ -69,20 +69,18 @@ test('a ripe crop melts only after enough play time, never while away', () => {
   assert.ok(r.events.some((e) => e.e === 'melted'));
 });
 
-test('basket candy fades while playing, but leaving puts it away', () => {
+test('on your own farm picked candy goes straight to the pantry, and an old basket goes with it', () => {
   const f = newFarm('u1', T0);
-  let r = applyAll(f, [
+  // A save from before this rule: something still in the basket.
+  f.basket = [{ c: 'gumdrop', f: 0.7 }];
+  const r = applyAll(f, [
     { t: 'plant', i: 0, at: at(0) },
     { t: 'water', i: 0, at: at(0) },
     { t: 'harvest', i: 0, at: at(11) },
   ]);
-  const ticks: Stamped[] = [];
-  for (let s = 1; s <= 60; s++) ticks.push({ t: 'tick', dt: 1, at: at(11 + s) });
-  r = applyAll(r.farm, ticks);
-  assert.ok(r.farm.basket[0]!.f < 1 && r.farm.basket[0]!.f >= 0.5);
-  r = applyAll(r.farm, [{ t: 'away', at: at(80) }]);
   assert.equal(r.farm.basket.length, 0);
   assert.equal(r.farm.pantry.lollipop, 1);
+  assert.equal(r.farm.pantry.gumdrop, 1);
 });
 
 test('buying land needs a neighbouring plot and enough coins', () => {

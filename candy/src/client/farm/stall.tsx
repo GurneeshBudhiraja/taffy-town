@@ -1,5 +1,5 @@
 // The market, in two tabs. My stall: your tent with four baskets on the counter and Granny Taffy minding
-// it, shoppers strolling along the path behind. Buy candy: pick a candy from the row across the top and
+// it. Buy candy: pick a candy from the row across the top and
 // see everyone selling it (the farmer's name, the price, a buy button), with the Candy Co-op last.
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import './market.css';
@@ -17,12 +17,7 @@ import frontUrl from './img/market/stall-front.webp';
 import basketUrl from './img/market/basket.webp';
 import granny from './img/granny-talk.webp';
 import grannyCheer from './img/granny-cheer.webp';
-import s0 from './img/market/shopper-0.webp';
-import s1 from './img/market/shopper-1.webp';
-import s2 from './img/market/shopper-2.webp';
-import s3 from './img/market/shopper-3.webp';
 
-const SHOPPERS = [s0, s1, s2, s3];
 /** Where the four baskets sit on the counter, as fractions of the tent picture (from tools/models/market.py). */
 const SLOT_X = [0.1933, 0.3978, 0.6022, 0.8067];
 type Toast = (t: string, tone?: 'good' | 'bad') => void;
@@ -136,11 +131,6 @@ export const Market = ({ farm, close, toast }: { farm: Farm; close: () => void; 
         <i />
         <i />
         <i />
-      </div>
-      <div className="mk-walk" aria-hidden="true">
-        {SHOPPERS.map((u, k) => (
-          <img key={k} src={u} alt="" className={`mk-shopper s${k}`} draggable={false} />
-        ))}
       </div>
 
       <header className="mk-top">
@@ -350,7 +340,7 @@ const Fill = ({ farm, busy, put }: { farm: Farm; busy: boolean; put: (c: CandyId
       <div className="mk-none">
         <MenuIcon name="pantry" size={64} />
         <b>Your pantry is empty</b>
-        <small>Pick candy, then tap Store</small>
+        <small>Grow and pick some candy first</small>
       </div>
     );
   const [lo, hi] = c ? priceBand(farm.mult, c) : [1, 1];

@@ -1143,3 +1143,13 @@ button:disabled:active { translate: none !important; }
   linear-gradient(#d9cdb8 0 5px, #8d8178 5px 6px, transparent 6px),
   repeating-linear-gradient(90deg, transparent 0 22px, rgba(251, 246, 238, 0.75) 22px 46px) 0 23px / 100% 3px no-repeat,
   linear-gradient(#6b625c, #57504a); }
+
+/* --- The grow boost is on show: a purple potion beside the timer of every growing plot while you hold a boost. One tap uses it. --- */
+.b3-boost { position: absolute; left: calc(100% + 3px); bottom: -5px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; border: 2.5px solid #2e1a66; background: radial-gradient(circle at 50% 30%, #f3e8ff, #b48cf5 70%, #8a5fe0); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.6), 0 3px 0 #2e1a66, 0 6px 8px rgba(30, 14, 4, 0.25); animation: b3-boost 1.8s ease-in-out infinite; pointer-events: none; }
+.b3-boost img { display: block; margin-top: -1px; }
+@keyframes b3-boost { 0%, 100% { scale: 1; } 50% { scale: 1.12; } }
+
+/* Picked candy lands in the pantry: its menu button hops and a green count floats off it. */
+.cf-menu button { position: relative; }
+.cf-menu-in { position: absolute; z-index: 2; top: -4px; right: -8px; padding: 2px 7px 3px; border-radius: 10px; border: 2px solid #123f0b; background: linear-gradient(#a8f283, #45b52e); font: 400 14px/1 var(--display); font-style: normal; color: #fff; -webkit-text-stroke: 2.5px #123f0b; paint-order: stroke fill; pointer-events: none; animation: cf-menu-in 1.3s ease-out forwards; }
+@keyframes cf-menu-in { 0% { opacity: 0; translate: 0 8px; scale: 0.7; } 15% { opacity: 1; translate: 0 0; scale: 1.1; } 70% { opacity: 1; translate: 0 -4px; scale: 1; } 100% { opacity: 0; translate: 0 -14px; } }

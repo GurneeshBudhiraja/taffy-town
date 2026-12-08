@@ -375,7 +375,14 @@ export const step = (f: Farm, a: Action, now: number, ev: FarmEvent[]): void => 
       const p = f.plots[a.i];
       if (!p || !isRipe(p, now)) return reject(ev, a.t, 'not ripe');
       const n = p.fert ? 2 : 1;
-      for (let k = 0; k < n; k++) f.basket.push({ c: p.candy, f: 1 });
+      if (f.rush) {
+        // In the Daily Rush picked candy waits in the basket, where it slowly loses its freshness.
+        for (let k = 0; k < n; k++) f.basket.push({ c: p.candy, f: 1 });
+      } else {
+        // On your own farm picked candy goes straight to the pantry (with anything an older save left in the basket).
+        storeBasket(f, ev, true);
+        f.pantry[p.candy] = (f.pantry[p.candy] ?? 0) + n;
+      }
       f.stats.harvested += n;
       ev.push({ e: 'harvested', i: a.i, c: p.candy, n });
       p.stage = 'empty';

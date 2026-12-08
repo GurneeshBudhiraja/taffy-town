@@ -209,7 +209,8 @@ test('fertiliser: two crates, half the time; refused on a ripe or empty plot', (
     { t: 'harvest', i: 0, s: 5 },
   ]);
   assert.equal(r.events.filter((e) => e.e === 'rejected').length, 1);
-  assert.equal(r.farm.basket.length, 2);
+  // Both crates go straight to the pantry.
+  assert.equal(r.farm.pantry.lollipop, 2);
   assert.equal(r.farm.fert, 0);
 });
 

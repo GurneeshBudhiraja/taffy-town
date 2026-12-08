@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode, type RefObject, type WheelEvent } from 'react';
 import { isRipe, type Farm } from '../../../shared/farm/rules';
 import { plotPrice } from '../../../shared/farm/candies';
-import { CandyArt, Coin, Drop } from '../art';
+import { CandyArt, Coin, Drop, MenuIcon } from '../art';
 import type { Pop, Sheet } from '../App';
 import type { FarmLike } from '../store';
 import { featuredLand, span, toolFor } from '../util';
@@ -126,6 +126,7 @@ export const Field = ({
   const hover = (x: number, y: number) => {
     if (!scene) return;
     if (readOnly) return cur('grab');
+    if (build && boostAt(x, y) !== null) return cur('point');
     const handle = build ? bubbleAt(x, y) : null;
     if (handle) return cur(handle.tool);
     for (const el of overlay.current?.querySelectorAll<HTMLElement>('.cf-sale') ?? []) {
@@ -176,6 +177,17 @@ export const Field = ({
     st.longFired = false;
     st.last = null;
     st.off = { x: 0, y: 0 };
+    const boost = build ? boostAt(e.clientX, e.clientY) : null;
+    if (boost !== null) {
+      // The potion beside a growing plot's timer: one tap boosts that plot.
+      fs.act({ t: 'fert', i: boost });
+      sfx('boost');
+      st.mode = 'none';
+      st.plot = null;
+      st.frontier = null;
+      st.tool = null;
+      return;
+    }
     scene.panStart(e.clientX, e.clientY);
     const hit = scene.pick(e.clientX, e.clientY);
     st.plot = hit && 'plot' in hit ? hit.plot : null;
@@ -287,6 +299,18 @@ export const Field = ({
     }
   };
 
+  /** The growing plot whose boost potion is under the finger. */
+  const boostAt = (cx: number, cy: number): number | null => {
+    for (const el of overlay.current?.querySelectorAll<HTMLElement>('[data-boost]') ?? []) {
+      const r = el.getBoundingClientRect();
+      if (cx < r.left - 7 || cx > r.right + 7 || cy < r.top - 7 || cy > r.bottom + 7) continue;
+      const a = el.closest<HTMLElement>('[data-a]')?.dataset.a;
+      const i = fs.farm.plots.findIndex((p) => `${p.x},${p.y}` === a);
+      if (i >= 0) return i;
+    }
+    return null;
+  };
+
   /** The plot whose bubble is under the finger, and what that bubble does. */
   const bubbleAt = (cx: number, cy: number): { i: number; tool: Tool; x: number; y: number } | null => {
     for (const el of overlay.current?.querySelectorAll<HTMLElement>('[data-tool]') ?? []) {
@@ -339,6 +363,11 @@ export const Field = ({
       // Growing: the time left over a bar that fills as the candy grows.
       el = (
         <span className={`b3t ${p.fert ? 'fert' : ''}`}>
+          {build && !readOnly && !p.fert && farm.fert > 0 && (p.readyAt ?? now) - now > 3000 && (
+            <span className="b3-boost" data-boost aria-label="Boost this plot">
+              <MenuIcon name="boost" size={24} />
+            </span>
+          )}
           <b className="ol">{span((p.readyAt ?? now) - now)}</b>
           <i>
             <u style={{ width: `${Math.round(growth(p, now) * 100)}%` }} />
