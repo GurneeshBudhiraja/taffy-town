@@ -602,16 +602,22 @@ const Facts = ({ c, words }: { c: CandyId; words?: boolean }) => (
 
 const SeedsSheet = ({ farm, unlocked }: { farm: Farm; /** A candy was just unlocked: show the farm. */ unlocked: (c: CandyId) => void }) => {
   const lv = level(farm);
+  // A candy that can be unlocked right now is brought into view when the panel opens (on a phone it
+  // may be below the fold) and its tile glows.
+  const tiles = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    tiles.current?.querySelector('.cf-tile.can-unlock')?.scrollIntoView({ block: 'center' });
+  }, []);
   // Every candy is on show from the start: the ones still locked say which level opens them.
   return (
     <>
-      <div className="cf-tiles">
+      <div className="cf-tiles" ref={tiles}>
         {CANDIES.map((c) => {
           const open = farm.unlocked.includes(c.id);
           const n = farm.seeds[c.id] ?? 0;
           const reach = lv >= c.level;
           return (
-            <div key={c.id} className={`cf-tile ${open ? "" : "locked"}`}>
+            <div key={c.id} className={`cf-tile ${open ? "" : "locked"} ${!open && reach && farm.coins >= c.unlock ? "can-unlock" : ""}`}>
               {open && <i className={`cf-tile-n ${n ? "" : "zero"}`}>{count(n, "seed")}</i>}
               <span className="cf-tile-art">
                 <CandyArt c={c.id} size={58} className={open ? "" : "cf-dim"} />

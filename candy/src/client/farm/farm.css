@@ -1262,3 +1262,9 @@ button:disabled:active { translate: none !important; }
 /* A full jar says so. */
 .cf-tile-big.full { color: #b8440a; }
 .cf-tile-big i { display: inline-block; margin-left: 6px; padding: 2px 7px 3px; border-radius: 999px; background: #e2372b; color: #fff; font: 400 12px/1 var(--display); font-style: normal; vertical-align: middle; letter-spacing: 0.03em; }
+
+/* A candy that can be unlocked right now: its tile glows so it is the first thing seen in Seeds. */
+.cf-tile.can-unlock { box-shadow: 0 0 0 3px #4fbf35, 0 0 0 7px rgba(79, 191, 53, 0.28); animation: cf-unlock-glow 1.2s ease-in-out infinite alternate; }
+.cf-tile.can-unlock .cf-dim { filter: none; opacity: 1; }
+@keyframes cf-unlock-glow { to { box-shadow: 0 0 0 3px #4fbf35, 0 0 0 12px rgba(79, 191, 53, 0.12); } }
+@media (prefers-reduced-motion: reduce) { .cf-tile.can-unlock { animation: none; } }

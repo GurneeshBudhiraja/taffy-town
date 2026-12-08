@@ -63,6 +63,8 @@ export const demoFarm = (now: number, full = false, plots = 0): Farm => {
     f.plots = newFarm('demo', now).plots;
     // A farm this size has loaded vans before: Granny's first tour is over and land can be bought.
     f.stats.delivered = 12;
+    // Level 4 with coins in hand: cotton candy can be unlocked, so the Seeds badge and glow show.
+    f.xp = 40;
     while (f.plots.length < plots) {
       const lot = nextLot(f.plots);
       if (!lot) break;
