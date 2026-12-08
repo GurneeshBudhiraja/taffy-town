@@ -22,6 +22,8 @@ type Card = {
   ripe?: number;
   growing?: number;
   special?: { c: string; pct: number } | null;
+  /** Today's Candy of the Day, invented in the Lab by a Redditor. */
+  cotd?: { name: string; by: string; house: boolean } | null;
   week?: { vans: number; goal: number };
 };
 const NAMES: Record<string, string> = { lollipop: 'Lollipops', gumdrop: 'Gumdrops', cane: 'Candy canes', jellybean: 'Jelly beans' };
@@ -69,6 +71,8 @@ void fetch('/api/farm/card')
   .then((c) => {
     // A candy selling above its usual price takes the ribbon from the Daily Rush line-up.
     if (c?.special) document.getElementById('special')!.textContent = `${NAMES[c.special.c] ?? c.special.c} sell +${c.special.pct}% today`;
+    // The Candy of the Day is the day's headline: a Redditor's own candy on every farm.
+    if (c?.cotd) document.getElementById('special')!.textContent = `Today's candy: ${c.cotd.name} by ${c.cotd.house ? 'Granny Taffy' : 'u/' + c.cotd.by}`;
     if (c?.week) {
       const w = document.getElementById('week')!;
       const pct = Math.min(100, Math.round((c.week.vans / c.week.goal) * 100));

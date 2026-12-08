@@ -517,6 +517,50 @@ prism(g, star, 0.05, toy(GOLD, glow=0.5), "sparkle", rd=0.012, at=(0.37, -0.2, 0
 prism(g, [(x * 0.5, z * 0.5) for x, z in star], 0.04, toy(GOLD, glow=0.5), "sparkle", rd=0.008, at=(-0.36, -0.2, 0.92))
 stand("boost", g)
 
+# lab: a glass flask of bubbling pink candy potion, a lollipop swirl dipped in it, bubbles popping out
+g = []
+FLASK = [(0, 0), (0.33, 0.0), (0.42, 0.03), (0.45, 0.1), (0.42, 0.2), (0.3, 0.42), (0.17, 0.6), (0.14, 0.66), (0.14, 0.8)]
+inner = lathe(g, [(r * 0.97, z + 0.004) for r, z in FLASK], toy("#ffd6ec", rough=0.4, coat=0.0, glow=0.3), "flask back")
+inner.data.flip_normals()
+inner.data.materials[0].use_backface_culling = True
+inner.visible_shadow = False
+potion = toy("#ff4fa3", rough=0.15, coat=0.7, glow=0.45)
+lathe(g, [(0, 0.02), (0.32, 0.02), (0.41, 0.05), (0.43, 0.1), (0.4, 0.2), (0.33, 0.33), (0, 0.33)], potion, "potion")
+for x, y, z, r in [(0.12, -0.2, 0.36, 0.06), (-0.1, -0.15, 0.4, 0.045), (0.02, -0.05, 0.86, 0.07), (0.1, -0.05, 1.0, 0.05), (-0.04, -0.03, 1.1, 0.035)]:
+    ball(g, r, (x, y, z), toy("#ff9ccd", glow=0.6), "bubble")
+tube(g, [(-0.07, 0.02, 0.25), (-0.2, 0.02, 0.96)], 0.024, toy(CREAM), "stick")
+pinwheel(g, 0.15, (-0.22, -0.02, 1.06), "#8a5cf6", WHITE, spin=math.radians(20))
+front = lathe(g, FLASK, glass("#ffe3f1"), "flask glass")
+front.visible_shadow = False
+tube(g, [(-0.26, -0.29, z) for z in (0.1, 0.24)], 0.018, shine, "shine")
+hoop(g, 0.15, 0.035, 0.8, toy("#ffe3f1", glow=0.3), "lip")
+star = [(math.sin(a) * (0.16 if k % 2 == 0 else 0.05), math.cos(a) * (0.16 if k % 2 == 0 else 0.05)) for k in range(8) for a in [k / 8 * 2 * math.pi]]
+prism(g, star, 0.05, toy(GOLD, glow=0.5), "sparkle", rd=0.012, at=(0.36, -0.2, 0.74))
+stand("lab", g, turn=-10)
+
+# vote: a plump candy heart, glossy red, with a gold star badge
+g = []
+red = toy("#ff4b5c", rough=0.2, coat=0.7, glow=0.08)
+# a square turned 45 degrees for the point, and two round lobes on its upper sides
+rbox(g, 0.46, 0.26, 0.46, (0, 0, 0.42), 0.08, red, "heart point", rot=(0, math.radians(45), 0))
+for sx in (-1, 1):
+    ball(g, 0.235, (sx * 0.163, 0, 0.583), red, "heart lobe", scale=(1, 0.56, 1))
+tube(g, [(-0.2, -0.14, z) for z in (0.6, 0.7)], 0.026, shine, "shine")
+prism(g, [(x * 1.2, z * 1.2) for x, z in star], 0.07, toy(GOLD, glow=0.4), "star", rd=0.015, at=(0.3, -0.18, 0.24))
+stand("vote", g, turn=-12)
+
+# hall: a gold trophy cup with a candy swirl on top
+g = []
+cup = toy("#ffbf22", rough=0.22, coat=0.6)
+puck(g, 0.32, 0.1, toy(ORANGE, rough=0.25, coat=0.6), "base", rd=0.04)
+lathe(g, [(0.08, 0.1), (0.07, 0.26), (0.06, 0.3)], cup, "stem", segs=32)
+lathe(g, [(0, 0.28), (0.12, 0.3), (0.28, 0.4), (0.38, 0.6), (0.4, 0.76), (0.37, 0.78), (0, 0.72)], cup, "cup")
+for s in (-1, 1):
+    tube(g, [(s * (0.36 + 0.13 * math.sin(a)), 0, 0.5 + 0.15 * math.cos(a)) for a in [k / 12 * math.pi for k in range(13)]], 0.035, cup, "handle")
+pinwheel(g, 0.2, (0, 0, 0.98), "#ff5c8a", WHITE)
+tube(g, [(0, 0, 0.72), (0, 0, 0.8)], 0.024, toy(CREAM), "stick")
+stand("hall", g, turn=-20)
+
 # ---------------------------------------------------------------- lights, camera, render each group alone
 world = bpy.data.worlds.new("w")
 scene.world = world
@@ -625,7 +669,7 @@ def pixels(name, size):
 
 
 candy = [n for n in icons if n not in menu]
-W, H = 1280, 128 + 2 * SIZE
+W, H = 1280, 128 + -(-len(menu) // 4) * SIZE
 sheet = np.empty((H, W, 3), np.float32)
 sheet[:] = srgb("#fff1d8")
 cells = [(n, 128, k * 128, 0) for k, n in enumerate(candy)] + [(n, SIZE, 128 + (k % 4) * 288, 128 + (k // 4) * SIZE) for k, n in enumerate(menu)]

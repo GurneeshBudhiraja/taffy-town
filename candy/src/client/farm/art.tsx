@@ -1,6 +1,8 @@
 // Candy and menu icons are rendered from the Blender models; small UI glyphs (coin, drop, lock) stay SVG.
 import type { ReactNode } from 'react';
 import type { CandyId } from '../../shared/farm/candies';
+import { RecipeArt } from './recipeart';
+import { store } from './store';
 import lollipopIcon from './img/icons/lollipop.webp';
 import gumdropIcon from './img/icons/gumdrop.webp';
 import caneIcon from './img/icons/cane.webp';
@@ -19,6 +21,9 @@ import boostIcon from './img/icons/boost.webp';
 import townIcon from './img/icons/town.webp';
 import rushIcon from './img/icons/rush.webp';
 import bellIcon from './img/icons/bell.webp';
+import labIcon from './img/icons/lab.webp';
+import voteIcon from './img/icons/vote.webp';
+import hallIcon from './img/icons/hall.webp';
 
 type P = { size?: number; className?: string };
 
@@ -29,7 +34,7 @@ const Svg = ({ size = 40, className, children }: P & { children: ReactNode }) =>
 );
 
 
-const CANDY_ICON: Record<CandyId, string> = {
+const CANDY_ICON: Record<Exclude<CandyId, 'special'>, string> = {
   lollipop: lollipopIcon,
   gumdrop: gumdropIcon,
   cane: caneIcon,
@@ -43,11 +48,16 @@ const CANDY_ICON: Record<CandyId, string> = {
 };
 
 /** A candy, rendered in Blender from the same model the farm grows (tools/models/icons.py). */
-export const CandyArt = ({ c, size = 40, className }: P & { c: CandyId }) => (
-  <img src={CANDY_ICON[c]} width={size} height={size} className={`cf-icon ${className ?? ''}`} alt="" draggable={false} />
-);
+export const CandyArt = ({ c, size = 40, className }: P & { c: CandyId }) => {
+  // The Candy of the Day has no picture of its own: it is drawn from today's recipe.
+  if (c === 'special') {
+    const r = store.farm.cotd?.recipe;
+    return r ? <RecipeArt recipe={r} size={size} className={className} /> : <img src={labIcon} width={size} height={size} className={`cf-icon ${className ?? ''}`} alt="" draggable={false} />;
+  }
+  return <img src={CANDY_ICON[c]} width={size} height={size} className={`cf-icon ${className ?? ''}`} alt="" draggable={false} />;
+};
 
-const MENU_ICON = { seeds: seedsIcon, pantry: pantryIcon, market: marketIcon, stall: stallIcon, boost: boostIcon, town: townIcon, rush: rushIcon, bell: bellIcon } as const;
+const MENU_ICON = { seeds: seedsIcon, pantry: pantryIcon, market: marketIcon, stall: stallIcon, boost: boostIcon, town: townIcon, rush: rushIcon, bell: bellIcon, lab: labIcon, vote: voteIcon, hall: hallIcon } as const;
 /** Menu icons: smooth, glossy toy models rendered in Blender (tools/models/icons.py). */
 export const MenuIcon = ({ name, size = 30 }: { name: keyof typeof MENU_ICON; size?: number }) => (
   <img src={MENU_ICON[name]} width={size} height={size} className="cf-icon" alt="" draggable={false} />

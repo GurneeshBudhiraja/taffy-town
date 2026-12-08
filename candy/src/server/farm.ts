@@ -4,7 +4,9 @@ import { Hono } from 'hono';
 import { addDays, todayUTC } from '../shared/core';
 import { CANDY, type CandyId } from '../shared/farm/candies';
 import { dailyMult, type Sale } from '../shared/farm/market';
-import { applyAll, catchUp, isFarm, level, newFarm, normalize, showcaseFarm, type Farm, type Stamped } from '../shared/farm/rules';
+import { applyAll, catchUp, isFarm, level, newDay, newFarm, normalize, showcaseFarm, type Farm, type Stamped } from '../shared/farm/rules';
+import { nameOf } from '../shared/farm/lab';
+import { candyOfTheDay, payRoyalty } from './lab';
 import type { ActRequest, FarmResponse } from '../shared/farm/api';
 import type { Services } from './services';
 
@@ -32,11 +34,18 @@ export const pricesFor = async (svc: Services, day: string): Promise<Partial<Rec
 };
 
 /** Moves coins and sales news that buyers left for this player into their farm. */
-const collect = async (svc: Services, user: string, f: Farm): Promise<void> => {
+const collect = async (svc: Services, user: string, f: Farm, now: number): Promise<void> => {
   const coins = Number((await svc.kv.hGet(inboxKey(user), 'coins')) ?? 0);
   if (coins > 0) {
     await svc.kv.hIncrBy(inboxKey(user), 'coins', -coins);
     f.coins += coins;
+  }
+  // Royalties from the Lab (already counted in the coins above): a line of news for the bell.
+  const roy = Number((await svc.kv.hGet(inboxKey(user), 'royalty')) ?? 0);
+  if (roy > 0) {
+    await svc.kv.hIncrBy(inboxKey(user), 'royalty', -roy);
+    f.sales = [{ at: now, buyer: '#royalty', c: 'special' as const, q: roy, coins: roy }, ...f.sales].slice(0, SALES_KEEP);
+    f.unread += 1;
   }
   const news = await svc.kv.hGetAll(salesKey(user));
   const fields = Object.keys(news);
@@ -61,16 +70,16 @@ export const prepareFarm = async (svc: Services, user: string, now: number): Pro
     }
   }
   const day = todayUTC(new Date(now));
-  if (!f) {
-    f = newFarm(user, now);
+  // The first visit of a day (a new farm's first visit included): today's prices, and the Lab's news.
+  const fresh = !f || f.priceDay !== day;
+  f ??= newFarm(user, now);
+  if (fresh) {
     f.mult = await pricesFor(svc, day);
     f.priceDay = day;
   }
-  if (f.priceDay !== day) {
-    f.mult = await pricesFor(svc, day);
-    f.priceDay = day;
-  }
-  await collect(svc, user, f);
+  const win = await candyOfTheDay(svc, day).catch(() => null);
+  newDay(f, fresh, win ? { day, name: nameOf(win.recipe), by: win.by, house: win.house, recipe: win.recipe } : null, now);
+  await collect(svc, user, f, now);
   await drainHelps(svc, user, f, now);
   return f;
 };
@@ -175,15 +184,17 @@ export const farmRoutes = (svc: Services) => {
       .sort((a, b) => b.pct - a.pct)[0];
     const top = special && special.pct > 0 ? special : null;
     const week = await townWeek(svc, now);
-    if (!name) return c.json({ user: null, special: top, week });
+    const win = await candyOfTheDay(svc, todayUTC(new Date(now))).catch(() => null);
+    const cotd = win ? { name: nameOf(win.recipe), by: win.by, house: !!win.house } : null;
+    if (!name) return c.json({ user: null, special: top, week, cotd });
     const raw = await svc.kv.get(key(name));
-    if (!raw) return c.json({ user: name, fresh: true, special: top, week });
+    if (!raw) return c.json({ user: name, fresh: true, special: top, week, cotd });
     const parsed: unknown = JSON.parse(raw);
-    if (!isFarm(parsed)) return c.json({ user: name, fresh: true, special: top, week });
+    if (!isFarm(parsed)) return c.json({ user: name, fresh: true, special: top, week, cotd });
     const farm = catchUp(normalize(parsed), now).farm;
     const ripe = farm.plots.filter((p) => p.stage === 'growing' && p.readyAt !== undefined && p.readyAt <= now).length;
     const growing = farm.plots.filter((p) => p.stage === 'growing' && p.readyAt !== undefined && p.readyAt > now).length;
-    return c.json({ user: name, fresh: false, coins: farm.coins, plots: farm.plots.length, trucks: farm.trucks.length, ripe, growing, special: top, week });
+    return c.json({ user: name, fresh: false, coins: farm.coins, plots: farm.plots.length, trucks: farm.trucks.length, ripe, growing, special: top, week, cotd });
   });
 
   // Visiting other farms and watering their plots was taken out: farms are private, trade happens in the market.
@@ -213,6 +224,9 @@ export const farmRoutes = (svc: Services) => {
       for (const it of t?.items ?? []) await svc.kv.hIncrBy(soldKey(day), it.c, it.q);
       await svc.kv.incrBy(weekKey(day), 1);
     }
+    // The inventor of today's Candy of the Day earns royalties on every crate of it delivered.
+    const royal = (next.stats.special ?? 0) - (farm.stats.special ?? 0);
+    if (royal > 0) await payRoyalty(svc, day, royal);
     await saveFarm(svc, name, next);
     const out: FarmResponse = { user: name, now, farm: next, rejected: events.filter((e) => e.e === 'rejected').length };
     return c.json(out);

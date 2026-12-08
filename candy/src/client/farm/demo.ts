@@ -25,7 +25,13 @@ export const demoFarm = (now: number, full = false, plots = 0): Farm => {
     { id: 8, items: [{ c: 'gumdrop', q: 3 }, { c: 'cane', q: 1 }], pay: 34, wait: 40, waitMax: 120 },
     { id: 9, items: [{ c: 'jellybean', q: 2 }], pay: 30, wait: 12, waitMax: 100 },
   ];
-  f.truckSeq = 9;
+  f.cotd = { day: '2026-12-08', name: 'Fizzy Moon Drops', by: 'maplesyrup', recipe: { mix: ['lollipop', 'gumdrop', 'jellybean'], colors: ['#ff5c8a', '#ffffff'], pattern: 'stripes', name: [0, 0, 0] } };
+  f.unlocked.push('special');
+  f.seeds.special = 3;
+  f.pantry.special = 1;
+  f.plots.push({ x: 0, y: 2, candy: 'special', stage: 'growing', readyAt: now - 1000 }, { x: 1, y: 2, candy: 'special', stage: 'growing', readyAt: now + 25_000 });
+  f.trucks.push({ id: 10, items: [{ c: 'special', q: 2 }], pay: 56, wait: 80, waitMax: 120 });
+  f.truckSeq = 10;
   f.nextTruckAt = now + 30_000;
   f.unread = 2;
   f.unread = 4;
@@ -57,6 +63,12 @@ export const demoFarm = (now: number, full = false, plots = 0): Farm => {
     ];
     f.truckSeq = 26;
     f.stats.delivered = 120;
+    // The Candy of the Day is still there: its seeds, a jar, and a van that wants two.
+    f.unlocked.push('special');
+    f.seeds.special = 3;
+    f.pantry.special = 1;
+    f.trucks.push({ id: 27, items: [{ c: 'special', q: 2 }, { c: 'gumdrop', q: 1 }], pay: 62, wait: 90, waitMax: 120 });
+    f.truckSeq = 27;
   }
   if (plots > 0) {
     // A farm of any size, grown one plot at a time the way a player's would be (game.html?demo&plots=18).

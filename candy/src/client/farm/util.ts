@@ -1,5 +1,11 @@
+import { CANDY, type CandyId } from '../../shared/farm/candies';
 import { nextLot } from '../../shared/farm/land';
 import { isRipe, type Farm, type Plot } from '../../shared/farm/rules';
+
+/** A candy's name on this farm: the Candy of the Day is called by the name its inventor gave it. */
+export const candyName = (f: Farm, c: CandyId): string => (c === 'special' && f.cotd ? f.cotd.name : CANDY[c].name);
+/** Who a sale came from, for the news. */
+export const buyerName = (b: string): string => (b === '#coop' ? 'The Candy Co-op' : b === '#royalty' ? 'Royalties' : `u/${b}`);
 
 export const secs = (ms: number): string => {
   const s = Math.max(0, Math.ceil(ms / 1000));

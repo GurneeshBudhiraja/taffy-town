@@ -1,6 +1,6 @@
 // The ten candies and the numbers that drive the farm. Tuned by playing; see docs/candy-farm.md.
 
-export type CandyId = 'lollipop' | 'gumdrop' | 'cane' | 'jellybean' | 'cotton' | 'choco' | 'marsh' | 'licorice' | 'rock' | 'caramel';
+export type CandyId = 'lollipop' | 'gumdrop' | 'cane' | 'jellybean' | 'cotton' | 'choco' | 'marsh' | 'licorice' | 'rock' | 'caramel' | 'special';
 
 export type Candy = {
   id: CandyId;
@@ -31,8 +31,16 @@ export const CANDIES: Candy[] = [
   { id: 'caramel', name: 'Caramel apple', grow: 480, price: 70, seed: 18, unlock: 1000, level: 9, color: '#d98a2b' },
 ];
 
-export const CANDY: Record<CandyId, Candy> = Object.fromEntries(CANDIES.map((c) => [c.id, c])) as Record<CandyId, Candy>;
-export const CANDY_IDS: CandyId[] = CANDIES.map((c) => c.id);
+/**
+ * The Candy of the Day: a Redditor's invention from the Candy Lab, a different one every day. Every
+ * farm gets free seeds of it that day, and the vans pay double for it. Its look comes from the recipe.
+ */
+export const SPECIAL: Candy = { id: 'special', name: 'Candy of the Day', grow: 40, price: 14, seed: 2, unlock: 0, level: 1, color: '#ff4fa3' };
+export const CANDY: Record<CandyId, Candy> = Object.fromEntries([...CANDIES, SPECIAL].map((c) => [c.id, c])) as Record<CandyId, Candy>;
+/** Every candy id, the Candy of the Day included. */
+export const CANDY_IDS: CandyId[] = [...CANDIES.map((c) => c.id), 'special'];
+/** The ten candies anyone can grow and invent with. */
+export const GROWN_IDS: CandyId[] = CANDIES.map((c) => c.id);
 
 /** Experience needed to reach each level (index = level - 1). One crate delivered = 1 xp. */
 // Early levels come quickly (a new player unlocks candy cane within a session); later ones take days.

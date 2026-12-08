@@ -10,7 +10,7 @@ import mintUrl from './img/truck-mint.webp';
 import roseUrl from './img/truck-rose.webp';
 import skyUrl from './img/truck-sky.webp';
 import { store } from './store';
-import { count, secs, span } from './util';
+import { count, secs, span, candyName } from './util';
 
 const PAINTS = [
   { name: 'Rose', url: roseUrl },
@@ -205,37 +205,24 @@ const useRoad = (key: string) => {
 };
 
 /**
- * The vans waiting out of view, parked at the end of the road: a little queue of their own pictures (a green tick on one that
- * can be loaded) and how many there are. A tap drives the road to them, to a van that can be loaded first.
+ * A round arrow button at an end of the road, like the bell: it drives the road to the vans out of view that way (to one that
+ * can be loaded first). The red badge counts them; the button turns green when one of them can be loaded.
  */
-const RoadQueue = ({ side, vans, farm, go }: { side: 'left' | 'right'; vans: Truck[]; farm: Farm; go: (id: number) => void }) => {
+const RoadArrow = ({ side, vans, farm, go }: { side: 'left' | 'right'; vans: Truck[]; farm: Farm; go: (id: number) => void }) => {
   const ready = vans.filter((t) => canFill(farm, t));
-  // The van to bring into view: one that can be loaded, else the nearest.
   const near = side === 'right' ? vans[0] : vans[vans.length - 1];
   const target = (side === 'right' ? ready[0] : ready[ready.length - 1]) ?? near;
-  const shown = side === 'right' ? vans.slice(0, 3) : vans.slice(-3).reverse();
   return (
     <button
       type="button"
-      className={`cf-queue ${side} ${ready.length ? 'ready' : ''}`}
+      className={`cf-roadbtn ${side} ${ready.length ? 'ready' : ''}`}
       aria-label={`${count(vans.length, 'more van')} ${side === 'left' ? 'back' : 'along'} the road${ready.length ? `, ${count(ready.length, 'van')} ready to load` : ''}`}
       onClick={() => target && go(target.id)}
     >
-      <span className="cf-queue-vans" aria-hidden="true">
-        {shown.map((t, i) => (
-          <img key={t.id} src={paint(t.id).url} alt="" draggable={false} style={{ zIndex: 3 - i }} className={canFill(farm, t) ? 'ok' : ''} />
-        ))}
-      </span>
-      <span className="cf-queue-n" aria-hidden="true">
-        {side === 'left' && <i>‹</i>}
-        <b>+{vans.length}</b>
-        {side === 'right' && <i>›</i>}
-      </span>
-      {ready.length > 0 && (
-        <span className="cf-queue-go" aria-hidden="true">
-          {ready.length > 1 ? `${ready.length} ready` : 'Ready!'}
-        </span>
-      )}
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <path d={side === 'right' ? 'M9 4l8 8-8 8' : 'M15 4l-8 8 8 8'} fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      <i className="cf-badge" aria-hidden="true">{vans.length}</i>
     </button>
   );
 };
@@ -286,7 +273,7 @@ export const Bay = ({
               className={`cf-slot ${ready ? 'ready' : ''} ${!off && pct < 0.25 ? 'hurry' : ''} ${off ? 'off' : ''} ${off?.loaded ? 'loaded' : ''} ${mood ? `m-${mood}` : ''}`}
               disabled={!!off}
               onClick={() => onOpen(t.id)}
-              aria-label={`${truckName(t.id)}: ${t.items.map((it) => count(it.q, CANDY[it.c].name, true)).join(', ')}`}
+              aria-label={`${truckName(t.id)}: ${t.items.map((it) => count(it.q, candyName(farm, it.c), true)).join(', ')}`}
             >
               {off?.loaded ? (
                 <span className="cf-paid">
@@ -342,8 +329,8 @@ export const Bay = ({
           );
         })}
       </div>
-      {outLeft.length > 0 && <RoadQueue side="left" vans={outLeft} farm={farm} go={show} />}
-      {outRight.length > 0 && <RoadQueue side="right" vans={outRight} farm={farm} go={show} />}
+      {outLeft.length > 0 && <RoadArrow side="left" vans={outLeft} farm={farm} go={show} />}
+      {outRight.length > 0 && <RoadArrow side="right" vans={outRight} farm={farm} go={show} />}
       {/* With vans out of view to the right, the countdown to the next one is left out: it would sit on the chip. */}
       {next !== null && next >= 1000 && outRight.length === 0 && <span className="cf-next-truck">Next van {span(next)}</span>}
     </div>
@@ -419,13 +406,16 @@ export const TruckSheet = ({
             const h = have(farm, it.c);
             const done = h >= it.q;
             return (
-              <div key={it.c} className={`vn-slot ${done ? 'done' : 'short'}`} aria-label={`${count(it.q, CANDY[it.c].name)}, you have ${h}`}>
+              <div key={it.c} className={`vn-slot ${done ? 'done' : 'short'}`} aria-label={`${count(it.q, candyName(farm, it.c))}, you have ${h}`}>
                 <CandyArt c={it.c} size={46} />
                 <b className="ol">
                   {Math.min(h, it.q)}/{it.q}
                 </b>
                 {done ? (
                   <i className="vn-ok">✓</i>
+                ) : it.c === 'special' ? (
+                  // Nobody sells the Candy of the Day: it has to be grown.
+                  <small className="vn-grow">Grow it</small>
                 ) : (
                   <button type="button" className="cf-buy alt" onClick={() => shop(it.c)}>
                     Buy {it.q - h}

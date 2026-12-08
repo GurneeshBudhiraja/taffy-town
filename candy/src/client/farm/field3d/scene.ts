@@ -13,7 +13,9 @@ import { CANDY, type CandyId } from '../../../shared/farm/candies';
 import type { Farm, Plot } from '../../../shared/farm/rules';
 import type { Models } from './models';
 import { featuredLand } from '../util';
-import { makePlant, part, WHITE, type Kind, type Plant } from './plants';
+import { makeInventionPlant, makePlant, part, WHITE, type Kind, type Plant } from './plants';
+import { Batch, LookBatch, type Look } from './batch';
+import { lookOf, recipeKey } from './labstage';
 
 const S = 2; // one plot
 // A plot is a raised garden bed on the lawn: a timber box a little smaller than its square of land,
@@ -152,70 +154,13 @@ export const growth = (p: Plot, now: number): number => {
   return THREE.MathUtils.clamp(1 - (p.readyAt - now) / grow, 0, 1);
 };
 
-/** One kind of model for the whole farm, drawn in one go. Grows when it runs out of room. */
-class Batch {
-  mesh!: THREE.InstancedMesh;
-  nodes: THREE.Object3D[] = [];
-  private n = 0;
-  private cap = 0;
-  constructor(
-    private scene: THREE.Scene,
-    private mat: THREE.Material,
-    readonly geo: THREE.BufferGeometry,
-    cap: number,
-    private shadow = true,
-  ) {
-    this.build(cap);
-  }
-  private build(cap: number): void {
-    const old = this.mesh as THREE.InstancedMesh | undefined;
-    this.cap = cap;
-    this.mesh = new THREE.InstancedMesh(this.geo, this.mat, cap);
-    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.mesh.setColorAt(0, WHITE);
-    this.mesh.instanceColor!.setUsage(THREE.DynamicDrawUsage);
-    this.mesh.frustumCulled = false;
-    this.mesh.castShadow = this.shadow;
-    this.mesh.receiveShadow = true;
-    this.mesh.count = 0;
-    if (old) {
-      this.mesh.instanceMatrix.array.set(old.instanceMatrix.array);
-      this.mesh.instanceColor!.array.set(old.instanceColor!.array);
-      this.scene.remove(old);
-      old.dispose();
-    }
-    this.scene.add(this.mesh);
-  }
-  begin(): void {
-    this.n = 0;
-  }
-  push(o: THREE.Object3D, c: THREE.Color): void {
-    if (this.n >= this.cap) this.build(this.cap * 2);
-    this.mesh.setMatrixAt(this.n, o.matrixWorld);
-    this.mesh.setColorAt(this.n, c);
-    this.nodes[this.n] = o;
-    this.n++;
-  }
-  end(): void {
-    this.mesh.count = this.n;
-    this.nodes.length = this.n;
-    this.mesh.instanceMatrix.needsUpdate = true;
-    this.mesh.instanceColor!.needsUpdate = true;
-    this.mesh.boundingSphere = null; // recomputed when tapped
-  }
-  dispose(): void {
-    this.scene.remove(this.mesh);
-    this.mesh.dispose();
-  }
-}
-
 type Tile = {
   x: number;
   y: number;
   open: boolean;
   node: THREE.Object3D;
   surface: THREE.Object3D;
-  crop: { candy: CandyId; node: THREE.Object3D; plants: Plant[] } | null;
+  crop: { candy: CandyId; node: THREE.Object3D; plants: Plant[]; /** For the Candy of the Day: which recipe it was drawn from. */ recipe?: string } | null;
   /** Land you can buy: its mown square and stakes, shown only on the one lot that is for sale. */
   lot?: THREE.Object3D[];
 };
@@ -232,6 +177,8 @@ export class FarmScene {
   private sun = new THREE.DirectionalLight('#fff3dc', 2.6);
   private mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.85 });
   private batches: Record<Kind, Batch>;
+  /** Batches for the Candy of the Day's parts, which carry their own two colours and pattern; made as needed. */
+  private looks = new Map<Kind, LookBatch>();
   private owned: THREE.BufferGeometry[] = [];
   private tufts: THREE.InstancedMesh;
   private trees: THREE.InstancedMesh;
@@ -272,7 +219,7 @@ export class FarmScene {
   constructor(
     private box: HTMLElement,
     private overlay: HTMLElement,
-    models: Models,
+    private models: Models,
     private now: () => number,
   ) {
     this.maxDpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -413,7 +360,9 @@ export class FarmScene {
         }
       }
       const want = p.stage === 'empty' ? null : p.candy;
-      if (t.crop && t.crop.candy !== want) this.clearCrop(t, !first, melted);
+      // A plot of the Candy of the Day is drawn again when a new day brings a new candy.
+      const recipe = want === 'special' && farm.cotd ? recipeKey(farm.cotd.recipe) : undefined;
+      if (t.crop && (t.crop.candy !== want || t.crop.recipe !== recipe)) this.clearCrop(t, !first, melted);
       if (want && !t.crop) this.plant(t, p, i);
     }
     for (const k of frontier) {
@@ -504,14 +453,15 @@ export class FarmScene {
       for (let b = 0; b < 3; b++) {
         const x = (a - 1) * ROW + (r() - 0.5) * 0.06;
         const z = (b - 1) * ROW;
-        const pl = makePlant(p.candy, r, FACE_CAM, a + b * 2);
+        const cotd = this.farm?.cotd;
+        const pl = p.candy === 'special' ? makeInventionPlant(cotd?.recipe.mix ?? ['lollipop'], lookOf(cotd?.recipe ?? { mix: ['lollipop'], colors: ['#ff4fa3', '#ffffff'], pattern: 'solid', name: [0, 0, 0] }), r, FACE_CAM) : makePlant(p.candy, r, FACE_CAM, a + b * 2);
         pl.root.position.set(x, OWN_TOP + tilledHeight(x, z), z);
         pl.root.scale.setScalar(1.2);
         node.add(pl.root);
         plants.push(pl);
       }
     t.node.add(node);
-    t.crop = { candy: p.candy, node, plants };
+    t.crop = { candy: p.candy, node, plants, recipe: p.candy === 'special' && this.farm?.cotd ? recipeKey(this.farm.cotd.recipe) : undefined };
   }
 
   /** Takes a crop away: picked crops fly up, melted ones sink into the soil. */
@@ -916,11 +866,14 @@ export class FarmScene {
       }
 
     this.root.updateMatrixWorld(true);
-    const list = Object.values(this.batches);
+    const list = [...Object.values(this.batches), ...this.looks.values()];
     for (const b of list) b.begin();
     this.root.traverseVisible((o) => {
       const kind = o.userData.kind as Kind | undefined;
-      if (kind) this.batches[kind].push(o, o.userData.color as THREE.Color);
+      if (!kind) return;
+      const look = o.userData.look as Look | undefined;
+      if (look) this.lookBatch(kind).pushLook(o, look);
+      else this.batches[kind].push(o, o.userData.color as THREE.Color);
     });
     for (const b of list) b.end();
 
@@ -979,10 +932,20 @@ export class FarmScene {
     this.windowStart = pnow;
   }
 
+  private lookBatch(kind: Kind): LookBatch {
+    let b = this.looks.get(kind);
+    if (!b) {
+      b = new LookBatch(this.scene, this.models[kind as keyof Models], 32);
+      this.looks.set(kind, b);
+    }
+    return b;
+  }
+
   dispose(): void {
     cancelAnimationFrame(this.raf);
     this.ro.disconnect();
     for (const b of Object.values(this.batches)) b.dispose();
+    for (const b of this.looks.values()) b.dispose();
     for (const g of this.owned) g.dispose();
     this.tufts.dispose();
     this.trees.dispose();

@@ -1,6 +1,6 @@
 // Market rules shared by client and server: today's prices and what a stall may ask.
 import { makeRng } from '../core';
-import { CANDY, CANDY_IDS, type CandyId } from './candies';
+import { CANDY, GROWN_IDS, type CandyId } from './candies';
 
 export type Listing = {
   id: string;
@@ -28,11 +28,11 @@ export const slotPrice = (slots: number): number => 40 * (slots - STALL_START + 
  */
 export const dailyMult = (day: string, soldYesterday: Partial<Record<CandyId, number>>): Record<CandyId, number> => {
   const rng = makeRng(`prices:${day}`);
-  const counts = CANDY_IDS.map((c) => soldYesterday[c] ?? 0);
+  const counts = GROWN_IDS.map((c) => soldYesterday[c] ?? 0);
   const total = counts.reduce((a, b) => a + b, 0);
   const avg = total / Math.max(1, counts.filter((n) => n > 0).length);
   const out = {} as Record<CandyId, number>;
-  for (const c of CANDY_IDS) {
+  for (const c of GROWN_IDS) {
     const wobble = 0.88 + rng.next() * 0.24;
     const sold = soldYesterday[c] ?? 0;
     // Only lean on supply once there is enough of it to mean something.

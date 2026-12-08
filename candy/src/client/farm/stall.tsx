@@ -10,6 +10,7 @@ import type { MarketList, MyStall } from '../../shared/farm/api';
 import { CandyArt, Coin, Lock, MenuIcon } from './art';
 import { sfx } from './sound';
 import { store } from './store';
+import { candyName } from './util';
 import { VanIcon } from './trucks';
 import bgUrl from './img/market/market-bg.webp';
 import backUrl from './img/market/stall-back.webp';
@@ -418,7 +419,7 @@ const Dial = ({ label, value, less, more }: { label: string; value: ReactNode; l
 const Mine = ({ l, busy, takeBack }: { l: Listing; busy: boolean; takeBack: (l: Listing) => void }) => (
   <div className="mk-one">
     <CandyArt c={l.c} size={72} />
-    <b>{l.q > 0 ? `${l.q} ${CANDY[l.c].name.toLowerCase()} left` : 'All sold!'}</b>
+    <b>{l.q > 0 ? `${l.q} ${candyName(store.farm, l.c).toLowerCase()} left` : 'All sold!'}</b>
     {l.q > 0 && (
       <span className="mk-price">
         <Coin size={16} /> {l.price} each

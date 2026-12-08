@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { farmRoutes } from './farm';
 import { marketRoutes } from './market';
 import { rushRoutes } from './rush';
+import { labRoutes } from './lab';
 import { createDailyPost } from './posts';
 import type { Services } from './services';
 
@@ -13,6 +14,7 @@ export const buildApp = (svc: Services) => {
   app.route('/api/farm', farmRoutes(svc));
   app.route('/api/market', marketRoutes(svc));
   app.route('/api/rush', rushRoutes(svc));
+  app.route('/api/lab', labRoutes(svc));
 
   // The client's screen size and errors, written to the app log (read with `devvit logs`).
   app.post('/api/report', async (c) => {

@@ -1,6 +1,6 @@
 // Small sound effects made on the fly with Web Audio (no files to download). Quiet by design, and
 // one tap on the speaker button turns them off for good on this device.
-type Sfx = 'plant' | 'water' | 'harvest' | 'coins' | 'horn' | 'melt' | 'tap' | 'ching' | 'boost';
+type Sfx = 'plant' | 'water' | 'harvest' | 'coins' | 'horn' | 'melt' | 'tap' | 'ching' | 'boost' | 'brew' | 'pop';
 
 const KEY = 'cf-sound';
 let ctx: AudioContext | null = null;
@@ -92,6 +92,15 @@ export const sfx = (name: Sfx): void => {
       // The grow boost: a quick sparkle upwards.
       note(c, t, 520, 1560, 0.16, 'sine', 0.4);
       note(c, t + 0.1, 1760, 2640, 0.14, 'triangle', 0.25);
+      break;
+    case 'brew':
+      // The beaker bubbling: a few soft blips going up.
+      [0, 0.12, 0.22, 0.36, 0.5].forEach((d, i) => note(c, t + d, 300 + i * 90, 520 + i * 110, 0.09, 'sine', 0.3));
+      break;
+    case 'pop':
+      // A new candy pops out of the beaker.
+      note(c, t, 220, 880, 0.12, 'triangle', 0.5);
+      note(c, t + 0.1, 1320, 1980, 0.22, 'sine', 0.35);
       break;
     case 'ching':
       // A soft till ring for a big buy or a milestone: two bell notes and a faint shimmer, kept quiet.

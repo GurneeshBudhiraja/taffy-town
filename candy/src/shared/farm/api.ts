@@ -2,6 +2,7 @@
 import type { Farm, Stamped } from './rules';
 import type { CandyId } from './candies';
 import type { Listing } from './market';
+import type { Invention } from './lab';
 
 export type FarmResponse = {
   user: string;
@@ -40,3 +41,28 @@ export type AwaySummary = {
   helpers?: string[];
   helped?: number;
 };
+
+/** Everything the Candy Lab shows. */
+export type LabState = {
+  /** Server time (ms). */
+  now: number;
+  /** The contest open now, and when it closes (ms). */
+  day: string;
+  closesAt: number;
+  /** Today's Candy of the Day (yesterday's winner), if there is one. */
+  cotd: Invention | null;
+  /** Today's entries, Granny's included, most votes first. */
+  entries: Invention[];
+  /** Your own entry today, if you made one. */
+  mine: string | null;
+  /** The entries you voted for today. */
+  voted: string[];
+  votesLeft: number;
+  /** Past winners, newest first. */
+  hall: Invention[];
+  /** False for a logged-out visitor: they can look but not enter or vote. */
+  canPlay: boolean;
+  /** Set by the client: when it got this answer (ms, its own clock). */
+  at?: number;
+};
+export type LabOp = LabState & { ok: boolean; msg: string };

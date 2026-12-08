@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { nextLot } from './land';
-import { applyAll, newFarm, type Farm, type Stamped } from './rules';
+import { applyAll, newDay, newFarm, vanUnit, type Farm, type Stamped } from './rules';
+import { TRUCK_MARKUP } from './candies';
+import { todayPrice } from './market';
 
 const T0 = Date.parse('2026-12-07T10:00:00Z');
 const at = (s: number) => T0 + s * 1000;
@@ -269,4 +271,33 @@ test('a jar holds only so much: candy picked when it is full is sold to the Co-o
   assert.equal(r.farm.pantry.lollipop, 6, 'a level 1 jar holds 6');
   assert.equal(r.farm.coins, 2, 'the seventh lollipop went to the Co-op for half its price');
   assert.ok(r.events.some((e) => e.e === 'soldCoop' && e.full && e.n === 1));
+});
+
+test('the Candy of the Day: free seeds on a new day, vans pay double, royalties counted, leftovers sold at full price', () => {
+  const f = newFarm('u1', T0);
+  const cotd = { day: '2026-12-08', name: 'Fizzy Moon Drops', by: 'maplesyrup', recipe: { mix: ['lollipop' as const], colors: ['#ff5c8a', '#ffffff'] as [string, string], pattern: 'solid' as const, name: [0, 0, 0] as [number, number, number] } };
+  newDay(f, true, cotd, T0);
+  assert.equal(f.seeds.special, 3);
+  assert.ok(f.unlocked.includes('special'));
+  assert.equal(f.cotd?.name, 'Fizzy Moon Drops');
+  // Twice what the same candy would pay otherwise.
+  assert.equal(vanUnit(f, 'special'), todayPrice(f.mult, 'special') * TRUCK_MARKUP * 2);
+  // Loading a van with it counts the crates (for the inventor's royalties).
+  f.pantry.special = 2;
+  f.trucks = [{ id: 1, items: [{ c: 'special', q: 2 }], pay: 10, wait: 100, waitMax: 100 }];
+  const { farm: g } = applyAll(f, [{ t: 'deliver', id: 1, at: at(1) }]);
+  assert.equal(g.stats.special, 2);
+  // The next day: what is left in the jar is bought at full price, and the new day's seeds arrive.
+  g.pantry.special = 3;
+  const coins = g.coins;
+  newDay(g, true, { ...cotd, day: '2026-12-09', name: 'Sunny Cloud Bites' }, at(2));
+  assert.equal(g.pantry.special, 0);
+  assert.equal(g.coins, coins + 3 * todayPrice(g.mult, 'special'));
+  assert.equal(g.sales[0]?.buyer, '#coop');
+  // Seeds not sown carry over (they are "Candy of the Day" seeds, whatever today's candy is), plus today's three.
+  assert.equal(g.seeds.special, 6);
+  // A day with no Candy of the Day: it cannot be sown, but the plots keep their candy.
+  newDay(g, true, null, at(3));
+  assert.ok(!g.unlocked.includes('special'));
+  assert.equal(g.cotd, undefined);
 });

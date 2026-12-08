@@ -2,7 +2,11 @@
 // every part of a kind for the whole farm in one go.
 import * as THREE from 'three';
 import type { CandyId } from '../../../shared/farm/candies';
+
+/** The ten candies with a shape of their own (the Candy of the Day is built from them). */
+type Grown = Exclude<CandyId, 'special'>;
 import type { ModelName } from './models';
+import type { Look } from './batch';
 
 export type Kind = ModelName | 'ownTop' | 'ownSide' | 'lockTop' | 'lot';
 
@@ -45,7 +49,7 @@ const leaves = (r: () => number, n: number, len: number, tilt: number): THREE.Ob
 };
 
 /** The candy part of each plant, built around (0,0,0) on the soil. */
-const BODY: Record<Exclude<CandyId, 'lollipop'>, (r: () => number) => THREE.Object3D> = {
+const BODY: Record<Exclude<Grown, 'lollipop'>, (r: () => number) => THREE.Object3D> = {
   gumdrop: (r) => {
     const g = new THREE.Object3D();
     for (let k = 0; k < 3; k++) {
@@ -138,7 +142,7 @@ const BODY: Record<Exclude<CandyId, 'lollipop'>, (r: () => number) => THREE.Obje
   },
 };
 
-const LEAVES: Record<CandyId, number> = { lollipop: 2, gumdrop: 4, cane: 2, jellybean: 3, cotton: 2, choco: 3, marsh: 3, licorice: 2, rock: 2, caramel: 3 };
+const LEAVES: Record<Grown, number> = { lollipop: 2, gumdrop: 4, cane: 2, jellybean: 3, cotton: 2, choco: 3, marsh: 3, licorice: 2, rock: 2, caramel: 3 };
 
 /**
  * One plant. faceCam turns lollipop faces toward the camera.
@@ -150,7 +154,7 @@ const soft = (x: number): number => {
   return k * k * (3 - 2 * k);
 };
 
-export const makePlant = (c: CandyId, r: () => number, faceCam: number, colour: number): Plant => {
+export const makePlant = (c: Grown, r: () => number, faceCam: number, colour: number): Plant => {
   const root = new THREE.Object3D();
   const seed = part('crumb', SEED);
   seed.scale.set(0.05, 0.035, 0.05);
@@ -200,6 +204,138 @@ export const makePlant = (c: CandyId, r: () => number, faceCam: number, colour: 
       const sink = melt !== undefined && melt <= 12 ? soft(1 - melt / 12) : 0;
       const ripe = g >= 1;
       // Ripe candy breathes gently instead of hopping; melting candy slumps and spreads.
+      const breathe = ripe ? 1 + 0.03 * Math.sin(t * 1.5 + phase) * (1 - sink) : 1;
+      body.scale.set(s * breathe * (1 + sink * 0.22), s * (2 - breathe) * (1 - sink * 0.55), s * breathe * (1 + sink * 0.22));
+      body.position.y = -sink * 0.06;
+      body.rotation.z = ripe ? Math.sin(t * 0.8 + phase) * 0.03 : 0;
+      lv.rotation.y = Math.sin(t * 0.6 + phase) * 0.06;
+    },
+  };
+};
+
+// ---------------------------------------------------------------- invented candy (the Candy Lab)
+// A recipe is up to three candies in the order they went into the beaker. The 1st is the base: its
+// own shape, full size (a lollipop brings its stick). The 2nd is stacked on top of it, smaller. The
+// 3rd is a finish: little pieces of it sprinkled over the candy. The player's colours and pattern are
+// laid over every part (see lookMaterial).
+
+/** The one model that stands for each candy when it is stacked or sprinkled. */
+const PIECE: Record<Grown, ModelName> = {
+  lollipop: 'disc0', gumdrop: 'gum', cane: 'cane', jellybean: 'bean', cotton: 'cotton',
+  choco: 'kiss', marsh: 'marsh', licorice: 'licorice', rock: 'rock', caramel: 'apple',
+};
+/** Each base's height (model units, at the size it is built). */
+const BASE_H: Record<Grown, number> = {
+  lollipop: 0.99, gumdrop: 0.24, cane: 0.57, jellybean: 0.2, cotton: 0.62, choco: 0.24, marsh: 0.22, licorice: 0.49, rock: 0.53, caramel: 0.45,
+};
+/** Each piece's own height, and whether the model is centred on its middle (the rest stand on y = 0). */
+const PIECE_H: Record<Grown, number> = {
+  lollipop: 0.42, gumdrop: 0.16, cane: 0.52, jellybean: 0.09, cotton: 0.56, choco: 0.16, marsh: 0.075, licorice: 0.43, rock: 0.53, caramel: 0.36,
+};
+const CENTRED = new Set<Grown>(['lollipop', 'jellybean']);
+/** How the 3rd candy's finish is called. */
+export const FINISH_NAME: Record<Grown, string> = {
+  lollipop: 'mini swirls', gumdrop: 'gum drops', cane: 'cane bits', jellybean: 'bean sprinkles', cotton: 'fluff puffs',
+  choco: 'choc drops', marsh: 'mini marshmallows', licorice: 'licorice bits', rock: 'sugar crystals', caramel: 'mini apples',
+};
+
+const lookPart = (kind: Kind, look: Look): THREE.Object3D => {
+  const o = part(kind, look.c1);
+  o.userData.look = look;
+  return o;
+};
+
+/** The base candy of an invention, and the height of its top. */
+const base = (c: Grown, look: Look, faceCam: number): THREE.Object3D => {
+  const g = new THREE.Object3D();
+  const add = (kind: Kind, x: number, y: number, z: number, s: number, ry = 0, rx = 0) => {
+    const m = lookPart(kind, look);
+    m.position.set(x, y, z);
+    m.rotation.set(rx, ry, 0);
+    m.scale.setScalar(s);
+    g.add(m);
+  };
+  switch (c) {
+    case 'lollipop': {
+      const stick = part('stick');
+      stick.scale.y = 0.58;
+      g.add(stick);
+      add('disc0', 0, 0.78, 0, 1, faceCam);
+      break;
+    }
+    case 'gumdrop': add('gum', 0, 0, 0, 1.5); break;
+    case 'cane': add('cane', 0, 0, 0, 1.1, faceCam); break;
+    case 'jellybean':
+      for (let k = 0; k < 3; k++) add('bean', Math.cos(k * 2.1) * 0.06, 0.05 + (k === 2 ? 0.07 : 0), Math.sin(k * 2.1) * 0.06, 1.1, k, 0.4 * k);
+      break;
+    case 'cotton': add('cotton', 0, 0, 0, 1.1); break;
+    case 'choco': add('kiss', 0, 0, 0, 1.5); break;
+    case 'marsh': add('marsh', 0, 0.01, 0, 1.4); add('marsh', 0.01, 0.115, 0, 1.3, 0.6); break;
+    case 'licorice': for (let k = 0; k < 3; k++) add('licorice', Math.cos(k * 2.1) * 0.04, 0.01, Math.sin(k * 2.1) * 0.04, 1.15, k * 2.1, 0.12); break;
+    case 'rock': add('rock', 0, 0, 0, 1); break;
+    case 'caramel': add('apple', 0, 0, 0, 1.25); break;
+  }
+  return g;
+};
+
+/** The whole invented candy, standing on y = 0, about as tall as the farm's own candy. */
+export const inventionBody = (mix: CandyId[], look: Look, faceCam: number): THREE.Object3D => {
+  const body = new THREE.Object3D();
+  const [a, b, f] = mix.filter((c): c is Grown => c !== 'special');
+  if (!a) return body;
+  body.add(base(a, look, faceCam));
+  let top = BASE_H[a];
+  if (b) {
+    const s = 0.62;
+    const m = lookPart(PIECE[b], look);
+    // Sits on the base a little sunk in, so it reads as one candy.
+    m.position.y = top - 0.03 + (CENTRED.has(b) ? (PIECE_H[b] / 2) * s : 0);
+    m.scale.setScalar(s);
+    m.rotation.y = b === 'lollipop' || b === 'cane' ? faceCam : 0.7;
+    body.add(m);
+    top += PIECE_H[b] * s - 0.03;
+  }
+  if (f) {
+    // Six little pieces around the candy's upper half, in the second colour.
+    const bits: Look = { c1: look.c2, c2: look.c1, pat: 0 };
+    for (let k = 0; k < 6; k++) {
+      const ang = (k / 6) * Math.PI * 2 + 0.3;
+      const y = top * (0.45 + 0.5 * ((k * 0.37) % 1));
+      const r = (a === 'lollipop' && y > 0.55 ? 0.16 : 0.13) + (k % 2) * 0.02;
+      const m = lookPart(PIECE[f], bits);
+      m.position.set(Math.cos(ang) * r, y, Math.sin(ang) * r);
+      m.rotation.set(k * 0.9, k * 1.3, k * 0.4);
+      m.scale.setScalar(f === 'jellybean' || f === 'marsh' ? 0.55 : 0.22);
+      body.add(m);
+    }
+  }
+  // Tall stacks are scaled down to stay about as tall as a lollipop.
+  const tall = Math.max(top, 0.3);
+  if (tall > 1.05) body.scale.setScalar(1.05 / tall);
+  return body;
+};
+
+/** A plant of invented candy: leaves, then the candy swells and breathes like the others. */
+export const makeInventionPlant = (mix: CandyId[], look: Look, r: () => number, faceCam: number): Plant => {
+  const root = new THREE.Object3D();
+  const seed = part('crumb', SEED);
+  seed.scale.set(0.05, 0.035, 0.05);
+  root.add(seed);
+  const lv = leaves(r, 3, 0.2, 0.15);
+  root.add(lv);
+  const phase = r() * 6;
+  const body = new THREE.Object3D();
+  const inner = inventionBody(mix, look, faceCam);
+  body.add(inner);
+  root.add(body);
+  return {
+    root,
+    update: (g, t, melt) => {
+      seed.visible = g < 0.03;
+      lv.scale.setScalar(Math.max(0.001, ease(g / 0.25)));
+      const s = g < 0.15 ? 0.001 : 0.15 + 0.85 * ease((g - 0.15) / 0.85);
+      const sink = melt !== undefined && melt <= 12 ? soft(1 - melt / 12) : 0;
+      const ripe = g >= 1;
       const breathe = ripe ? 1 + 0.03 * Math.sin(t * 1.5 + phase) * (1 - sink) : 1;
       body.scale.set(s * breathe * (1 + sink * 0.22), s * (2 - breathe) * (1 - sink * 0.55), s * breathe * (1 + sink * 0.22));
       body.position.y = -sink * 0.06;

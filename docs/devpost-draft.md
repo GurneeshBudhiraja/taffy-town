@@ -6,8 +6,8 @@ A draft to copy into the Devpost form. Edit freely; nothing has been submitted.
 Candy Farm
 
 ## One line (tagline)
-Grow candy on your own little farm, fill the vans before they drive off, and race everyone on Reddit in
-the same three-minute Daily Rush.
+Grow candy on your own little farm, fill the vans before they drive off, invent a candy in the Lab, and
+if Reddit votes for it, it grows on every farm tomorrow.
 
 ## About the project
 
@@ -26,6 +26,13 @@ with your candy and your coins.
   back, a card tells you what happened: trucks that pulled up, crops waiting, and what your stall sold.
 
 **Why it is Reddit.**
+- **The Candy Lab: Reddit invents the candy.** Drop up to three candies into the beaker (the first is the
+  base, the second stacks on top, the third is the finish), brew it, pick two colours, a pattern and a
+  name, and enter it in the day's taste test. Everyone gets three votes. At 7 pm Eastern the winner
+  becomes tomorrow's **Candy of the Day**: it grows on every farm from its recipe (shape, stripes and
+  all), every farm gets free seeds, the vans pay double for it, and the inventor earns a royalty on
+  every crate anyone delivers. The day's post is titled after it and its inventor. Every winner stays
+  in the Lab for good, so the game's candy list is written by the community.
 - **Stalls between Redditors.** List your spare candy in your stall; other players buy it from the
   market while you are offline, and you see who bought what. A player who is short of gumdrops for a van
   can buy them from you.
@@ -62,6 +69,9 @@ that each wait for you to do the thing. Everything on screen was modelled for th
 - Teaching the game without a wall of text.
 
 ## What's next
+- **The Lab, further:** typed names with moderation, new shapes and toppings to unlock, seasonal
+  contests (a Halloween week, a winter week) with their own palettes, and the inventor's name on the
+  van tag when their candy is ordered. Votes could also count upvotes on the post's contest thread.
 - A weekly town goal (vans filled together by the whole subreddit).
 - Seasonal candies and weekly events on the daily post.
 
@@ -70,6 +80,8 @@ that each wait for you to do the thing. Everything on screen was modelled for th
    onto the farm.
 2. (5–20 s) Granny Taffy: sow, water, the crop grows, pick it. Show the drag-the-bubble swipe across plots.
 3. (20–30 s) A van pulls up; open its checklist; load it; crates, coins, it drives off.
+3b. (25–35 s) The Candy Lab: three candies into the beaker, it brews, the candy pops out striped; a vote
+   in the taste test; the next day it is growing on the farm, with "by u/…" on its seed packet.
 4. (30–45 s) The Daily Rush: a few seconds of play, then the result card with stars, rank, streak and the
    town counter; press Share.
 5. (45–55 s) Town: visit Granny's farm and water a thirsty plot; then a stall sale between two accounts.

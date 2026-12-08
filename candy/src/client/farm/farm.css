@@ -1354,58 +1354,37 @@ button:disabled:active { translate: none !important; }
 .cf-lot.fade-r { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); }
 .cf-lot.fade-l.fade-r { -webkit-mask-image: linear-gradient(90deg, transparent, #000 40px, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, transparent, #000 40px, #000 calc(100% - 48px), transparent); }
 
-/* ==== Vans out of view wait as a little queue parked at the end of the road (8 Dec): their own pictures,
-   stacked going away, with "+N ›" under them, so it reads as "more vans this way" without words. Green, with
-   "Ready!" over it, when one of them can be loaded; a tap drives the road to that van. The road keeps a bay
-   free for the queue on the right, so it never sits on a van. */
-.cf-queue { position: absolute; z-index: 4; bottom: 12px; display: flex; flex-direction: column; align-items: center; gap: 2px; width: 96px; padding: 6px 4px 5px; border-radius: 16px; background: linear-gradient(#5a2f12, #3a1c0a); border: 2px solid #2a1206; box-shadow: 0 4px 0 rgba(30, 12, 2, 0.5), inset 0 2px 0 rgba(255, 255, 255, 0.14); color: #fff; cursor: pointer; }
-.cf-queue.right { right: 10px; }
-.cf-queue.left { left: 6px; width: 64px; }
-.cf.guide-on .cf-queue.left { left: 200px; }
-.cf-queue:active { translate: 0 3px; box-shadow: 0 1px 0 rgba(30, 12, 2, 0.5), inset 0 2px 0 rgba(255, 255, 255, 0.14); }
-.cf-queue-vans { position: relative; display: block; width: 100%; height: 44px; }
-.cf-queue-vans img { position: absolute; bottom: 0; width: 58px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35)); pointer-events: none; }
-.cf-queue.right .cf-queue-vans img:nth-child(1) { left: 2px; }
-.cf-queue.right .cf-queue-vans img:nth-child(2) { left: 20px; bottom: 9px; width: 48px; opacity: 0.85; }
-.cf-queue.right .cf-queue-vans img:nth-child(3) { left: 36px; bottom: 17px; width: 40px; opacity: 0.7; }
-.cf-queue.left .cf-queue-vans img { width: 50px; transform: scaleX(-1); }
-.cf-queue.left .cf-queue-vans img:nth-child(1) { right: 2px; }
-.cf-queue.left .cf-queue-vans img:nth-child(n + 2) { display: none; }
-.cf-queue-vans img.ok { filter: drop-shadow(0 0 3px #b8ff9a) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35)); opacity: 1; }
-.cf-queue-n { display: flex; align-items: center; gap: 4px; }
-.cf-queue-n b { font: 400 18px/1 var(--display); }
-.cf-queue-n i { font: 400 22px/0.8 var(--display); font-style: normal; animation: cf-queue-arrow 1.4s ease-in-out infinite; }
-.cf-queue.left .cf-queue-n i { animation-name: cf-queue-arrow-l; }
-@keyframes cf-queue-arrow { 0%, 100% { translate: 0 0; } 50% { translate: 4px 0; } }
-@keyframes cf-queue-arrow-l { 0%, 100% { translate: 0 0; } 50% { translate: -4px 0; } }
-.cf-queue.ready { background: linear-gradient(#8fe86f, #3fae2a); border-color: #1f6e14; box-shadow: 0 4px 0 #1f6e14, inset 0 2px 0 rgba(255, 255, 255, 0.35); }
-.cf-queue-go { position: absolute; top: -12px; left: 50%; translate: -50% 0; padding: 2px 8px 3px; border-radius: 999px; background: #fff; border: 2px solid #1f6e14; color: #1f6e14; font: 700 11px/1 var(--ui); white-space: nowrap; animation: cf-more-nudge 1.2s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .cf-queue-n i, .cf-queue-go { animation: none; } }
+/* ==== Vans out of view (8 Dec): a round arrow button at that end of the road, in the same cream-and-orange
+   style as the bell, with a red badge counting them. It turns green (like the "new candy" badge) when one of
+   them can be loaded, and a tap drives the road to that van. The road keeps a bay free on the right so the
+   button never sits on a van. */
+.cf-roadbtn { position: absolute; z-index: 4; bottom: 46px; width: 46px; height: 46px; display: grid; place-items: center; padding: 0; border-radius: 50%; color: #8a4a14; background: linear-gradient(#fffdf6, #ffe7bd); border: 2.5px solid var(--edge); box-shadow: inset 0 -3px 0 rgba(233, 138, 38, 0.2), 0 3px 0 var(--edge-d), 0 6px 10px rgba(40, 16, 4, 0.18); cursor: pointer; }
+.cf-roadbtn:active { translate: 0 3px; box-shadow: inset 0 -3px 0 rgba(233, 138, 38, 0.2); }
+.cf-roadbtn.right { right: 14px; }
+.cf-roadbtn.left { left: 8px; }
+.cf.guide-on .cf-roadbtn.left { left: 200px; }
+.cf-roadbtn svg { animation: cf-road-arrow 1.4s ease-in-out infinite; }
+.cf-roadbtn.left svg { animation-name: cf-road-arrow-l; }
+@keyframes cf-road-arrow { 0%, 100% { translate: 0 0; } 50% { translate: 3px 0; } }
+@keyframes cf-road-arrow-l { 0%, 100% { translate: 0 0; } 50% { translate: -3px 0; } }
+.cf-roadbtn .cf-badge { top: -8px; right: -8px; }
+.cf-roadbtn.ready { color: #fff; background: linear-gradient(#8fe86f, #3fae2a); border-color: #1f6e14; box-shadow: inset 0 -3px 0 rgba(20, 80, 10, 0.25), 0 3px 0 #1f6e14, 0 6px 10px rgba(20, 60, 8, 0.25); animation: cf-more-nudge 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .cf-roadbtn svg, .cf-roadbtn.ready { animation: none; } }
+.cf-bay.more-r .cf-lot { right: 70px; }
 @media (max-width: 559px) {
-  .cf-bay.more-r .cf-lot { right: 76px; }
-  .cf-queue { bottom: 8px; width: 66px; padding: 5px 3px 4px; border-radius: 14px; }
-  .cf-queue.left { width: 54px; }
-  .cf.guide-on .cf-queue.left { left: 136px; }
-  .cf-queue-vans { height: 34px; }
-  .cf-queue-vans img { width: 44px; }
-  .cf-queue.right .cf-queue-vans img:nth-child(2) { left: 14px; bottom: 7px; width: 36px; }
-  .cf-queue.right .cf-queue-vans img:nth-child(3) { left: 26px; bottom: 13px; width: 30px; }
-  .cf-queue.left .cf-queue-vans img { width: 40px; }
-  .cf-queue-n b { font-size: 16px; }
+  .cf-bay.more-r .cf-lot { right: 58px; }
+  .cf-roadbtn { bottom: 34px; width: 40px; height: 40px; }
+  .cf-roadbtn.right { right: 10px; }
+  .cf.guide-on .cf-roadbtn.left { left: 136px; }
 }
 @media (max-height: 480px) and (min-width: 520px) {
-  .cf-bay.more-r .cf-lot { right: 72px; }
-  .cf-queue { bottom: 6px; width: 62px; padding: 4px 3px 3px; border-radius: 12px; }
-  .cf-queue.left { width: 50px; }
-  .cf.guide-on .cf-queue.left { left: 112px; }
-  .cf-queue-vans { height: 28px; }
-  .cf-queue-vans img { width: 38px; }
-  .cf-queue.right .cf-queue-vans img:nth-child(2) { left: 13px; bottom: 6px; width: 32px; }
-  .cf-queue.right .cf-queue-vans img:nth-child(3) { left: 24px; bottom: 11px; width: 26px; }
-  .cf-queue.left .cf-queue-vans img { width: 34px; }
-  .cf-queue-n b { font-size: 14px; }
-  .cf-queue-go { top: -10px; font-size: 10px; }
+  .cf-bay.more-r .cf-lot { right: 54px; }
+  .cf-roadbtn { bottom: 26px; width: 38px; height: 38px; }
+  .cf-roadbtn.right { right: 8px; }
+  .cf.guide-on .cf-roadbtn.left { left: 112px; }
 }
-/* The "Ready!" label stays inside the screen: it hangs from the queue's inner corner. */
-.cf-queue.right .cf-queue-go { left: auto; right: 4px; translate: 0 0; }
-.cf-queue.left .cf-queue-go { left: 4px; translate: 0 0; }
+
+/* ==== The Candy Lab on the farm (8 Dec): the Candy of the Day's own tile in Seeds. */
+.cf-tile-day { grid-column: 1 / -1; background: linear-gradient(#fffbe8, #fff1c2); border-color: #c98a12; }
+.cf-tile-by { font: 600 11px/1.2 var(--ui); color: #8a5a08; }
+.vn-slot .vn-grow { margin-top: 6px; min-height: 28px; display: grid; place-items: center; padding: 0 9px; border-radius: 9px; background: #f3e3c9; font: 600 13px/1 var(--ui); color: var(--ink-2); }

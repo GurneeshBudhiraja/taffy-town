@@ -21,7 +21,7 @@ if (!keep) {
   }
 }
 for (const c of clicks) {
-  await page.click(c);
+  await page.click(c, { force: true });
   await page.waitForTimeout(900);
 }
 await page.waitForTimeout(1200);

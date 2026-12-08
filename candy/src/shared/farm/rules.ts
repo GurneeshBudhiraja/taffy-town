@@ -4,6 +4,7 @@ import { makeRng } from '../core';
 import { nextLot } from './land';
 import { STALL_MAX, STALL_START, coopPrice, slotPrice, todayPrice, type Sale } from './market';
 import { RUSH_GATE, rushPlan } from './rush';
+import { DAY_SEEDS, type Recipe } from './lab';
 import {
   BASKET_FADE,
   BASKET_FLOOR,
@@ -62,7 +63,7 @@ export type Farm = {
   nextTruckAt: number;
   /** Time of the last action applied (ms). */
   lastAt: number;
-  stats: { delivered: number; harvested: number; trucks: number; missed: number; melted: number };
+  stats: { delivered: number; harvested: number; trucks: number; missed: number; melted: number; /** Crates of the Candy of the Day delivered (royalties). */ special?: number };
   /** Market: stall size, today's price multipliers (set by the server each day), and sales news. */
   stallSlots: number;
   priceDay: string;
@@ -73,6 +74,37 @@ export type Farm = {
   helps?: { by: string; at: number }[];
   /** Set only on a Daily Rush farm: trucks come from the day's fixed plan instead of the clock. */
   rush?: { day: string; start: number; end: number; next: number };
+  /** Today's Candy of the Day (the Lab's winner), set by the server; how 'special' looks and what it is called. */
+  cotd?: { day: string; name: string; by: string; house?: boolean; recipe: Recipe };
+};
+
+/** What a van pays for one crate: today's price with the van's markup, double for the Candy of the Day. */
+export const vanUnit = (f: Farm, c: CandyId): number => todayPrice(f.mult, c) * TRUCK_MARKUP * (c === 'special' ? 2 : 1);
+
+/**
+ * A new day on this farm: today's Candy of the Day (or none). On the first visit of a day, yesterday's
+ * leftover Candy of the Day in the pantry is bought by the Co-op at full price (it is not tomorrow's
+ * candy any more), and today's free seeds arrive.
+ */
+export const newDay = (f: Farm, fresh: boolean, cotd: Farm['cotd'] | null, now: number): void => {
+  if (fresh) {
+    const left = f.pantry.special ?? 0;
+    if (left > 0) {
+      const coins = left * todayPrice(f.mult, 'special');
+      f.coins += coins;
+      f.pantry.special = 0;
+      f.sales = [{ at: now, buyer: '#coop', c: 'special' as const, q: left, coins }, ...f.sales].slice(0, 30);
+      f.unread += 1;
+    }
+    if (cotd) f.seeds.special = (f.seeds.special ?? 0) + DAY_SEEDS;
+  }
+  if (cotd) {
+    f.cotd = cotd;
+    if (!f.unlocked.includes('special')) f.unlocked.push('special');
+  } else {
+    delete f.cotd;
+    f.unlocked = f.unlocked.filter((c) => c !== 'special');
+  }
 };
 
 export type Action =
@@ -247,7 +279,7 @@ const makeTruck = (f: Farm, fixed?: { c: CandyId; q: number }[], patient = false
     }
     items = chosen.map((c, i) => ({ c, q: q[i]! }));
   }
-  const pay = Math.round(items.reduce((s, it) => s + it.q * todayPrice(f.mult, it.c) * TRUCK_MARKUP, 0));
+  const pay = Math.round(items.reduce((s, it) => s + it.q * vanUnit(f, it.c), 0));
   // Time to grow what this order still needs: the crates not already in the pantry, after the vans
   // ahead of it have had theirs. Each candy needs as many grow cycles as those crates divided by the
   // plots it is on (one crate per plot per harvest); the slowest candy sets the pace.
@@ -461,7 +493,7 @@ export const step = (f: Farm, a: Action, now: number, ev: FarmEvent[]): void => 
         // Pantry candy is always fresh, so it goes first; then the freshest basket crates.
         const fromPantry = Math.min(need, f.pantry[it.c] ?? 0);
         f.pantry[it.c] = (f.pantry[it.c] ?? 0) - fromPantry;
-        const unit = todayPrice(f.mult, it.c) * TRUCK_MARKUP;
+        const unit = vanUnit(f, it.c);
         value += fromPantry * unit;
         need -= fromPantry;
         if (need > 0) {
@@ -477,6 +509,8 @@ export const step = (f: Farm, a: Action, now: number, ev: FarmEvent[]): void => 
       f.coins += coins;
       const qty = t.items.reduce((s, it) => s + it.q, 0);
       f.xp += qty;
+      const sp = t.items.filter((it) => it.c === 'special').reduce((s, it) => s + it.q, 0);
+      if (sp) f.stats.special = (f.stats.special ?? 0) + sp;
       f.stats.delivered += 1;
       f.trucks = f.trucks.filter((x) => x.id !== t.id);
       ev.push({ e: 'delivered', id: t.id, coins, tip });
