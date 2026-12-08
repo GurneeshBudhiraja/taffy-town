@@ -1402,3 +1402,17 @@ button:disabled:active { translate: none !important; }
    the same drop, the same lettering, so a note and Granny read as one family. */
 .cf-toast, .cf-toast.good, .cf-toast.bad { border: 2.5px solid var(--edge); border-radius: 18px; background: linear-gradient(#fffdf6, #fff1d8); box-shadow: 0 4px 0 var(--edge-d), 0 12px 22px rgba(40, 16, 4, 0.22); font: 600 15px/1.25 var(--ui); color: var(--ink); }
 .cf-toast-i { border-color: var(--edge); }
+
+/* ==== The Rush card's prize (8 Dec, evening): what a perfect run pays your farm, in gold. */
+.rs-card p.rs-prize { display: inline-flex; align-items: center; gap: 8px; margin: 2px auto 0; padding: 5px 16px 6px 8px; border-radius: 999px; background: linear-gradient(#fff6c8, #ffd96a); border: 2.5px solid #a86f08; box-shadow: 0 3px 0 #7a4f04; font: 600 15px/1.15 var(--ui); color: #5a3415; }
+.rs-card p.rs-prize b { font: 400 19px/1 var(--display); color: #c2370f; letter-spacing: 0.02em; }
+
+/* ==== Seeds, Pantry and the plot picker on phones (8 Dec, evening): two roomy columns instead of three
+   cramped ones, so each tile's facts and its Buy button sit on one line. */
+@media (max-width: 559px) {
+  .cf-tiles:not(.small) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .cf-tiles.small { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cf-tile-buy, .cf-tile-buy span { white-space: nowrap; }
+  .cf-facts.words { flex-direction: column; align-items: center; gap: 2px; }
+  .cf-facts.words > span { white-space: nowrap; }
+}

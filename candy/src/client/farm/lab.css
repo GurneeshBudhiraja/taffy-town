@@ -182,3 +182,18 @@
 @media (prefers-reduced-motion: reduce) {
   .lb-bubbles i, .lb-potion i, .lb-beaker.brewing, .lb-drops span { animation: none !important; }
 }
+
+/* ==== Phones (8 Dec, evening): the taste test is a list of roomy rows, each candy beside its name, its
+   inventor, its hearts and a small vote button, instead of cramped cards two to a row. */
+@media (max-width: 559px) {
+  .lb-cards { grid-template-columns: 1fr; gap: 8px; }
+  .lb-card { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 10px; row-gap: 2px; align-items: center; padding: 6px 10px 6px 6px; border-radius: 16px; animation-duration: 0.25s; }
+  .lb-card > .lb-art, .lb-card > .lb-art-wait { grid-row: 1 / 3; width: 58px !important; height: 58px !important; }
+  .lb-card-name { grid-column: 2; grid-row: 1; min-height: 0; display: block; text-align: left; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lb-card .lb-by { grid-column: 2; grid-row: 2; justify-self: start; }
+  .lb-votes { position: static; grid-column: 3; grid-row: 1; justify-self: end; }
+  .lb-card .lb-vote, .lb-card .lb-tag { grid-column: 3; grid-row: 2; margin: 0; width: auto; min-height: 30px; padding: 0 14px; font-size: 14px; }
+  .lb-today { margin-bottom: 10px; }
+  .lb-taste-h { margin-bottom: 12px; }
+  .lb-taste .lb-note { margin-top: 12px; }
+}

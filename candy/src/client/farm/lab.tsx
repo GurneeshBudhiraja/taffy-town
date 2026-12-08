@@ -1,5 +1,5 @@
 // The Candy Lab: mix up to three candies in the beaker, colour and name the new candy, enter it in
-// today's taste test, vote for three others, and see every past winner in the Hall of Candies.
+// today's taste test, and vote for three others.
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import benchUrl from './img/lab/bg.webp';
 import flaskUrl from './img/lab/flask.webp';
@@ -575,38 +575,10 @@ const Taste = ({ lab, left, toast, update }: { lab: LabState; left: number | nul
         ))}
       </ul>
       <p className="lb-note">Most votes at 7 pm Eastern wins, and becomes tomorrow's Candy of the Day on every farm.</p>
-      <Hall lab={lab} />
     </div>
   );
 };
 
-/** "10 Dec" for a day like 2026-12-10. */
-const niceDay = (day?: string): string => {
-  if (!day) return '';
-  const d = new Date(`${day}T12:00:00Z`);
-  return `${d.getUTCDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()]}`;
-};
-
-const Hall = ({ lab }: { lab: LabState }) => (
-  <div className="lb-hall">
-    <h3 className="lb-h">
-      <MenuIcon name="hall" size={26} /> Past winners
-    </h3>
-    {lab.hall.length === 0 && <p className="lb-note">The first winner is picked tonight at 7 pm Eastern.</p>}
-    <ol>
-      {lab.hall.map((e) => (
-        <li key={e.won ?? e.id} className={e.won === lab.day ? 'today' : ''}>
-          <RecipeArt recipe={e.recipe} size={60} />
-          <span>
-            <b>{nameOf(e.recipe)}</b>
-            <By e={e} />
-          </span>
-          <small>{e.won === lab.day ? 'Today' : niceDay(e.won)}</small>
-        </li>
-      ))}
-    </ol>
-  </div>
-);
 
 export const Lab = ({ farm, close, toast, onState }: { farm: Farm; close: () => void; toast: Toast; onState: (s: LabState) => void }) => {
   const [lab, setLab] = useState<LabState | null>(null);

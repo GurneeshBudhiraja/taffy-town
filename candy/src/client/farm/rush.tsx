@@ -1,9 +1,10 @@
 // The Daily Rush: an intro, three minutes of play on the day's farm, and one result card.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { dayNumber } from '../../shared/core';
-import { CANDY } from '../../shared/farm/candies';
+import { CANDY, TRUCK_MARKUP } from '../../shared/farm/candies';
+import { todayPrice } from '../../shared/farm/market';
 import { canFill, have, newRushFarm, step, type Action, type Farm, type FarmEvent, type Stamped } from '../../shared/farm/rules';
-import { rushPlan, type RushToday } from '../../shared/farm/rush';
+import { rushPlan, rushReward, type RushToday } from '../../shared/farm/rush';
 import { CandyArt, Clock, Coin } from './art';
 import { Basket, type Pop } from './App';
 import { Field } from './field3d/Field3D';
@@ -106,6 +107,12 @@ export const useRushToday = () => {
 
 type Phase = { k: 'intro' } | { k: 'count'; n: number } | { k: 'play'; rs: RushStore } | { k: 'sending' } | { k: 'done'; local?: { trucks: number; coins: number } };
 
+/** What filling every van of a day's Rush pays into your farm (three stars, every van fresh). */
+const prize = (plan: ReturnType<typeof rushPlan>): number => {
+  const coins = plan.trucks.reduce((sum, t) => sum + t.items.reduce((s2, it) => s2 + it.q * todayPrice({}, it.c) * TRUCK_MARKUP, 0), 0);
+  return rushReward(Math.round(coins), 3);
+};
+
 export const Rush = ({
   today,
   setToday,
@@ -171,7 +178,13 @@ export const Rush = ({
             <img src={grannyCheer} alt="" className="rs-granny" />
             <small className="rs-eyebrow">Daily Rush · Day {dayNumber(day)}</small>
             <h2>Ready, set, sweet!</h2>
-            <p>The whole town gets the same vans today. Fill more than your neighbours!</p>
+            {/* The prize, not the rules: what a perfect run pays into your own farm. */}
+            <p className="rs-prize">
+              <Coin size={26} />
+              <span>
+                Win up to <b>+{prize(plan)}</b> coins for your farm
+              </span>
+            </p>
             <div className="rs-chips">
               <span>
                 <Clock size={18} /> {Math.round(plan.length / 60)} min

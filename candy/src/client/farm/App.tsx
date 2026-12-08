@@ -104,6 +104,10 @@ export const App = () => {
   // The Candy Lab: open or not, and what it last said (for the badge on its button).
   const [lab, setLab] = useState(() => params.get("sheet") === "lab");
   const [labState, setLabState] = useState<LabState | null>(null);
+  const covered = useRef(false);
+  useEffect(() => {
+    covered.current = !!market || lab;
+  }, [market, lab]);
   useEffect(() => {
     void fetchLab().then((s) => s && setLabState({ ...s, at: Date.now() }));
   }, []);
@@ -247,7 +251,8 @@ export const App = () => {
         }
         if (e.e === "truckLeft")
           toast("A van gave up and left", "bad", { icon: <VanIcon size={34} /> });
-        if (e.e === "truckIn") toast("A new van pulled up", undefined, { icon: <VanIcon size={34} /> });
+        // Not while the Market or the Lab fills the screen: a farm note there only gets in the way.
+        if (e.e === "truckIn" && !covered.current) toast("A new van pulled up", undefined, { icon: <VanIcon size={34} /> });
         if (e.e === "melted") toast("A ripe candy melted", "bad");
         if (e.e === "levelUp") {
           sfx("ching");
