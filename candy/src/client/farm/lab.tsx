@@ -513,11 +513,13 @@ const Make = ({ lab, left, toast, entered }: { lab: LabState; left: number | nul
 /** Who made it: a Redditor, or Granny with her own badge. */
 const By = ({ e }: { e: Invention }) => (e.house ? <span className="lb-by house">Granny Taffy</span> : <span className="lb-by">u/{e.by}</span>);
 
-const Card = ({ e, lab, busy, vote, mine }: { e: Invention; lab: LabState; busy: boolean; vote: (e: Invention) => void; mine: boolean }) => {
+const Card = ({ e, lab, busy, vote, mine, view }: { e: Invention; lab: LabState; busy: boolean; vote: (e: Invention) => void; mine: boolean; view: (e: Invention) => void }) => {
   const voted = lab.voted.includes(e.id);
   return (
     <li className={`lb-card ${mine ? 'mine' : ''} ${voted ? 'voted' : ''}`}>
-      <RecipeArt recipe={e.recipe} size={72} />
+      <button type="button" className="lb-look" onClick={() => view(e)} aria-label={`Look at ${nameOf(e.recipe)}`}>
+        <RecipeArt recipe={e.recipe} size={72} />
+      </button>
       <b className="lb-card-name">{nameOf(e.recipe)}</b>
       <By e={e} />
       <span className="lb-votes" aria-label={`${e.votes} votes`}>
@@ -536,19 +538,47 @@ const Card = ({ e, lab, busy, vote, mine }: { e: Invention; lab: LabState; busy:
 };
 
 /** Today's Candy of the Day, across the top of the Lab. */
-const Today = ({ e }: { e: Invention }) => (
-  <div className="lb-today">
-    <RecipeArt recipe={e.recipe} size={44} />
+const Today = ({ e, view }: { e: Invention; view: (e: Invention) => void }) => (
+  <button type="button" className="lb-today" onClick={() => view(e)} aria-label={`Look at today's candy, ${nameOf(e.recipe)}`}>
+    <RecipeArt recipe={e.recipe} size={48} />
     <span>
       <small>Candy of the Day</small>
       <b>{nameOf(e.recipe)}</b>
+      <By e={e} />
     </span>
-    <By e={e} />
+    <i className="lb-today-eye" aria-hidden="true">
+      View
+    </i>
+  </button>
+);
+
+/** One candy, big and turning, with its recipe: opened by tapping a candy in the taste test. */
+const Viewer = ({ e, close }: { e: Invention; close: () => void }) => (
+  <div className="mk-pop-wrap lb-view-wrap" onClick={close}>
+    <div className="mk-pop lb-view" onClick={(ev) => ev.stopPropagation()}>
+      <button type="button" className="cf-close" aria-label="Close" onClick={close}>
+        ×
+      </button>
+      <div className="lb-view-stage">
+        <Preview mix={e.recipe.mix} recipe={e.recipe} style={{ top: 0, bottom: 0 }} />
+      </div>
+      <b className="lb-view-name">{nameOf(e.recipe)}</b>
+      <By e={e} />
+      <div className="lb-recipe lb-view-recipe">
+        {e.recipe.mix.map((c, k) => (
+          <span key={k}>
+            <small>{ROLE[k]}</small>
+            {k === 2 && c !== 'special' ? FINISH_NAME[c] : CANDY[c].name}
+          </span>
+        ))}
+      </div>
+    </div>
   </div>
 );
 
 const Taste = ({ lab, left, toast, update }: { lab: LabState; left: number | null; toast: Toast; update: (s: LabState) => void }) => {
   const [busy, setBusy] = useState(false);
+  const [viewing, setViewing] = useState<Invention | null>(null);
   const vote = async (e: Invention) => {
     if (!lab.canPlay) return toast('Open the game on Reddit to vote', 'bad');
     setBusy(true);
@@ -561,7 +591,7 @@ const Taste = ({ lab, left, toast, update }: { lab: LabState; left: number | nul
   };
   return (
     <div className="lb-taste">
-      {lab.cotd && <Today e={lab.cotd} />}
+      {lab.cotd && <Today e={lab.cotd} view={setViewing} />}
       <div className="lb-taste-h">
         <span className="lb-pill">
           <MenuIcon name="vote" size={20} />
@@ -571,10 +601,11 @@ const Taste = ({ lab, left, toast, update }: { lab: LabState; left: number | nul
       </div>
       <ul className="lb-cards">
         {lab.entries.map((e) => (
-          <Card key={e.id} e={e} lab={lab} busy={busy} vote={(x) => void vote(x)} mine={e.id === lab.mine} />
+          <Card key={e.id} e={e} lab={lab} busy={busy} vote={(x) => void vote(x)} mine={e.id === lab.mine} view={setViewing} />
         ))}
       </ul>
       <p className="lb-note">Most votes at 7 pm Eastern wins, and becomes tomorrow's Candy of the Day on every farm.</p>
+      {viewing && <Viewer e={viewing} close={() => setViewing(null)} />}
     </div>
   );
 };

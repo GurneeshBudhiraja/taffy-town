@@ -197,3 +197,21 @@
   .lb-taste-h { margin-bottom: 12px; }
   .lb-taste .lb-note { margin-top: 12px; }
 }
+
+/* ==== Look at a candy (8 Dec, evening): today's candy strip shows its whole name and a View tag; a tap on it,
+   or on any candy's picture, opens the candy big and turning, with its recipe. */
+.lb-today { width: 100%; font: inherit; text-align: left; cursor: pointer; }
+.lb-today > span { gap: 1px; }
+.lb-today b { white-space: normal; overflow: visible; line-height: 1.05; }
+.lb-today .lb-by { align-self: flex-start; }
+.lb-today-eye { flex: none; padding: 4px 10px 5px; border-radius: 999px; background: #fff; border: 2px solid #c98a12; font: 700 12px/1 var(--ui); font-style: normal; color: #8a5a08; }
+.lb-look { padding: 0; border: 0; background: none; cursor: zoom-in; }
+.lb-view-wrap { z-index: 30; }
+.lb-view { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.lb-view-stage { position: relative; width: 100%; height: min(42vh, 260px); border-radius: 16px; background: radial-gradient(circle at 50% 60%, #fff 0%, #ffe9f6 60%, #f3d6ff 100%); overflow: hidden; }
+.lb-view-name { margin-top: 6px; font: 700 22px/1.1 var(--display); color: #5b2a8a; }
+.lb-view-recipe { position: static; margin-top: 6px; }
+@media (max-width: 559px) { .lb-card .lb-look { grid-row: 1 / 3; } }
+@media (max-width: 559px) { .lb-card .lb-look .lb-art, .lb-card .lb-look .lb-art-wait { width: 58px !important; height: 58px !important; display: block; } }
+.lb-view .cf-close { z-index: 3; }
+.lb-view-stage { z-index: 1; }
