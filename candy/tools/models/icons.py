@@ -1,4 +1,4 @@
-# Candy Farm UI icons, all 256x256 from the same three-quarter view with a transparent background.
+# Taffy Town UI icons, all 256x256 from the same three-quarter view with a transparent background.
 # Candy icons (one per candy) are rendered from the game's own low-poly crop models, flat shaded, so
 # they match the crops on the farm. Menu icons (seeds, pantry, stall, market, rush, bell, town,
 # boost) are smooth, glossy toy models built below and lit with their own key, fill and rim lights,

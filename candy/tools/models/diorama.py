@@ -1,4 +1,4 @@
-# Candy Farm diorama for the feed card and the intro: the farm as a small floating island (the
+# Taffy Town diorama for the feed card and the intro: the farm as a small floating island (the
 # Lunch Bunch "Reward" look), built from the game's own models (candy.glb) and the delivery van, on a
 # clear background so the page's warm light rays show behind it.
 # Run:  /Applications/Blender.app/Contents/MacOS/Blender -b -P tools/models/diorama.py

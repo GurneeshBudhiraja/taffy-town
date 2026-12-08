@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Candy Farm · phone view</title>
+<title>Taffy Town · phone view</title>
 <style>
   :root { color-scheme: dark; font: 14px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
   * { box-sizing: border-box; }
@@ -168,7 +168,7 @@ function render() {
         <div class="bar"><span class="dot"></span>r/test_hack_26_dev2</div>
         <div class="post">
           <div class="meta"><b>r/test_hack_26_dev2</b> · 2h</div>
-          <div class="title">Candy Farm · today's farm</div>
+          <div class="title">Taffy Town · today's farm</div>
           <iframe class="card" id="card" src="splash.html?${q}"></iframe>
           <div class="actions"><span>▲ 1.2k ▼</span><span>💬 214</span><span>Share</span></div>
         </div>
@@ -204,7 +204,7 @@ function renderWeb(d, q) {
       <div class="wfeed">
         <div class="wpost">
           <div class="wmeta"><span class="wdot"></span><b>test-hack-26-02</b> · App · 7 hr. ago</div>
-          <div class="wtitle">Candy Farm · Day 7</div>
+          <div class="wtitle">Taffy Town · Day 7</div>
           <iframe class="wcard" id="card" src="splash.html?${q}"></iframe>
           <div class="wactions"><span>⇧ 1 ⇩</span><span>💬 0</span><span>Share</span></div>
         </div>
@@ -219,7 +219,7 @@ function renderWeb(d, q) {
     screen.style.height = d.h + 70 + 'px';
     screen.innerHTML = `
       <div class="wmodal">
-        <div class="whead"><span>Candy Farm · Day 7</span><span class="wright">⋯ &nbsp; ${d.w > 500 ? 'Desktop' : 'Mobile'} ▾ <button class="wx" id="close" title="Close">✕</button></span></div>
+        <div class="whead"><span>Taffy Town · Day 7</span><span class="wright">⋯ &nbsp; ${d.w > 500 ? 'Desktop' : 'Mobile'} ▾ <button class="wx" id="close" title="Close">✕</button></span></div>
         <iframe class="full" id="full" src="game.html?${q}" style="height:${d.h}px;flex:none"></iframe>
       </div>`;
     $('close').onclick = () => setView('feed');

@@ -1,6 +1,6 @@
 {
   "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
-  "name": "test-hack-26-02",
+  "name": "taffy-town",
   "post": {
     "dir": "dist/client",
     "entrypoints": {

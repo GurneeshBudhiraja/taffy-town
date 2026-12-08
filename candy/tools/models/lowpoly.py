@@ -1,4 +1,4 @@
-# Candy Farm low-poly models, built from code in Blender and exported as one small GLB.
+# Taffy Town low-poly models, built from code in Blender and exported as one small GLB.
 # Run:  /Applications/Blender.app/Contents/MacOS/Blender -b -P tools/models/lowpoly.py
 # Writes tools/farm3d/public/models/candy.glb and tools/models/renders/lowpoly.png
 #

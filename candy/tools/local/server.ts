@@ -97,7 +97,7 @@ root.use('/*', serveStatic({ root: './dist/client' }));
 
 const port = Number(process.argv.find((a) => /^\d+$/.test(a)) ?? 5210);
 serve({ fetch: root.fetch, port, hostname: '0.0.0.0' });
-console.log(`local candy farm on http://localhost:${port}/game.html?u=alice  (card: splash.html, phone view: phone.html)`);
+console.log(`local Taffy Town on http://localhost:${port}/game.html?u=alice  (card: splash.html, phone view: phone.html)`);
 const lan = lanAddress();
 if (lan) console.log(`on a phone on the same Wi-Fi: http://${lan}:${port}/game.html?u=alice`);
 

@@ -1,4 +1,4 @@
-# Candy Farm UI sprites: the delivery truck (in a few paint colours) and a crate, built as low-poly
+# Taffy Town UI sprites: the delivery truck (in a few paint colours) and a crate, built as low-poly
 # models with face colours like the farm, rendered from a fixed three-quarter view with a
 # transparent background.
 # Run:  /Applications/Blender.app/Contents/MacOS/Blender -b -P tools/models/sprites.py

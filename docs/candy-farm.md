@@ -1,3 +1,5 @@
+> The game was renamed **Taffy Town** on 8 Dec 2026; this concept note keeps its first name.
+
 # Candy farm: concept (draft 2, 6 Dec 2026)
 
 *Working title to be decided. Grow candy on your own farm, fill your ice-cream van's orders, and trade with other Redditors in the candy market.*

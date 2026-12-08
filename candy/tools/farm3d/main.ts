@@ -1,4 +1,4 @@
-// Candy Farm 3D test, low poly and built for phones.
+// Taffy Town 3D test, low poly and built for phones.
 //
 // How it stays cheap on a phone:
 // - The models come from Blender (tools/models/lowpoly.py) as one ~21 KB file, with colours per face

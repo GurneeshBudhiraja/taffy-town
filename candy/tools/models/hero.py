@@ -1,4 +1,4 @@
-# Candy Farm hero picture for the feed card: a small farm built from the game's own models
+# Taffy Town hero picture for the feed card: a small farm built from the game's own models
 # (candy.glb) and the delivery van, seen from the same diagonal as the game.
 # Run:  /Applications/Blender.app/Contents/MacOS/Blender -b -P tools/models/hero.py
 # Writes src/client/img/hero.webp (feed card) and tools/models/renders/hero.png

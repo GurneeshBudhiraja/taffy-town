@@ -1,4 +1,4 @@
-# Candy Farm: the farm scene, built from code so it can be re-made and tuned.
+# Taffy Town: the farm scene, built from code so it can be re-made and tuned.
 # Run:  /Applications/Blender.app/Contents/MacOS/Blender -b -P tools/models/farm.py -- [shot]
 #   shot = farm (default) | close | both
 # Writes tools/models/renders/<shot>.png and tools/models/farm.blend
