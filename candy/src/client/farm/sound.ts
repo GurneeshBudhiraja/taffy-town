@@ -22,6 +22,7 @@ const audio = (): AudioContext | null => {
       master = ctx.createGain();
       master.gain.value = 0.32;
       master.connect(ctx.destination);
+      ambience(ctx, master);
     } catch {
       return null;
     }
@@ -29,6 +30,55 @@ const audio = (): AudioContext | null => {
   if (ctx.state === 'suspended') void ctx.resume();
   return ctx;
 };
+
+/**
+ * The garden in the background, very soft: a breeze (filtered noise that slowly swells and fades) and a
+ * bird now and then. Made on the fly like the other sounds; it stops with the speaker button and while
+ * the game is hidden (the whole sound engine is paused then).
+ */
+const ambience = (c: AudioContext, out: GainNode): void => {
+  const len = c.sampleRate * 3;
+  const buf = c.createBuffer(1, len, c.sampleRate);
+  const d = buf.getChannelData(0);
+  // Brown-ish noise: gentler than white noise, like air moving through leaves.
+  let last = 0;
+  for (let i = 0; i < len; i++) {
+    last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02;
+    d[i] = last * 3.2;
+  }
+  const src = c.createBufferSource();
+  src.buffer = buf;
+  src.loop = true;
+  const band = c.createBiquadFilter();
+  band.type = 'lowpass';
+  band.frequency.value = 900;
+  const wind = c.createGain();
+  wind.gain.value = 0.05;
+  // The breeze rises and falls over about twelve seconds.
+  const lfo = c.createOscillator();
+  lfo.frequency.value = 0.08;
+  const depth = c.createGain();
+  depth.gain.value = 0.035;
+  lfo.connect(depth).connect(wind.gain);
+  src.connect(band).connect(wind).connect(out);
+  src.start();
+  lfo.start();
+  // A bird: two or three quick high chirps, every five to twelve seconds.
+  const bird = () => {
+    window.setTimeout(bird, 5000 + Math.random() * 7000);
+    if (c.state !== 'running') return;
+    const t = c.currentTime;
+    const base = 2300 + Math.random() * 900;
+    const n = 2 + Math.floor(Math.random() * 2);
+    for (let k = 0; k < n; k++) note(c, t + k * 0.13, base, base * 1.35, 0.08, 'sine', 0.07);
+  };
+  window.setTimeout(bird, 3000);
+};
+if (typeof document !== 'undefined')
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') void ctx?.suspend();
+    else if (on) void ctx?.resume();
+  });
 
 /** One note: a short tone that rises or falls, with a quick fade. */
 const note = (c: AudioContext, at: number, f0: number, f1: number, dur: number, type: OscillatorType, vol = 1) => {
