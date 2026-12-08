@@ -79,7 +79,7 @@ test('after 7 pm Eastern the contest closes: the winner is the next day’s Cand
   assert.ok((await as<LabOp>('bob', 'POST', '/enter', { recipe: recipe(2) })).ok, 'bob can enter again in the new contest');
   // The daily job names the winner in the post and mentions the inventor in its comment.
   await app.request('/internal/scheduler/daily-post', { method: 'POST' });
-  assert.ok(logs.some((l) => l.includes('[post]') && l.includes('Candy of the Day: Sunny Cloud Bites by u/bob')), logs.join('\n'));
+  assert.ok(logs.some((l) => l.includes('[post]') && l.includes('Day 2: Sunny Cloud Bites by u/bob is today\'s Candy of the Day')), logs.join('\n'));
   assert.ok(logs.some((l) => l.includes('[app comment, pinned') && l.includes('u/bob')));
 });
 

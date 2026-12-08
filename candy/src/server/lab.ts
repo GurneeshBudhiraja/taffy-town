@@ -108,13 +108,13 @@ export const payRoyalty = async (svc: Services, day: string, crates: number): Pr
 
 /** The daily post's title, and the app's comment on it, naming the Candy of the Day and its inventor. */
 export const dailyPostText = (day: string, cotd: Invention | null): { title: string; comment: string | null } => {
-  const base = `${GAME_TITLE} · Day ${dayNumber(day)}`;
+  const base = `${GAME_TITLE} Day ${dayNumber(day)}`;
   if (!cotd) return { title: base, comment: null };
   const name = nameOf(cotd.recipe);
   const who = cotd.house ? GRANNY : `u/${cotd.by}`;
   const votes = cotd.votes === 1 ? '1 vote' : `${cotd.votes} votes`;
   return {
-    title: `${base} · Candy of the Day: ${name} by ${who}`,
+    title: `${base}: ${name} by ${who} is today's Candy of the Day`,
     comment:
       `🍬 Today's Candy of the Day is **${name}**, invented by ${who} (${votes} in yesterday's taste test). ` +
       `Every farm gets free seeds of it today, and the vans pay double for it.\n\n` +

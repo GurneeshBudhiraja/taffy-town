@@ -95,7 +95,7 @@ const job = await fetch(`${base}/internal/scheduler/daily-post?_skew=${DAY}`, { 
 ok(job.ok, 'the daily job ran');
 const posts = await (await fetch(`${base}/local/posts`)).json();
 const post = posts[posts.length - 1];
-ok(/Candy of the Day: .* by u\/bob/.test(post?.title ?? ''), `the post is titled after the winner: "${post?.title}"`);
+ok(/Day \d+: .* by u\/bob is today's Candy of the Day/.test(post?.title ?? ''), `the post is titled after the winner: "${post?.title}"`);
 
 // ---- tomorrow
 const card = await api('/api/farm/card', 'alice', DAY);
