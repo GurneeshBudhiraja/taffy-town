@@ -1,5 +1,5 @@
-/* The feed card in the Lunch Bunch "Reward" look: warm glow, turning light rays, a chunky logo,
-   the farm as an island, a ribbon, one big green button. */
+/* The feed card: warm glow, turning light rays, a chunky logo, the farm as an island with Granny,
+   a gold sticker for today's candy, one big green button. */
 html, body, #root { margin: 0; height: 100%; }
 body { font-family: 'Baloo 2', ui-rounded, system-ui, sans-serif; color: #4a2410; background: #f7a556; overflow: hidden; -webkit-font-smoothing: antialiased; }
 .sp { position: relative; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 14px 14px; overflow: hidden; text-align: center; user-select: none; -webkit-user-select: none;
@@ -8,7 +8,7 @@ body { font-family: 'Baloo 2', ui-rounded, system-ui, sans-serif; color: #4a2410
 @keyframes sp-spin { to { rotate: 360deg; } }
 .sp > *:not(.sp-rays) { position: relative; z-index: 1; }
 
-.sp h1 { flex: none; margin: 2px 0 0; font-weight: 800; font-size: clamp(36px, 10vw, 52px); line-height: 0.9; letter-spacing: 0.01em; color: #fff; -webkit-text-stroke: 7px #6b2f12; paint-order: stroke fill; text-shadow: 0 5px 0 #6b2f12; rotate: -3deg; white-space: nowrap; }
+.sp h1 { flex: none; margin: 2px 0 0; font-weight: 800; font-size: clamp(38px, 10vw, 64px); line-height: 0.9; letter-spacing: 0.01em; color: #fff; -webkit-text-stroke: 7px #6b2f12; paint-order: stroke fill; text-shadow: 0 5px 0 #6b2f12; rotate: -3deg; white-space: nowrap; }
 .sp h1 b { color: #ffd23f; font-weight: 800; }
 .sp h1 span { display: inline-block; animation: sp-letter 0.7s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
 @keyframes sp-letter { from { opacity: 0; translate: 0 18px; scale: 0.9; } }
@@ -16,20 +16,25 @@ body { font-family: 'Baloo 2', ui-rounded, system-ui, sans-serif; color: #4a2410
 .sp-scene { flex: 1 1 0; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
 .sp-hero { display: block; max-width: 100%; max-height: 100%; object-fit: contain; filter: drop-shadow(0 10px 12px rgba(40, 20, 10, 0.28)); animation: sp-in 0.6s ease-out both; }
 @keyframes sp-in { from { opacity: 0; translate: 0 10px; scale: 0.96; } }
-.sp-granny { position: absolute; right: 4%; bottom: -4px; width: clamp(92px, 22%, 140px); height: auto; filter: drop-shadow(0 6px 8px rgba(60, 20, 5, 0.3)); animation: sp-granny 0.7s 0.6s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+.sp-granny { position: absolute; right: 3%; bottom: -6px; width: clamp(84px, 20%, 132px); height: auto; filter: drop-shadow(0 6px 8px rgba(60, 20, 5, 0.3)); animation: sp-granny 0.7s 0.6s cubic-bezier(0.2, 1.3, 0.4, 1) both, sp-wave 3s 1.4s ease-in-out infinite; transform-origin: 50% 100%; }
 @keyframes sp-granny { from { translate: 30px 40px; opacity: 0; } }
+@keyframes sp-wave { 0%, 70%, 100% { rotate: 0deg; } 80% { rotate: -4deg; } 90% { rotate: 3deg; } }
 
-.sp-copy { flex: none; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.sp-ribbon { margin: -2px 0 0; max-width: 94%; filter: drop-shadow(0 3px 0 #8c2a1d); animation: sp-fade 0.5s 0.5s both; }
-.sp-ribbon span { display: block; background: #e8473b; color: #fff; font-weight: 800; font-size: clamp(15px, 4.4vw, 19px); line-height: 1.15; padding: 6px 30px 7px; clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 50%, 100% 100%, 0 100%, 12px 50%); text-shadow: 0 2px 0 rgba(0, 0, 0, 0.2); }
-.sp-sub { margin: 0; font-weight: 700; font-size: 14px; line-height: 1.2; opacity: 0.85; animation: sp-fade 0.5s 0.65s both; }
-.sp-week { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 12px; font-weight: 700; opacity: 0.85; animation: sp-fade 0.5s 0.7s both; }
-.sp-week i { display: block; width: 84px; height: 7px; border-radius: 4px; background: rgba(107, 47, 18, 0.2); overflow: hidden; }
-.sp-week b { display: block; height: 100%; background: #e8473b; }
-.sp-week[hidden], .sp-granny[hidden] { display: none; }
+/* Today's candy: a gold sticker, tilted, on the island's left. */
+.sp-today { position: absolute; left: 3%; bottom: 4%; display: flex; align-items: center; gap: 6px; max-width: 46%; padding: 5px 12px 6px 6px; border-radius: 16px; background: linear-gradient(#fff6c8, #ffd96a); border: 3px solid #a86f08; box-shadow: 0 4px 0 #7a4f04, 0 8px 14px rgba(60, 20, 5, 0.25); rotate: -4deg; text-align: left; animation: sp-stick 0.55s 0.9s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+.sp-today[hidden] { display: none; }
+.sp-today img { flex: none; width: 40px; height: 40px; filter: drop-shadow(0 2px 1px rgba(60, 20, 5, 0.3)); }
+.sp-today span { display: flex; flex-direction: column; min-width: 0; line-height: 1.05; }
+.sp-today small { font-weight: 800; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: #8a5a08; }
+.sp-today b { font-weight: 800; font-size: clamp(13px, 3.6vw, 16px); color: #4a2410; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-today em { font-style: normal; font-weight: 700; font-size: 11px; color: #8a5a08; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes sp-stick { from { opacity: 0; scale: 0.5; rotate: -18deg; } }
 
-.sp button { width: min(80%, 300px); margin-top: 4px; min-height: 48px; padding: 8px 0 10px; font: inherit; font-weight: 800; font-size: 24px; line-height: 1; color: #fff; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.25); cursor: pointer;
+.sp button { position: relative; flex: none; width: min(72%, 280px); margin-top: 6px; min-height: 48px; padding: 8px 0 10px; font: inherit; font-weight: 800; font-size: 24px; line-height: 1; color: #fff; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.25); cursor: pointer;
   background: linear-gradient(#8be05a, #45b02c); border: 3px solid #2f6e1d; border-radius: 18px; box-shadow: inset 0 -5px 0 rgba(0, 0, 0, 0.16), inset 0 3px 0 rgba(255, 255, 255, 0.35), 0 4px 0 #2f6e1d; animation: sp-fade 0.5s 0.8s both, sp-pulse 2.2s 1.4s ease-in-out infinite; }
+.sp-badge { position: absolute; top: -12px; right: -14px; display: flex; align-items: center; gap: 2px; padding: 2px 9px 2px 4px; border-radius: 999px; background: linear-gradient(#ff7b6b, #e2372b); border: 2.5px solid #fff; box-shadow: 0 3px 0 rgba(74, 12, 6, 0.45); font-size: 18px; line-height: 1; color: #fff; font-style: normal; animation: sp-stick 0.5s 1.2s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+.sp-badge[hidden] { display: none; }
+.sp-badge img { width: 30px; height: auto; margin: -4px 0 -4px -2px; }
 .sp button:active { translate: 0 3px; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.16), 0 1px 0 #2f6e1d; }
 @keyframes sp-pulse { 50% { scale: 1.03; } }
 @keyframes sp-fade { from { opacity: 0; translate: 0 6px; } }
