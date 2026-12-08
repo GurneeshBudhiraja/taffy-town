@@ -1,0 +1,9 @@
+{
+  "name": "candy-playtest",
+  "private": true,
+  "type": "module",
+  "description": "Plays Candy Farm through the real screen in a real browser, at Reddit's window sizes.",
+  "dependencies": {
+    "playwright-core": "^1.56.0"
+  }
+}
