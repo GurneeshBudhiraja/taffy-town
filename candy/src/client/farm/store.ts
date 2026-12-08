@@ -54,7 +54,7 @@ export class FarmStore implements FarmLike {
     if (demo) {
       this.offline = true;
       this.demo = true;
-      this.confirmed = demoFarm(Date.now(), q.get('demo') === 'full');
+      this.confirmed = demoFarm(Date.now(), q.get('demo') === 'full', Number(q.get('plots')) || 0);
       this.ready = true;
       this.emit();
       return;

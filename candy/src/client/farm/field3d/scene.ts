@@ -28,7 +28,7 @@ const CAM_DIR = new THREE.Vector3(1, 0, 1).normalize(); // the camera sits on th
 const FACE_CAM = Math.atan2(CAM_DIR.x, CAM_DIR.z);
 const PITCH = THREE.MathUtils.degToRad(50);
 const DIST_MIN = 6;
-const DIST_MAX = 26;
+const DIST_MAX = 40;
 
 const C = (hex: string) => new THREE.Color(hex);
 const DRY = new THREE.Color(1.22, 1.1, 0.98); // sown, waiting for water: paler soil
@@ -853,7 +853,8 @@ export class FarmScene {
   private hitFor(t: Tile): Hit | null {
     const i = this.plotAt.get(key(t.x, t.y));
     if (i !== undefined) return { plot: i };
-    return { frontier: { x: t.x, y: t.y } };
+    // Only the lot that is for sale can be bought: a tap on plain lawn does nothing.
+    return key(t.x, t.y) === this.forSale ? { frontier: { x: t.x, y: t.y } } : null;
   }
 
   // ---------------------------------------------------------------- frames
@@ -904,6 +905,9 @@ export class FarmScene {
 
   /** Moves each label (an overlay child with data-a="x,y") to sit over its plot. */
   private placeLabels(): void {
+    // Pulled back to show a big farm, the plots are small on screen: their bubbles shrink in step, so
+    // they do not pile up. The sign on the lot for sale stays easy to read.
+    const small = THREE.MathUtils.clamp(21 / this.dist, 0.62, 1);
     for (const el of this.overlay.children) {
       if (!(el instanceof HTMLElement)) continue;
       const pos = this.anchors.get(el.dataset.a ?? '');
@@ -921,7 +925,8 @@ export class FarmScene {
         x = Math.min(this.w - half - 10, Math.max(half + 76, x));
         y = Math.min(this.h - 170, Math.max(110, y));
       }
-      el.style.transform = `translate(${x}px, ${y}px)`;
+      const k = el.dataset.keep !== undefined ? Math.max(small, 0.85) : small;
+      el.style.transform = k < 0.995 ? `translate(${x}px, ${y}px) scale(${k.toFixed(3)})` : `translate(${x}px, ${y}px)`;
     }
   }
 

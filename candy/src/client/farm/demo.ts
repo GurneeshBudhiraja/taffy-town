@@ -1,8 +1,9 @@
 // A ready-made farm for comparing looks side by side (local only, never on Reddit).
 import { CANDIES } from '../../shared/farm/candies';
+import { nextLot } from '../../shared/farm/land';
 import { newFarm, type Farm } from '../../shared/farm/rules';
 
-export const demoFarm = (now: number, full = false): Farm => {
+export const demoFarm = (now: number, full = false, plots = 0): Farm => {
   const f = newFarm('demo', now);
   f.coins = 186;
   f.xp = 26;
@@ -47,6 +48,17 @@ export const demoFarm = (now: number, full = false): Farm => {
     f.seeds = Object.fromEntries(CANDIES.map((c, k) => [c.id, k === 3 ? 0 : 3 + k * 7]));
     f.pantry = Object.fromEntries(CANDIES.map((c, k) => [c.id, 2 + k * 13]));
     f.fert = 12;
+  }
+  if (plots > 0) {
+    // A farm of any size, grown one plot at a time the way a player's would be (game.html?demo&plots=18).
+    f.plots = newFarm('demo', now).plots;
+    while (f.plots.length < plots) {
+      const lot = nextLot(f.plots);
+      if (!lot) break;
+      const k = f.plots.length;
+      const c = f.unlocked[k % f.unlocked.length]!;
+      f.plots.push(k % 3 === 0 ? { ...lot, candy: c, stage: 'empty' } : { ...lot, candy: c, stage: 'growing', readyAt: now + (k % 3 === 1 ? -1000 : 40_000 + k * 3000) });
+    }
   }
   return f;
 };
