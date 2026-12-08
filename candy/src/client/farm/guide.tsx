@@ -2,7 +2,7 @@
 // player to do the thing (learn by doing). What she points at pulses. She leaves after the first
 // truck is loaded, or when skipped, and does not come back.
 import { useState } from "react";
-import { CANDIES, CANDY, plotPrice } from "../../shared/farm/candies";
+import { CANDIES, CANDY, jarSize, levelFor, plotPrice } from "../../shared/farm/candies";
 import { canFill, isRipe, type Farm } from "../../shared/farm/rules";
 import cheerUrl from "./img/granny-cheer.webp";
 import pointUrl from "./img/granny-point.webp";
@@ -219,8 +219,8 @@ const TIPS: { id: string; when: (s: TipState) => boolean; say: (s: TipState) => 
   },
   {
     id: "coop",
-    when: (s) => CANDIES.some((c) => (s.farm.pantry[c.id] ?? 0) >= 8),
-    say: () => "Your pantry is filling up. The Candy Co-op buys extra candy in the Pantry, or list it in your stall.",
+    when: (s) => CANDIES.some((c) => (s.farm.pantry[c.id] ?? 0) >= jarSize(levelFor(s.farm.xp))),
+    say: () => "A jar is full, dear! Extra candy you pick goes to the Co-op for half price. Vans and your stall pay better, so grow what the vans ask for.",
     pose: "talk",
   },
 ];

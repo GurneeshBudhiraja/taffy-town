@@ -238,7 +238,8 @@ export const Bay = ({
           </button>
         )}
       </div>
-      {next !== null && next >= 1000 && <span className="cf-next-truck">Next van {span(next)}</span>}
+      {/* With vans already queueing off screen (the +N chip), the countdown to the next one is left out: it would sit on the chip. */}
+      {next !== null && next >= 1000 && more === 0 && <span className="cf-next-truck">Next van {span(next)}</span>}
     </div>
   );
 };

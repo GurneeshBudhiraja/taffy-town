@@ -12,6 +12,7 @@ import {
   FERTILISER_PRICE,
   TIP_MAX,
   TRUCK_MARKUP,
+  jarSize,
   levelFor,
   meltAfter,
   plotPrice,
@@ -106,7 +107,7 @@ export type FarmEvent =
   | { e: 'stored'; n: number; auto: boolean }
   | { e: 'rejected'; t: Action['t']; why: string }
   | { e: 'gift'; c: CandyId; n: number }
-  | { e: 'soldCoop'; c: CandyId; n: number; coins: number };
+  | { e: 'soldCoop'; c: CandyId; n: number; coins: number; /** Sold because its jar was full. */ full?: boolean };
 
 /** A new farm: two lollipop and two gumdrop plots, a few seeds, and a truck already waiting. */
 export const newFarm = (seed: string, now: number): Farm => {
@@ -424,7 +425,15 @@ export const step = (f: Farm, a: Action, now: number, ev: FarmEvent[]): void => 
       } else {
         // On your own farm picked candy goes straight to the pantry (with anything an older save left in the basket).
         storeBasket(f, ev, true);
-        f.pantry[p.candy] = (f.pantry[p.candy] ?? 0) + n;
+        // A jar holds only so much: what does not fit is sold to the Co-op at once, at its half price.
+        const had = f.pantry[p.candy] ?? 0;
+        const fits = Math.max(0, Math.min(n, jarSize(lvBefore) - had));
+        f.pantry[p.candy] = had + fits;
+        if (n > fits) {
+          const coins = (n - fits) * coopPrice(f.mult, p.candy);
+          f.coins += coins;
+          ev.push({ e: 'soldCoop', c: p.candy, n: n - fits, coins, full: true });
+        }
       }
       f.stats.harvested += n;
       ev.push({ e: 'harvested', i: a.i, c: p.candy, n });

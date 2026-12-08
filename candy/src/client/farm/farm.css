@@ -1258,3 +1258,7 @@ button:disabled:active { translate: none !important; }
 @media (prefers-reduced-motion: reduce) {
   .cf.returning .cf-hud, .cf.returning .cf-menu, .cf.returning .cf-bottom, .cf.returning .cf-goal, .rs-wrap, .rs-card, .rs-play .rs-hud, .rs-play .cf-bottom, .rs-play .cf-field { animation: none !important; }
 }
+
+/* A full jar says so. */
+.cf-tile-big.full { color: #b8440a; }
+.cf-tile-big i { display: inline-block; margin-left: 6px; padding: 2px 7px 3px; border-radius: 999px; background: #e2372b; color: #fff; font: 400 12px/1 var(--display); font-style: normal; vertical-align: middle; letter-spacing: 0.03em; }

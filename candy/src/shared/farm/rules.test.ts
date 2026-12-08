@@ -254,3 +254,19 @@ test('an empty road brings the next van within ten seconds (after the first van 
   g.nextTruckAt = at(55);
   assert.equal(applyAll(g, [{ t: 'tick', dt: 1, at: at(1) }]).farm.nextTruckAt, at(55));
 });
+
+test('a jar holds only so much: candy picked when it is full is sold to the Co-op at once', () => {
+  const f = newFarm('jar', T0);
+  f.stats.delivered = 1;
+  f.pantry = { lollipop: 5 };
+  f.coins = 0;
+  f.plots[0] = { x: 0, y: 0, candy: 'lollipop', stage: 'growing', readyAt: at(-1) };
+  f.plots[1] = { x: 1, y: 0, candy: 'lollipop', stage: 'growing', readyAt: at(-1) };
+  const r = applyAll(f, [
+    { t: 'harvest', i: 0, at: at(1) },
+    { t: 'harvest', i: 1, at: at(2) },
+  ]);
+  assert.equal(r.farm.pantry.lollipop, 6, 'a level 1 jar holds 6');
+  assert.equal(r.farm.coins, 2, 'the seventh lollipop went to the Co-op for half its price');
+  assert.ok(r.events.some((e) => e.e === 'soldCoop' && e.full && e.n === 1));
+});

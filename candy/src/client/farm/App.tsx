@@ -12,6 +12,7 @@ import {
   LEVEL_XP,
   plotPrice,
   type CandyId,
+  jarSize,
 } from "../../shared/farm/candies";
 import {
   canFill,
@@ -223,7 +224,7 @@ export const App = () => {
         if (e.e === "truckLeft") setMissedOne(true);
         if (e.e === "levelUp") setLevelUp(e.level);
         if (e.e === "soldCoop") {
-          toast("Sold to the Candy Co-op", "good", { icon: <CandyArt c={e.c} size={28} />, coins: e.coins });
+          toast(e.full ? "Jar full! Extra sold to the Co-op" : "Sold to the Candy Co-op", "good", { icon: <CandyArt c={e.c} size={28} />, coins: e.coins });
           sfx("coins");
           setCoinBump((n) => n + 1);
         }
@@ -682,7 +683,7 @@ const PantrySheet = ({ farm, sell }: { farm: Farm; sell: () => void }) => {
           Buy 1
         </TileBuy>
       </div>
-      <p className="cf-sub">Candy in here never melts. Vans are loaded from here.</p>
+      <p className="cf-sub">Vans are loaded from here. Each jar holds {jarSize(level(farm))}: extra candy you pick is sold to the Co-op.</p>
       <div className="cf-tiles">
         {rows.map((c) => {
           const n = farm.pantry[c.id] ?? 0;
@@ -696,7 +697,10 @@ const PantrySheet = ({ farm, sell }: { farm: Farm; sell: () => void }) => {
               <span className="cf-tile-art">
                 <CandyArt c={c.id} size={54} />
               </span>
-              <b className="cf-tile-big">×{n}</b>
+              <b className={`cf-tile-big ${n >= jarSize(level(farm)) ? "full" : ""}`}>
+                ×{n}
+                {n >= jarSize(level(farm)) && <i>Full</i>}
+              </b>
               {on ? (
                 <span className="cf-tile-acts" onClick={(e) => e.stopPropagation()}>
                   <button type="button" className="cf-tile-buy" onClick={sell}>
