@@ -1181,3 +1181,43 @@ button:disabled:active { translate: none !important; }
 /* The tag's pointer is only the triangle below the tag, so it never sits over the patience bar; it takes the tag's edge colour when the van is angry. */
 .cf-tag::after { clip-path: polygon(100% 0, 100% 100%, 0 100%); }
 .cf-slot.m-angry .cf-tag::after { border-color: #7a1a12; }
+
+/* ---- Van tags that never overlap: the candy on top, the pay (or Load) as a strip underneath, and
+   never wider than the van below. Three kinds of candy wrap onto a second line on a phone. */
+.cf-tag { flex-direction: column; align-items: stretch; gap: 0; padding: 0; max-width: 100%; white-space: normal; overflow: visible; }
+.cf-tag-items { justify-content: center; flex-wrap: wrap; gap: 2px 7px; padding: 4px 8px 3px; }
+.cf-tag-items span { white-space: nowrap; }
+.cf-tag-pay { justify-content: center; gap: 3px; padding: 1px 8px 6px; border-left: 0; border-top: 2px solid rgba(46, 28, 16, 0.14); font: 400 13px/1.2 var(--display); color: #8a5a12; }
+.cf-slot.ready .cf-tag-pay { border-top-color: rgba(255, 255, 255, 0.35); color: #fff; font-size: 15px; letter-spacing: 0.02em; -webkit-text-stroke: 3px #1f6e14; paint-order: stroke fill; }
+.cf-patience { left: 7px; right: 7px; bottom: 2px; }
+.cf-more { display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+.cf-more b { font: 400 15px/1 var(--display); }
+.cf-more.ready { background: linear-gradient(#86e06c, var(--good)); border-color: #1f6e14; color: #fff; animation: cf-more-nudge 1.2s ease-in-out infinite; }
+@keyframes cf-more-nudge { 0%, 100% { translate: 0 0; } 50% { translate: 0 -3px; } }
+@media (prefers-reduced-motion: reduce) { .cf-more.ready { animation: none; } }
+/* The taller tags need the hint and Granny's words a little higher, so nothing sits on a tag. */
+.cf-hint { bottom: calc(184px + env(safe-area-inset-bottom)); }
+.cf-say { bottom: calc(184px + env(safe-area-inset-bottom)); }
+@media (max-width: 559px) {
+  .cf-hint { bottom: calc(170px + env(safe-area-inset-bottom)); }
+  .cf-say { bottom: calc(170px + env(safe-area-inset-bottom)); }
+}
+/* On a green (ready) tag the counts are white with a dark green edge, so they read at a glance. */
+.cf-slot.ready .cf-tag-items span { color: #fff; -webkit-text-stroke: 2.5px #1f6e14; paint-order: stroke fill; font-family: var(--display); font-weight: 400; font-size: 14px; }
+
+/* Granny's first tour: the shops, the bell and the Rush wait (dimmed, not tappable) until the first
+   van is loaded, so a new player has one thing to do at a time. */
+.cf.touring .cf-menu, .cf.touring .cf-bell { opacity: 0.38; filter: saturate(0.5); pointer-events: none; transition: opacity 0.3s; }
+.cf.touring .cf-menu .cf-badge { display: none; }
+
+/* What comes with unlocking a candy, under its button. */
+.cf-tile-gift { margin-top: 4px; font: 700 12px/1.1 var(--ui); color: #2f7d1f; }
+.cf-tile .cf-tile-buy + .cf-tile-buy { margin-top: 4px; min-height: 28px; font-size: 13px; }
+
+/* What Granny points at in the menu pulses with a ring. */
+.guide-rush .cf-menu-rush, .guide-pantry .cf-menu > button:nth-child(2), .guide-seeds .cf-menu > button:nth-child(1) { outline: 3px solid var(--act); outline-offset: 2px; border-radius: 16px; animation: focus-ring 1.1s ease-out infinite; }
+
+/* A plot that is out of seeds: its bubble carries the price of a small bag (one tap buys and sows). */
+.b3.act.seed.buy { border-color: #b8780a; background: linear-gradient(#fffdf0, #ffe9a8); }
+.b3.act.seed.buy::after { background: #ffe9a8; border-color: #b8780a; }
+.b3-price { position: absolute; z-index: 2; right: -14px; top: -9px; display: inline-flex; align-items: center; gap: 1px; padding: 1px 6px 2px 3px; border-radius: 999px; background: linear-gradient(#ffe08f, #ffc04a); border: 2px solid #8a5a12; color: #5a3415; font: 400 13px/1 var(--display); font-style: normal; box-shadow: 0 2px 0 rgba(90, 52, 21, 0.45); }

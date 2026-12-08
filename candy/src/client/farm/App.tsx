@@ -93,7 +93,11 @@ export const App = () => {
   const [pantryIn, setPantryIn] = useState({ k: 0, n: 0 });
   const [rush, setRush] = useState(params.get('rush') === 'result');
   const [rushPlaying, setRushPlaying] = useState(false);
-  const [market, setMarket] = useState(() => { const k = params.get('sheet'); return k === 'stall' || k === 'market'; });
+  // The market: closed, open on My stall, or open on the Buy tab at one candy (from a van's Buy button).
+  const [market, setMarket] = useState<false | true | { buy: CandyId }>(() => {
+    const k = params.get("sheet");
+    return k === "stall" || k === "market";
+  });
   const [introDone, setIntroDone] = useState(false);
   const [entering, setEntering] = useState(false);
   const [modelsReady, setModelsReady] = useState(false);
@@ -147,9 +151,11 @@ export const App = () => {
   }, [ready]);
   const guide = useGuide(farm);
   const tour = guide.on && farm ? guideStep(farm, now, sheet?.k === "truck") : null;
+  // Granny's first tour (until the first van is loaded): the shops and the land for sale wait their turn.
+  const touring = !!tour && !tour.done;
   const [levelUp, setLevelUp] = useState<number | null>(null);
   const [missedOne, setMissedOne] = useState(false);
-  const tips = useTips(farm ? { farm, rushDone: !!today?.result, missedOne, levelUp } : null, guide.on);
+  const tips = useTips(farm ? { farm, rushDone: !!today?.result, missedOne, levelUp } : null, guide.on, now);
   const step = tour ?? tips.step;
   const [awaySeen, setAwaySeen] = useState(false);
   // A neighbour watered one of your plots while you are playing: say who.
@@ -243,7 +249,7 @@ export const App = () => {
 
   return (
     <>
-    <div className={`cf ${entering ? "entering" : ""} ${farm.basket.length ? "has-basket" : ""} ${step && introDone && !away && !sheet && !rush && !market ? "guide-on" : ""} ${step?.focus && "ui" in step.focus ? `guide-${step.focus.ui}` : ""}`}>
+    <div className={`cf ${entering ? "entering" : ""} ${touring ? "touring" : ""} ${farm.basket.length ? "has-basket" : ""} ${step && introDone && !away && !sheet && !rush && !market ? "guide-on" : ""} ${step?.focus && "ui" in step.focus ? `guide-${step.focus.ui}` : ""}`}>
       <header className="cf-hud">
         <div className="cf-hud-l">
           <Level farm={farm} say={toast} />
@@ -295,10 +301,10 @@ export const App = () => {
         </nav>
 
       {/* The Daily Rush has its own field; while it is being played the farm's field is put away. */}
-      {!rushPlaying && <Field st={store} farm={farm} now={now} pops={pops} onSheet={setSheet} glide={entering} focus={step?.focus && "plot" in step.focus ? step.focus.plot : null} lane={step && introDone && !away ? 104 : 0} />}
+      {!rushPlaying && <Field st={store} farm={farm} now={now} pops={pops} onSheet={setSheet} glide={entering} focus={step?.focus && "plot" in step.focus ? step.focus.plot : null} lane={step && introDone && !away ? 104 : 0} calm={touring} />}
 
       {step ? (
-        introDone && !away && !sheet && !rush && !market && <Guide step={step} finish={tour ? guide.finish : tips.dismiss} ok={tour ? "Thanks, Granny!" : "Got it"} />
+        introDone && !away && !sheet && !rush && !market && <Guide step={step} finish={tour ? () => { guide.finish(); tips.rest(); } : tips.dismiss} ok={tour ? "Thanks, Granny!" : "Got it"} />
       ) : (
         <Hint farm={farm} now={now} />
       )}
@@ -323,7 +329,7 @@ export const App = () => {
       </div>
       {banner && <div className="cf-banner">{banner}</div>}
       {introDone && away && <AwayCard s={away} close={() => setAwaySeen(true)} />}
-      {market && <Market farm={farm} toast={toast} close={() => setMarket(false)} />}
+      {market && <Market farm={farm} toast={toast} close={() => setMarket(false)} buy={market === true ? null : market.buy} />}
       {rush && (
         <Rush
           today={today}
@@ -351,7 +357,15 @@ export const App = () => {
               </button>
             </header>
             <div className="cf-win-b">
-            {sheet.k === "seeds" && <SeedsSheet farm={farm} />}
+            {sheet.k === "seeds" && (
+              <SeedsSheet
+                farm={farm}
+                unlocked={(c) => {
+                  setSheet(null);
+                  toast(`${CANDY[c].name} unlocked: a new plot and 3 seeds!`, "good", { icon: <CandyArt c={c} size={28} /> });
+                }}
+              />
+            )}
             {sheet.k === "pantry" && <PantrySheet farm={farm} sell={() => { setSheet(null); setMarket(true); }} />}
             {sheet.k === "news" && <NewsSheet farm={farm} />}
             {sheet.k === "truck" && (
@@ -360,9 +374,9 @@ export const App = () => {
                 farm={farm}
                 id={sheet.id}
                 close={() => setSheet(null)}
-                shop={() => {
+                shop={(c) => {
                   setSheet(null);
-                  setMarket(true);
+                  setMarket({ buy: c });
                 }}
                 show={(id) => setSheet({ k: "truck", id })}
               />
@@ -373,6 +387,7 @@ export const App = () => {
                 i={sheet.i}
                 now={now}
                 close={() => setSheet(null)}
+                pantry={() => setSheet({ k: "pantry" })}
               />
             )}
             {sheet.k === "buy" && (
@@ -563,7 +578,7 @@ const Facts = ({ c, words }: { c: CandyId; words?: boolean }) => (
   </span>
 );
 
-const SeedsSheet = ({ farm }: { farm: Farm }) => {
+const SeedsSheet = ({ farm, unlocked }: { farm: Farm; /** A candy was just unlocked: show the farm. */ unlocked: (c: CandyId) => void }) => {
   const lv = level(farm);
   // Every candy is on show from the start: the ones still locked say which level opens them.
   return (
@@ -583,9 +598,17 @@ const SeedsSheet = ({ farm }: { farm: Farm }) => {
               <b>{c.name}</b>
               <Facts c={c.id} words />
               {open ? (
-                <TileBuy cost={c.seed * 5} coins={farm.coins} onClick={() => store.act({ t: "buySeeds", c: c.id, n: 5 })}>
-                  Buy 5
-                </TileBuy>
+                <>
+                  <TileBuy cost={c.seed * 5} coins={farm.coins} onClick={() => store.act({ t: "buySeeds", c: c.id, n: 5 })}>
+                    Buy 5
+                  </TileBuy>
+                  {/* A big bag once the farm is big enough to use one: fewer trips to the shop. */}
+                  {farm.plots.length >= 8 && farm.coins >= c.seed * 20 && (
+                    <TileBuy alt cost={c.seed * 20} coins={farm.coins} onClick={() => store.act({ t: "buySeeds", c: c.id, n: 20 })}>
+                      Buy 20
+                    </TileBuy>
+                  )}
+                </>
               ) : reach ? (
                 <TileBuy
                   cost={c.unlock}
@@ -593,6 +616,7 @@ const SeedsSheet = ({ farm }: { farm: Farm }) => {
                   onClick={() => {
                     store.act({ t: "unlock", c: c.id });
                     sfx("ching");
+                    unlocked(c.id);
                   }}
                 >
                   Unlock
@@ -600,6 +624,7 @@ const SeedsSheet = ({ farm }: { farm: Farm }) => {
               ) : (
                 <span className="cf-tile-lv">Reach level {c.level}</span>
               )}
+              {!open && reach && <small className="cf-tile-gift">+ a plot and 3 seeds</small>}
             </div>
           );
         })}
@@ -609,8 +634,8 @@ const SeedsSheet = ({ farm }: { farm: Farm }) => {
 };
 
 /** The buy button on a tile: what you get and the price, or how much is missing. */
-const TileBuy = ({ cost, coins, onClick, children }: { cost: number; coins: number; onClick: () => void; children: ReactNode }) => (
-  <button type="button" className={`cf-tile-buy ${coins >= cost ? "" : "short"}`} disabled={coins < cost} onClick={onClick}>
+const TileBuy = ({ cost, coins, onClick, children, alt = false }: { cost: number; coins: number; onClick: () => void; children: ReactNode; alt?: boolean }) => (
+  <button type="button" className={`cf-tile-buy ${alt ? "alt" : ""} ${coins >= cost ? "" : "short"}`} disabled={coins < cost} onClick={onClick}>
     {children}
     <span>
       <Coin size={14} />
@@ -641,6 +666,9 @@ const PantrySheet = ({ farm, sell }: { farm: Farm; sell: () => void }) => {
         {rows.map((c) => {
           const n = farm.pantry[c.id] ?? 0;
           const on = open === c.id;
+          // What the waiting vans ask for stays in the jar: only the spare candy is sold (all of it if none is spare).
+          const asked = Math.min(n, farm.trucks.reduce((k, t) => k + (t.items.find((it) => it.c === c.id)?.q ?? 0), 0));
+          const out = n - asked > 0 ? n - asked : n;
           return (
             <div key={c.id} className={`cf-tile jar ${on ? "on" : ""}`} onClick={() => setOpen(on ? null : c.id)}>
               <b>{c.name}</b>
@@ -653,13 +681,14 @@ const PantrySheet = ({ farm, sell }: { farm: Farm; sell: () => void }) => {
                   <button type="button" className="cf-tile-buy" onClick={sell}>
                     To my stall
                   </button>
-                  <button type="button" className="cf-tile-buy alt" title="The Candy Co-op buys it at half price" onClick={() => store.act({ t: "sellCoop", c: c.id, n })}>
-                    Sell now
+                  <button type="button" className="cf-tile-buy alt" title="The Candy Co-op buys it at half price" onClick={() => store.act({ t: "sellCoop", c: c.id, n: out })}>
+                    Sell {out}
                     <span>
                       <Coin size={13} />
-                      {n * coopPrice(farm.mult, c.id)}
+                      {out * coopPrice(farm.mult, c.id)}
                     </span>
                   </button>
+                  {asked > 0 && out < n && <small className="cf-tile-gift">{asked} kept for vans</small>}
                 </span>
               ) : (
                 <span className="cf-tile-buy alt">Sell</span>
@@ -678,17 +707,22 @@ const PlotSheet = ({
   i,
   now,
   close,
+  pantry,
 }: {
   farm: Farm;
   i: number;
   now: number;
   close: () => void;
+  pantry: () => void;
 }) => {
   const p = farm.plots[i];
   if (!p) return null;
   const c = CANDY[p.candy];
   const seeds = farm.seeds[p.candy] ?? 0;
   const ripe = isRipe(p, now);
+  // A bag of five, or as many as the coins stretch to; the plot is sown straight away.
+  const pack = Math.min(5, Math.floor(farm.coins / c.seed));
+  const spare = CANDIES.some((k) => (farm.pantry[k.id] ?? 0) > 0);
   return (
     <>
       <div className="cf-plothead">
@@ -709,9 +743,30 @@ const PlotSheet = ({
       </div>
       {p.stage === "empty" && (
         <>
-          <button type="button" className="cf-wide cf-primary" disabled={farm.coins < c.seed * 5} onClick={() => store.act({ t: "buySeeds", c: p.candy, n: 5 })}>
-            Buy 5 seeds <Coin size={16} /> {c.seed * 5}
-          </button>
+          {pack >= 1 ? (
+            <button
+              type="button"
+              className="cf-wide cf-primary"
+              onClick={() => {
+                store.act({ t: "buySeeds", c: p.candy, n: pack });
+                if (!seeds) {
+                  store.act({ t: "plant", i });
+                  close();
+                }
+              }}
+            >
+              Buy {count(pack, "seed")} <Coin size={16} /> {c.seed * pack}
+            </button>
+          ) : (
+            <>
+              <p className="cf-sub">Not enough coins for seeds.{spare ? " Sell some candy from your pantry." : " Load a van or play the Daily Rush to earn some."}</p>
+              {spare && (
+                <button type="button" className="cf-wide cf-primary" onClick={pantry}>
+                  <MenuIcon name="pantry" size={24} /> Sell candy for coins
+                </button>
+              )}
+            </>
+          )}
         </>
       )}
       {(p.stage === "dry" || (p.stage === "growing" && !ripe)) && !p.fert && (
@@ -749,7 +804,7 @@ const BuySheet = ({
   const short = farm.coins < price;
   return (
     <>
-      <p className="cf-sub">Pick the candy this plot will grow. It keeps it for good.</p>
+      <p className="cf-sub">Pick the candy this plot will grow. It keeps it for good, and 2 seeds come with it.</p>
       <div className="cf-tiles small picks">
         {CANDIES.map(({ id, level: lv }) => {
           // Every candy is on show; the ones not unlocked yet say which level opens them.

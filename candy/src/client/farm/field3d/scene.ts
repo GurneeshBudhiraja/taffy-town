@@ -28,6 +28,8 @@ const CAM_DIR = new THREE.Vector3(1, 0, 1).normalize(); // the camera sits on th
 const FACE_CAM = Math.atan2(CAM_DIR.x, CAM_DIR.z);
 const PITCH = THREE.MathUtils.degToRad(50);
 const DIST_MIN = 6;
+const HOME_AFTER_MS = 3500; // after the player moves the view, it glides back to show the whole farm
+const TILE_MAX_PX = 176; // the most one plot's side may measure across the screen when the farm is framed
 const DIST_MAX = 40;
 
 const C = (hex: string) => new THREE.Color(hex);
@@ -408,7 +410,6 @@ export class FarmScene {
           const n = t.node;
           n.scale.y = 0.5;
           this.animate(420, (q) => (n.scale.y = 0.5 + 0.5 * backOut(q)));
-          this.lookToward(p.x * S, p.y * S);
         }
       }
       const want = p.stage === 'empty' ? null : p.candy;
@@ -450,7 +451,10 @@ export class FarmScene {
     if (changed) {
       this.refreshBounds(build);
       this.scatterGrass();
-      if (first) this.fit(build && sale);
+      // The first time the farm is framed where it stands; after that (a plot bought, a candy
+      // unlocked, the lot for sale appearing) the view glides to show all of it again.
+      if (first) this.fit(build);
+      else this.glideToFit(700);
     }
   }
 
@@ -663,7 +667,7 @@ export class FarmScene {
     if (!this.framed) return { l: 0, r: 0, t: 50, b: 20 };
     const narrow = this.w < 560;
     // The bottom keeps a lane clear above the vans' order tags, for hints and Granny's words.
-    return { l: narrow ? 62 : 78, r: 12, t: 56, b: (narrow ? 166 : 190) + this.lane };
+    return { l: narrow ? 62 : 78, r: 12, t: 56, b: (narrow ? 186 : 210) + this.lane };
   }
 
   /** Frames the beds, and the lot for sale, so they sit whole between the menu, the top row and the vans. */
@@ -706,7 +710,12 @@ export class FarmScene {
         b = Math.min(b, this.v.y);
         t = Math.max(t, this.v.y);
       }
-      const fill = Math.max((r - l) / 2 / roomX, (t - b) / 2 / roomY);
+      // On a big window a small farm is not blown up to fill it: a plot is never drawn wider than
+      // about 250 px, so the farm keeps the look it has in the post's own window.
+      const a0 = this.v.copy(this.target).project(this.camera).x;
+      const a1 = this.v.copy(this.target).addScaledVector(across, S).project(this.camera).x;
+      const tilePx = (Math.abs(a1 - a0) / 2) * this.w;
+      const fill = Math.max((r - l) / 2 / roomX, (t - b) / 2 / roomY, tilePx / TILE_MAX_PX);
       this.dist = THREE.MathUtils.clamp(this.dist * fill, DIST_MIN, DIST_MAX);
       // How much ground one unit of the camera's -1..1 space covers at the target, about.
       const span = this.dist * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
@@ -724,12 +733,28 @@ export class FarmScene {
   setLane(px: number): void {
     if (px === this.lane) return;
     this.lane = px;
+    this.glideToFit(600);
+  }
+
+  /** Glides from wherever the view is to the framing that shows the whole farm. */
+  private glideToFit(ms: number): void {
     if (!this.farm) return;
     const from = { d: this.dist, t: this.target.clone(), o: this.offset.clone() };
     this.fit(this.built);
     const to = { d: this.dist, t: this.target.clone(), o: this.offset.clone() };
+    this.homeAt = 0;
+    if (from.t.distanceTo(to.t) < 0.02 && Math.abs(from.d - to.d) < 0.02 && from.o.distanceTo(to.o) < 0.5) return;
+    const token = ++this.viewAnim;
     const ease = (k: number) => 1 - Math.pow(1 - k, 3);
-    this.animate(600, (k) => {
+    // Start from where the view was (fit() has already jumped to the end).
+    this.dist = from.d;
+    this.target.copy(from.t);
+    this.offset.copy(from.o);
+    this.applyOffset();
+    this.place();
+    this.animate(ms, (k) => {
+      // A finger took the land meanwhile: leave it be (it comes home again once it is let go).
+      if (token !== this.viewAnim) return;
       const e = ease(k);
       this.dist = from.d + (to.d - from.d) * e;
       this.target.lerpVectors(from.t, to.t, e);
@@ -738,6 +763,9 @@ export class FarmScene {
       this.place();
     });
   }
+  private viewAnim = 0;
+  /** When to bring the view home after the player has moved it (0 = it is home). */
+  private homeAt = 0;
 
   private place(): void {
     this.dist = THREE.MathUtils.clamp(this.dist, DIST_MIN, DIST_MAX * 2);
@@ -788,6 +816,12 @@ export class FarmScene {
     if (!p) return;
     this.target.add(this.panAnchor.clone().sub(p).setY(0));
     this.place();
+    this.moved();
+  }
+  /** The player moved or zoomed the view by hand. */
+  private moved(): void {
+    this.viewAnim++;
+    this.homeAt = performance.now() + HOME_AFTER_MS;
   }
   /** Where the middle of plot (x, y) is on the page. */
   plotOnScreen(x: number, y: number): { x: number; y: number } {
@@ -795,17 +829,6 @@ export class FarmScene {
     this.v.set(x * S, OWN_TOP, y * S).project(this.camera);
     return { x: r.left + ((this.v.x + 1) / 2) * this.w, y: r.top + ((1 - this.v.y) / 2) * this.h };
   }
-  /** Glides the camera part of the way toward a point (a newly bought plot), so it is in view. */
-  private lookToward(x: number, z: number): void {
-    const from = this.target.clone();
-    const to = new THREE.Vector3((from.x + x) / 2, 0, (from.z + z) / 2);
-    const ease = (k: number) => 1 - Math.pow(1 - k, 3);
-    this.animate(700, (k) => {
-      this.target.lerpVectors(from, to, ease(k));
-      this.place();
-    });
-  }
-
   /** The opening move: start high and far, then settle on the farm. */
   glideIn(ms = 1300): void {
     const end = this.dist;
@@ -823,6 +846,7 @@ export class FarmScene {
   setZoom(d: number): void {
     this.dist = THREE.MathUtils.clamp(d, DIST_MIN, DIST_MAX);
     this.place();
+    this.moved();
   }
 
   // ---------------------------------------------------------------- picking
@@ -866,6 +890,8 @@ export class FarmScene {
   private loop = (): void => {
     this.raf = requestAnimationFrame(this.loop);
     const pnow = performance.now();
+    if (this.homeAt && pnow >= this.homeAt && this.built) this.glideToFit(800);
+    else if (this.homeAt && pnow >= this.homeAt) this.homeAt = 0;
     const now = this.now();
     const t = pnow / 1000;
     this.anims = this.anims.filter((a) => {

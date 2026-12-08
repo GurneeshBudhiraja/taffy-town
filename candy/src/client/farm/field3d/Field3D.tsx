@@ -6,7 +6,7 @@
 // In a Daily Rush the land hardly moves, so any drag that starts on a plot is a swipe.
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode, type RefObject, type WheelEvent } from 'react';
 import { isRipe, type Farm } from '../../../shared/farm/rules';
-import { plotPrice } from '../../../shared/farm/candies';
+import { CANDY, plotPrice } from '../../../shared/farm/candies';
 import { CandyArt, Coin, Drop, MenuIcon } from '../art';
 import type { Pop, Sheet } from '../App';
 import type { FarmLike } from '../store';
@@ -16,6 +16,9 @@ import { loadModels } from './models';
 import { FarmScene, growth } from './scene';
 
 const STATS = new URLSearchParams(location.search).has('stats');
+// Playtests (game.html?probe): where each plot is on screen and what a tap on it would do, for the
+// test player in tools/playtest. Nothing is added to the page without the flag.
+const PROBE = new URLSearchParams(location.search).has('probe');
 type Tool = 'plant' | 'water' | 'harvest';
 
 export const Field = ({
@@ -29,6 +32,7 @@ export const Field = ({
   readOnly = false,
   onPlotTap,
   lane = 0,
+  calm = false,
 }: {
   st: FarmLike;
   farm: Farm;
@@ -45,6 +49,8 @@ export const Field = ({
   onPlotTap?: (i: number) => void;
   /** Extra room (px) to keep clear above the vans while Granny talks there. */
   lane?: number;
+  /** Granny's first tour: nothing to buy or boost is shown yet, so the screen has one thing to do. */
+  calm?: boolean;
 }) => {
   const box = useRef<HTMLDivElement>(null);
   const trailCv = useRef<HTMLCanvasElement>(null);
@@ -78,8 +84,15 @@ export const Field = ({
   }, [fs]);
 
   useEffect(() => {
-    scene?.setFarm(farm, build, !readOnly);
-  }, [scene, farm, build, readOnly]);
+    if (!PROBE || !scene) return;
+    Object.assign(window, {
+      __plots: () => fs.farm.plots.map((p, i) => ({ i, candy: p.candy, stage: p.stage, tool: toolFor(fs.farm, p, fs.now()), ...scene.plotOnScreen(p.x, p.y) })),
+    });
+  }, [scene, fs]);
+
+  useEffect(() => {
+    scene?.setFarm(farm, build, !readOnly && !calm);
+  }, [scene, farm, build, readOnly, calm]);
 
   useEffect(() => {
     scene?.setLane(lane);
@@ -109,6 +122,19 @@ export const Field = ({
     off: { x: number; y: number };
   }>({ pts: new Map(), mode: 'none', start: { x: 0, y: 0 }, plot: null, frontier: null, tool: null, done: new Set(), timer: null, pinch0: 0, zoom0: 15, longFired: false, last: null, off: { x: 0, y: 0 } });
 
+  /** Seeds in the bag a bare, seedless plot offers: five, or as many as the coins stretch to (0 = none). */
+  const bagFor = (f: Farm, i: number): number => {
+    const p = f.plots[i];
+    if (!build || readOnly || !p || p.stage !== 'empty' || (f.seeds[p.candy] ?? 0) > 0) return 0;
+    return Math.min(5, Math.floor(f.coins / CANDY[p.candy].seed));
+  };
+  /** One tap on a plot that is out of seeds buys a small bag and sows it. */
+  const quickBuy = (i: number): boolean => {
+    const n = bagFor(fs.farm, i);
+    if (n < 1) return false;
+    fs.act({ t: 'buySeeds', c: fs.farm.plots[i]!.candy, n });
+    return doTool(i, 'plant');
+  };
   const doTool = (i: number, tool: Tool): boolean => {
     const f = fs.farm;
     const p = f.plots[i];
@@ -192,6 +218,12 @@ export const Field = ({
     const hit = scene.pick(e.clientX, e.clientY);
     st.plot = hit && 'plot' in hit ? hit.plot : null;
     st.frontier = hit && 'frontier' in hit ? hit.frontier : null;
+    // A press on a seedless plot's bubble means that plot, whatever land shows through behind the bubble.
+    const owner = build ? seedlessAt(e.clientX, e.clientY) : null;
+    if (owner !== null) {
+      st.plot = owner;
+      st.frontier = null;
+    }
     st.mode = st.plot !== null ? 'press' : 'pan';
     st.tool = null;
     const handle = build ? bubbleAt(e.clientX, e.clientY) : null;
@@ -278,7 +310,7 @@ export const Field = ({
     if (st.mode === 'press' && !st.longFired && st.plot !== null) {
       // A tap: do the plot's next step, or open its card to explain why it cannot be done.
       if (st.tool) doTool(st.plot, st.tool);
-      else onSheet({ k: 'plot', i: st.plot });
+      else if (!quickBuy(st.plot)) onSheet({ k: 'plot', i: st.plot });
     } else if (readOnly && st.mode === 'pan' && st.plot !== null && tap) {
       onPlotTap?.(st.plot);
     } else if (st.mode === 'pan' && st.frontier && tap) {
@@ -325,6 +357,18 @@ export const Field = ({
     return null;
   };
 
+  /** The plot whose "out of seeds" bubble is under a finger, if any. */
+  const seedlessAt = (cx: number, cy: number): number | null => {
+    for (const el of overlay.current?.querySelectorAll<HTMLElement>('.b3.seed.buy, .b3.seed.none') ?? []) {
+      const r = el.getBoundingClientRect();
+      if (cx < r.left - 6 || cx > r.right + 6 || cy < r.top - 6 || cy > r.bottom + 6) continue;
+      const a = el.closest<HTMLElement>('[data-a]')?.dataset.a;
+      const i = fs.farm.plots.findIndex((p) => `${p.x},${p.y}` === a);
+      if (i >= 0) return i;
+    }
+    return null;
+  };
+
   const wheel = (e: WheelEvent) => {
     scene?.setZoom(scene.getZoom() * (1 + e.deltaY * 0.0012));
   };
@@ -347,10 +391,20 @@ export const Field = ({
     } else if (p.stage === 'empty') {
       // Bare soil: the candy this bed grows, with a plus. Greyed when you are out of its seeds.
       const none = (farm.seeds[p.candy] ?? 0) < 1;
+      // Out of seeds: the bubble offers a small bag at its price (one tap buys and sows); it is grey
+      // with a 0 only when there are not even coins for one seed.
+      const bag = none ? bagFor(farm, i) : 0;
       el = (
-        <span className={`b3 act seed ${none ? 'none' : ''}`} data-tool={none ? undefined : 'plant'}>
+        <span className={`b3 act seed ${none ? (bag ? 'buy' : 'none') : ''}`} data-tool={none ? undefined : 'plant'} data-buy={bag ? '' : undefined}>
           <CandyArt c={p.candy} size={28} />
-          <i className="b3-plus">{none ? '0' : '+'}</i>
+          {bag ? (
+            <i className="b3-price">
+              <Coin size={12} />
+              {bag * CANDY[p.candy].seed}
+            </i>
+          ) : (
+            <i className="b3-plus">{none ? '0' : '+'}</i>
+          )}
         </span>
       );
     } else if (p.stage === 'dry') {
@@ -363,7 +417,7 @@ export const Field = ({
       // Growing: the time left over a bar that fills as the candy grows.
       el = (
         <span className={`b3t ${p.fert ? 'fert' : ''}`}>
-          {build && !readOnly && !p.fert && farm.fert > 0 && (p.readyAt ?? now) - now > 3000 && (
+          {build && !readOnly && !calm && !p.fert && farm.fert > 0 && (p.readyAt ?? now) - now > 3000 && (
             <span className="b3-boost" data-boost aria-label="Boost this plot">
               <MenuIcon name="boost" size={24} />
             </span>
@@ -411,7 +465,7 @@ export const Field = ({
       });
   });
   // The one piece of land for sale carries its price.
-  const sale = build && !readOnly ? featuredLand(farm) : null;
+  const sale = build && !readOnly && !calm ? featuredLand(farm) : null;
   if (sale) {
     const price = plotPrice(farm.plots.length + 1);
     labels.push({

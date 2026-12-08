@@ -1,6 +1,7 @@
 // The farm's rules as one pure reducer. The client runs it straight away (so taps feel instant);
 // the server runs the same actions on its own copy and that copy is the truth.
 import { makeRng } from '../core';
+import { nextLot } from './land';
 import { STALL_MAX, STALL_START, coopPrice, slotPrice, todayPrice, type Sale } from './market';
 import { RUSH_GATE, rushPlan } from './rush';
 import {
@@ -139,7 +140,7 @@ export const newFarm = (seed: string, now: number): Farm => {
     unread: 0,
   };
   // The first truck asks for two lollipops: the very first thing a newcomer can grow.
-  f.trucks.push(makeTruck(f, [{ c: 'lollipop', q: 2 }], true));
+  f.trucks.push(makeTruck(f, [{ c: 'lollipop', q: 2 }], true)!);
   f.nextTruckAt = now + truckRules(1).every * 1000;
   return f;
 };
@@ -192,16 +193,43 @@ export const canFill = (f: Farm, t: Truck): boolean => t.items.every((it) => hav
 /** The speed tip a truck would add if filled now. */
 export const tipFor = (t: Truck): number => Math.round(t.pay * TIP_MAX * Math.max(0, t.wait / t.waitMax));
 
-const makeTruck = (f: Farm, fixed?: { c: CandyId; q: number }[], patient = false): Truck => {
+/** With no van waiting, the longest the road stays empty. */
+const EMPTY_ROAD_MS = 10_000;
+
+/** Crates of a candy that the vans already waiting ask for. */
+const queued = (f: Farm, c: CandyId): number => f.trucks.reduce((s, t) => s + (t.items.find((it) => it.c === c)?.q ?? 0), 0);
+const plotsOf = (f: Farm, c: CandyId): number => f.plots.filter((p) => p.candy === c).length;
+
+/** Could the player hand over or grow this candy at all right now? (Not if it needs seeds they cannot pay for.) */
+const inReach = (f: Farm, c: CandyId): boolean =>
+  (f.seeds[c] ?? 0) > 0 || have(f, c) > 0 || f.coins >= CANDY[c].seed || f.plots.some((p) => p.candy === c && p.stage !== 'empty');
+
+/**
+ * How many more crates of a candy a new van may ask for. The farm can only grow so much of a candy in
+ * a few minutes (its plots, and how long the candy takes), and the vans already waiting have claimed
+ * some of that. Candy stored in the pantry makes room for more: a full pantry brings bigger orders.
+ */
+const roomFor = (f: Farm, c: CandyId, lv: number): number => {
+  const horizon = lv <= 3 ? 90 : lv <= 7 ? 150 : 210;
+  const cap = Math.max(1, Math.round((plotsOf(f, c) * horizon) / (CANDY[c].grow + 8)));
+  return cap + Math.min(have(f, c), cap) - queued(f, c);
+};
+
+/** A new van and its order, or null when the farm has no room for another order just now. */
+const makeTruck = (f: Farm, fixed?: { c: CandyId; q: number }[], patient = false): Truck | null => {
   const lv = level(f);
   const r = truckRules(lv);
   const rng = makeRng(`${f.seed}:truck:${f.truckSeq}`);
   let items = fixed;
   if (!items) {
-    // Ask for candy this farm can actually grow: unlocked, and planted in at least one plot. A candy on
-    // more plots is asked for more often (the pool keeps one entry per plot).
+    // Ask for candy this farm can actually grow: unlocked, planted in at least one plot, within the
+    // player's means, and not already asked for by more vans than its plots can keep up with. A candy
+    // on more plots is asked for more often (the pool keeps one entry per plot).
     const grown = f.plots.map((p) => p.candy).filter((c) => f.unlocked.includes(c));
-    const pool = grown.length ? grown : f.unlocked;
+    const room = new Map<CandyId, number>();
+    for (const c of new Set(grown)) room.set(c, inReach(f, c) ? roomFor(f, c, lv) : 0);
+    const pool = grown.filter((c) => (room.get(c) ?? 0) >= 1);
+    if (!pool.length) return null;
     const kinds = Math.min(r.kinds, new Set(pool).size);
     const chosen: CandyId[] = [];
     while (chosen.length < kinds) {
@@ -210,17 +238,27 @@ const makeTruck = (f: Farm, fixed?: { c: CandyId; q: number }[], patient = false
     }
     const total = rng.int(Math.max(r.min, kinds), r.max);
     const q = chosen.map(() => 1);
-    for (let k = kinds; k < total; k++) q[rng.int(0, kinds - 1)]! += 1;
+    for (let k = kinds; k < total; k++) {
+      // One more crate, of a candy that still has room for it.
+      const open = chosen.map((c, i) => i).filter((i) => q[i]! < (room.get(chosen[i]!) ?? 0));
+      if (!open.length) break;
+      q[rng.pick(open)]! += 1;
+    }
     items = chosen.map((c, i) => ({ c, q: q[i]! }));
   }
   const pay = Math.round(items.reduce((s, it) => s + it.q * todayPrice(f.mult, it.c) * TRUCK_MARKUP, 0));
-  // Time to grow the order from scratch: each candy needs as many grow cycles as its crates divided by
-  // the plots it is on (one crate per plot per harvest); the slowest candy sets the pace.
-  const plotsOf = (c: CandyId) => Math.max(1, f.plots.filter((p) => p.candy === c).length);
-  const need = Math.max(...items.map((it) => Math.ceil(it.q / plotsOf(it.c)) * CANDY[it.c].grow));
+  // Time to grow what this order still needs: the crates not already in the pantry, after the vans
+  // ahead of it have had theirs. Each candy needs as many grow cycles as those crates divided by the
+  // plots it is on (one crate per plot per harvest); the slowest candy sets the pace.
+  const need = Math.max(
+    ...items.map((it) => {
+      const short = f.rush ? it.q : Math.max(0, queued(f, it.c) + it.q - have(f, it.c));
+      return Math.ceil(short / Math.max(1, plotsOf(f, it.c))) * CANDY[it.c].grow;
+    }),
+  );
   const qty = items.reduce((s, it) => s + it.q, 0);
   // The very first truck waits a long time: a newcomer is still learning to plant and water.
-  const waitMax = patient ? 240 : Math.max(f.rush ? 30 : 60, Math.round(r.slack * (need + 6 * qty)));
+  const waitMax = patient ? 240 : Math.max(f.rush ? 30 : 75, Math.round(r.slack * (need + 6 * qty)));
   f.truckSeq += 1;
   f.stats.trucks += 1;
   return { id: f.truckSeq, items, pay, wait: waitMax, waitMax };
@@ -234,7 +272,7 @@ const arrive = (f: Farm, now: number, ev: FarmEvent[]): void => {
     const t = (Math.min(now, f.rush.end) - f.rush.start) / 1000;
     while (f.rush.next < plan.trucks.length && plan.trucks[f.rush.next]!.at <= t) {
       if (f.trucks.length < RUSH_GATE) {
-        const truck = makeTruck(f, plan.trucks[f.rush.next]!.items);
+        const truck = makeTruck(f, plan.trucks[f.rush.next]!.items)!;
         f.trucks.push(truck);
         ev.push({ e: 'truckIn', id: truck.id });
       } else f.stats.missed += 1;
@@ -243,11 +281,16 @@ const arrive = (f: Farm, now: number, ev: FarmEvent[]): void => {
     return;
   }
   const every = truckRules(level(f)).every * 1000;
+  // An empty road is dull: once the last van has gone, the next is never more than a few seconds away.
+  // (Not during Granny's first tour, and not while the farm has nothing a van could ask for.)
+  if (!f.trucks.length && f.stats.delivered > 0 && f.nextTruckAt - now > EMPTY_ROAD_MS) f.nextTruckAt = now + EMPTY_ROAD_MS;
   if (now < f.nextTruckAt) return;
   const due = Math.floor((now - f.nextTruckAt) / every) + 1;
   const gate = truckRules(level(f)).gate;
   for (let k = 0; k < due && f.trucks.length < gate; k++) {
     const t = makeTruck(f);
+    // Every candy the farm grows is spoken for: no van this time round.
+    if (!t) break;
     f.trucks.push(t);
     ev.push({ e: 'truckIn', id: t.id });
   }
@@ -451,6 +494,9 @@ export const step = (f: Farm, a: Action, now: number, ev: FarmEvent[]): void => 
       f.coins -= c.unlock;
       f.unlocked.push(a.c);
       f.seeds[a.c] = (f.seeds[a.c] ?? 0) + 3;
+      // A new candy comes with its first plot (plots keep their candy), so it can be sown at once.
+      const lot = nextLot(f.plots);
+      if (lot) f.plots.push({ x: lot.x, y: lot.y, candy: a.c, stage: 'empty' });
       break;
     }
     case 'buyPlot': {
@@ -462,6 +508,8 @@ export const step = (f: Farm, a: Action, now: number, ev: FarmEvent[]): void => 
       if (f.coins < price) return reject(ev, a.t, 'coins');
       f.coins -= price;
       f.plots.push({ x: Math.round(a.x), y: Math.round(a.y), candy: a.c, stage: 'empty' });
+      // Two seeds come with the land, so a plot bought with the last coins is never bare.
+      f.seeds[a.c] = (f.seeds[a.c] ?? 0) + 2;
       break;
     }
     case 'setCandy':

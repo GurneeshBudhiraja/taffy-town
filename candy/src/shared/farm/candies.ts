@@ -46,10 +46,14 @@ export const levelFor = (xp: number): number => {
 
 /** How hard trucks are at a level: how often they come, how many can wait, order size, and slack. */
 export const truckRules = (level: number) => {
+  // A gentle start, then one small step up every level or two: more vans, bigger and more mixed
+  // orders, less patience. No single level turns the game into a wall.
   if (level <= 2) return { every: 60, gate: 3, min: 2, max: 3, kinds: 1, slack: 4 };
-  if (level <= 3) return { every: 60, gate: 3, min: 2, max: 3, kinds: 1, slack: 3 };
-  if (level <= 7) return { every: 45, gate: 4, min: 3, max: 5, kinds: 2, slack: 2 };
-  return { every: 30, gate: 6, min: 4, max: 6, kinds: 3, slack: 1.5 };
+  if (level <= 3) return { every: 55, gate: 3, min: 2, max: 4, kinds: 1, slack: 3 };
+  if (level <= 5) return { every: 45, gate: 4, min: 3, max: 5, kinds: 2, slack: 2.2 };
+  if (level <= 7) return { every: 38, gate: 5, min: 3, max: 6, kinds: 2, slack: 1.8 };
+  if (level <= 9) return { every: 32, gate: 5, min: 4, max: 6, kinds: 3, slack: 1.6 };
+  return { every: 28, gate: 6, min: 4, max: 7, kinds: 3, slack: 1.4 };
 };
 
 /** Seconds a ripe crop waits (only while playing) before it melts into the soil. */

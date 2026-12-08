@@ -13,7 +13,7 @@ const KEY = `cf-guide-done:${username ?? "guest"}`;
 const POSES = { talk: talkUrl, point: pointUrl, cheer: cheerUrl } as const;
 
 /** What she is pointing at: a plot (by index) or a part of the screen. */
-export type Focus = { plot: number } | { ui: "van" | "load" | "rush" } | null;
+export type Focus = { plot: number } | { ui: "van" | "load" | "rush" | "pantry" | "seeds" } | null;
 
 type Step = {
   id: string;
@@ -174,9 +174,22 @@ const TIPS: { id: string; when: (s: TipState) => boolean; say: (s: TipState) => 
     when: (s) => s.levelUp !== null && CANDIES.some((c) => c.level === s.levelUp),
     say: (s) => {
       const c = CANDIES.find((x) => x.level === s.levelUp)!;
-      return `Level ${s.levelUp}! ${c.name} can be unlocked in Seeds now. It sells for more.`;
+      return `Level ${s.levelUp}! ${c.name} can be unlocked in Seeds now. It comes with its own plot.`;
     },
+    focus: { ui: "seeds" },
     pose: "cheer",
+  },
+  {
+    // Out of coins and seeds, with candy sitting in the pantry: say where the coins are.
+    id: "broke",
+    when: (s) => {
+      const f = s.farm;
+      const bare = f.plots.filter((p) => p.stage === "empty" && (f.seeds[p.candy] ?? 0) < 1);
+      return f.stats.delivered > 0 && bare.length > 0 && bare.every((p) => f.coins < CANDY[p.candy].seed) && CANDIES.some((c) => (f.pantry[c.id] ?? 0) > 0);
+    },
+    say: () => "Out of coins for seeds, dear? Open the Pantry and sell a jar of candy. The Co-op always buys.",
+    focus: { ui: "pantry" },
+    pose: "point",
   },
   {
     id: "missed",
@@ -199,6 +212,12 @@ const TIPS: { id: string; when: (s: TipState) => boolean; say: (s: TipState) => 
     pose: "point",
   },
   {
+    id: "swipe",
+    when: (s) => s.farm.plots.length >= 6 && s.farm.stats.harvested >= 10,
+    say: () => "Lots of plots now! Press a plot's bubble and drag it across the others: one swipe sows, waters or picks them all.",
+    pose: "point",
+  },
+  {
     id: "coop",
     when: (s) => CANDIES.some((c) => (s.farm.pantry[c.id] ?? 0) >= 8),
     say: () => "Your pantry is filling up. The Candy Co-op buys extra candy in the Pantry, or list it in your stall.",
@@ -207,14 +226,20 @@ const TIPS: { id: string; when: (s: TipState) => boolean; say: (s: TipState) => 
 ];
 
 /** The first tip that applies now and has not been seen; `dismiss` marks it seen for good. */
-export const useTips = (state: TipState | null, tourOn: boolean) => {
+export const useTips = (state: TipState | null, tourOn: boolean, now: number) => {
   const [seen, setSeen] = useState<string[]>(readSeen);
   // A level-up tip is one per level; the others are once ever.
   const keyOf = (id: string) => (id === "level" && state ? `level${state.levelUp}` : id);
-  const tip = !state || tourOn ? null : (TIPS.find((t) => !seen.includes(keyOf(t.id)) && t.when(state)) ?? null);
+  // One tip at a time, and a breather between them: after one is closed the next waits most of a
+  // minute, so a new player is not stopped again and again. News that cannot wait (a new level, being
+  // out of coins) comes straight away.
+  const [quietUntil, setQuietUntil] = useState(0);
+  const quiet = now < quietUntil;
+  const tip = !state || tourOn ? null : (TIPS.find((t) => !seen.includes(keyOf(t.id)) && t.when(state) && (!quiet || t.id === "level" || t.id === "broke")) ?? null);
   const dismiss = (id: string) => {
     const next = [...seen, id];
     setSeen(next);
+    setQuietUntil(now + 50_000);
     try {
       localStorage.setItem(TIPS_KEY, JSON.stringify(next));
     } catch {
@@ -222,5 +247,5 @@ export const useTips = (state: TipState | null, tourOn: boolean) => {
     }
   };
   const step: Step | null = tip && state ? { id: tip.id, say: tip.say(state), pose: tip.pose, focus: tip.focus ?? null, done: true } : null;
-  return { step, dismiss: () => tip && dismiss(keyOf(tip.id)) };
+  return { step, dismiss: () => tip && dismiss(keyOf(tip.id)), rest: () => setQuietUntil(now + 50_000) };
 };

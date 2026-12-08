@@ -19,10 +19,7 @@ export const demoFarm = (now: number, full = false, plots = 0): Farm => {
     { x: 1, y: 1, candy: 'gumdrop', stage: 'growing', readyAt: now + 6_000 },
     { x: 2, y: 1, candy: 'jellybean', stage: 'empty' },
   ];
-  f.basket = [
-    { c: 'lollipop', f: 0.9 },
-    { c: 'lollipop', f: 0.8 },
-  ];
+  f.basket = [];
   f.trucks = [
     { id: 7, items: [{ c: 'lollipop', q: 2 }], pay: 10, wait: 70, waitMax: 90 },
     { id: 8, items: [{ c: 'gumdrop', q: 3 }, { c: 'cane', q: 1 }], pay: 34, wait: 40, waitMax: 120 },
@@ -48,10 +45,24 @@ export const demoFarm = (now: number, full = false, plots = 0): Farm => {
     f.seeds = Object.fromEntries(CANDIES.map((c, k) => [c.id, k === 3 ? 0 : 3 + k * 7]));
     f.pantry = Object.fromEntries(CANDIES.map((c, k) => [c.id, 2 + k * 13]));
     f.fert = 12;
+    // A busy road late in the game: six vans, orders of up to three candies, some ready, some not.
+    f.pantry.licorice = 0;
+    f.trucks = [
+      { id: 21, items: [{ c: 'lollipop', q: 3 }, { c: 'choco', q: 2 }, { c: 'marsh', q: 1 }], pay: 112, wait: 200, waitMax: 220 },
+      { id: 22, items: [{ c: 'licorice', q: 2 }, { c: 'cane', q: 3 }, { c: 'rock', q: 1 }], pay: 201, wait: 120, waitMax: 300 },
+      { id: 23, items: [{ c: 'gumdrop', q: 4 }, { c: 'jellybean', q: 2 }], pay: 60, wait: 30, waitMax: 140 },
+      { id: 24, items: [{ c: 'caramel', q: 1 }, { c: 'cotton', q: 3 }, { c: 'licorice', q: 2 }], pay: 244, wait: 300, waitMax: 400 },
+      { id: 25, items: [{ c: 'licorice', q: 1 }], pay: 50, wait: 14, waitMax: 150 },
+      { id: 26, items: [{ c: 'rock', q: 2 }, { c: 'marsh', q: 2 }, { c: 'choco', q: 2 }], pay: 238, wait: 380, waitMax: 400 },
+    ];
+    f.truckSeq = 26;
+    f.stats.delivered = 120;
   }
   if (plots > 0) {
     // A farm of any size, grown one plot at a time the way a player's would be (game.html?demo&plots=18).
     f.plots = newFarm('demo', now).plots;
+    // A farm this size has loaded vans before: Granny's first tour is over and land can be bought.
+    f.stats.delivered = 12;
     while (f.plots.length < plots) {
       const lot = nextLot(f.plots);
       if (!lot) break;

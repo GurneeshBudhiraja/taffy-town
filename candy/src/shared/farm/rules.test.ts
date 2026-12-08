@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyAll, newFarm, type Stamped } from './rules';
+import { nextLot } from './land';
+import { applyAll, newFarm, type Farm, type Stamped } from './rules';
 
 const T0 = Date.parse('2026-12-07T10:00:00Z');
 const at = (s: number) => T0 + s * 1000;
@@ -153,4 +154,103 @@ test('a plot keeps the candy it was bought for', () => {
   const { farm, events } = applyAll(f, [{ t: 'setCandy', i: 0, c: other, at: t0 + 1000 }]);
   assert.equal(farm.plots[0]!.candy, was);
   assert.equal(events.some((e) => e.e === 'rejected'), true);
+});
+
+// ---- Van orders that fit the farm, and what comes with a new candy or plot
+
+const late = (): Farm => {
+  const f = newFarm('late', T0);
+  f.xp = 400; // level 9: three kinds of candy per van
+  f.coins = 5000;
+  f.stats.delivered = 50;
+  f.unlocked = ['lollipop', 'gumdrop', 'cane', 'licorice', 'caramel'];
+  f.plots = [
+    { x: 0, y: 0, candy: 'lollipop', stage: 'empty' },
+    { x: 1, y: 0, candy: 'gumdrop', stage: 'empty' },
+    { x: 0, y: 1, candy: 'cane', stage: 'empty' },
+    { x: 1, y: 1, candy: 'licorice', stage: 'empty' },
+    { x: 2, y: 0, candy: 'caramel', stage: 'empty' },
+  ];
+  f.trucks = [];
+  f.nextTruckAt = T0;
+  return f;
+};
+
+test('waiting vans never ask for more slow candy than its plots can keep up with', () => {
+  let f = late();
+  // Two hours of vans arriving with nobody loading them (they give up and others come).
+  for (let s = 1; s <= 7200; s += 1) {
+    f = applyAll(f, [{ t: 'tick', dt: 1, at: at(s) }]).farm;
+    for (const c of ['licorice', 'caramel'] as const) {
+      const asked = f.trucks.reduce((n, t) => n + (t.items.find((it) => it.c === c)?.q ?? 0), 0);
+      assert.ok(asked <= 1, `${asked} ${c} asked for at ${s}s with one plot and none stored`);
+    }
+  }
+  assert.ok(f.stats.trucks > 20);
+});
+
+test('stored candy makes room for bigger orders of it', () => {
+  let f = late();
+  f.pantry = { caramel: 6 };
+  let most = 0;
+  for (let s = 1; s <= 3600; s += 1) {
+    f = applyAll(f, [{ t: 'tick', dt: 1, at: at(s) }]).farm;
+    most = Math.max(most, f.trucks.reduce((n, t) => n + (t.items.find((it) => it.c === 'caramel')?.q ?? 0), 0));
+  }
+  assert.ok(most >= 2, `at most ${most} caramel apples asked for with six stored`);
+});
+
+test('vans do not ask for a candy the player has no seeds, stock or coins for', () => {
+  let f = late();
+  f.coins = 5; // a caramel apple seed costs 18, a licorice seed 10
+  f.seeds = { lollipop: 5, gumdrop: 5, cane: 5 };
+  for (let s = 1; s <= 1800; s += 1) {
+    f = applyAll(f, [{ t: 'tick', dt: 1, at: at(s) }]).farm;
+    for (const t of f.trucks) for (const it of t.items) assert.ok(it.c !== 'caramel' && it.c !== 'licorice', `a van asked for ${it.c}`);
+  }
+});
+
+test('a van whose order is already in the pantry does not wait as long as one that must be grown', () => {
+  const a = late();
+  a.unlocked = ['licorice'];
+  a.plots = [{ x: 0, y: 0, candy: 'licorice', stage: 'empty' }];
+  const b = structuredClone(a);
+  b.pantry = { licorice: 9 };
+  const ta = applyAll(a, [{ t: 'tick', dt: 1, at: at(1) }]).farm.trucks[0]!;
+  const tb = applyAll(b, [{ t: 'tick', dt: 1, at: at(1) }]).farm.trucks[0]!;
+  assert.ok(ta.waitMax > 240, `grown from scratch: waits ${ta.waitMax}s`);
+  assert.ok(tb.waitMax < ta.waitMax);
+  assert.ok(tb.waitMax >= 75);
+});
+
+test('unlocking a candy gives its first plot and three seeds; a bought plot comes with two seeds', () => {
+  const f = newFarm('unlock', T0);
+  f.xp = 30;
+  f.coins = 500;
+  let r = applyAll(f, [{ t: 'unlock', c: 'cane', at: at(1) }]);
+  assert.equal(r.farm.plots.length, 5);
+  assert.equal(r.farm.plots[4]!.candy, 'cane');
+  assert.equal(r.farm.seeds.cane, 3);
+  assert.equal(r.farm.coins, 500 - 40);
+  const lot = nextLot(r.farm.plots)!;
+  r = applyAll(r.farm, [{ t: 'buyPlot', x: lot.x, y: lot.y, c: 'cane', at: at(2) }]);
+  assert.equal(r.farm.plots.length, 6);
+  assert.equal(r.farm.seeds.cane, 5);
+});
+
+test('an empty road brings the next van within ten seconds (after the first van has been loaded)', () => {
+  const f = newFarm('road', T0);
+  f.stats.delivered = 1;
+  f.trucks = [];
+  f.nextTruckAt = at(55);
+  let r = applyAll(f, [{ t: 'tick', dt: 1, at: at(1) }]);
+  assert.equal(r.farm.trucks.length, 0);
+  assert.ok(r.farm.nextTruckAt <= at(11) && r.farm.nextTruckAt > at(1));
+  r = applyAll(r.farm, [{ t: 'tick', dt: 1, at: at(12) }]);
+  assert.equal(r.farm.trucks.length, 1);
+  // During Granny's first tour (nothing loaded yet) the road keeps its own pace.
+  const g = newFarm('tour', T0);
+  g.trucks = [];
+  g.nextTruckAt = at(55);
+  assert.equal(applyAll(g, [{ t: 'tick', dt: 1, at: at(1) }]).farm.nextTruckAt, at(55));
 });

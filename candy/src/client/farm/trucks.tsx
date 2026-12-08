@@ -153,8 +153,13 @@ export const Bay = ({
   const room = width > 0 ? fits(guide) : 1;
   const gate = truckRules(level(farm)).gate;
   const next = farm.trucks.length < gate && !farm.rush ? farm.nextTruckAt - now : null;
-  const shown = farm.trucks.slice(0, room);
-  const more = farm.trucks.length - shown.length;
+  // When more vans wait than fit on screen, the ones on show are the ones that matter now: any that
+  // can be loaded, then those closest to giving up. They keep their arrival order on the road.
+  const urgent = (t: Truck) => (canFill(farm, t) ? -1 : t.wait / t.waitMax);
+  const shown = farm.trucks.length <= room ? farm.trucks : [...farm.trucks].sort((a, b) => urgent(a) - urgent(b) || a.id - b.id).slice(0, room);
+  const hidden = farm.trucks.filter((t) => !shown.includes(t));
+  const more = hidden.length;
+  const moreReady = hidden.some((t) => canFill(farm, t));
   const all = [...shown.map((t) => ({ t, off: null as Leaving | null })), ...leaving.map((x) => ({ t: x.t, off: x }))].sort((a, b) => a.t.id - b.t.id);
 
   return (
@@ -191,7 +196,7 @@ export const Bay = ({
                       );
                     })}
                   </span>
-                  <span className="cf-tag-pay">{ready ? 'Load' : <><Coin size={12} /> {t.pay + tipFor(t)}</>}</span>
+                  <span className="cf-tag-pay">{ready ? 'Load' : <><Coin size={13} /> {t.pay + tipFor(t)}</>}</span>
                   <i className="cf-patience">
                     <b style={{ width: `${pct * 100}%` }} />
                   </i>
@@ -217,8 +222,8 @@ export const Bay = ({
           );
         })}
         {more > 0 && (
-          <button type="button" className="cf-more" onClick={() => onOpen(farm.trucks[shown.length]!.id)}>
-            +{more} waiting
+          <button type="button" className={`cf-more ${moreReady ? 'ready' : ''}`} onClick={() => onOpen((hidden.find((t) => canFill(farm, t)) ?? hidden[0]!).id)}>
+            <b>+{more}</b> {more === 1 ? 'van' : 'vans'}
           </button>
         )}
       </div>

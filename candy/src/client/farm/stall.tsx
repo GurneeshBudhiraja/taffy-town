@@ -80,8 +80,8 @@ const Basket = ({ l, onTap, delay, mine }: { l: Listing | null; onTap: () => voi
 const vansNeed = (farm: Farm, c: CandyId): number => Math.max(0, farm.trucks.reduce((s, t) => s + (t.items.find((it) => it.c === c)?.q ?? 0), 0) - have(farm, c));
 
 /** The Market screen, over the farm: your own stall to sell from, and a board to buy from everyone else. */
-export const Market = ({ farm, close, toast }: { farm: Farm; close: () => void; toast: Toast }) => {
-  const [tab, setTab] = useState<'stall' | 'buy'>('stall');
+export const Market = ({ farm, close, toast, buy = null }: { farm: Farm; close: () => void; toast: Toast; /** Open on the Buy tab at this candy. */ buy?: CandyId | null }) => {
+  const [tab, setTab] = useState<'stall' | 'buy'>(buy ? 'buy' : 'stall');
   const [mine, setMine] = useState<Listing[] | null>(null);
   const [pick, setPick] = useState<Pick | null>(null);
   const [busy, setBusy] = useState(false);
@@ -96,9 +96,12 @@ export const Market = ({ farm, close, toast }: { farm: Farm; close: () => void; 
         .catch(() => setMine([])),
     [],
   );
+  // Fetched when the stall opens, and again whenever a sale comes in while it is open, so the baskets
+  // on the counter never show candy that has already gone.
+  const sold = farm.sales.length + (farm.sales[farm.sales.length - 1]?.at ?? 0);
   useEffect(() => {
     if (!offline) void loadMine();
-  }, [offline, loadMine]);
+  }, [offline, loadMine, sold]);
 
   const listings = mine ?? [];
   const put = async (c: CandyId, q: number, price: number) => {
@@ -134,8 +137,8 @@ export const Market = ({ farm, close, toast }: { farm: Farm; close: () => void; 
       </div>
 
       <header className="mk-top">
-        <button type="button" className="mk-back" onClick={close}>
-          ‹ Farm
+        <button type="button" className="mk-back" onClick={close} aria-label="Back to my farm">
+          <i aria-hidden="true">‹</i> My farm
         </button>
         <h2 className="mk-title">
           <span>{tab === 'stall' ? 'My stall' : 'Buy candy'}</span>
@@ -174,7 +177,7 @@ export const Market = ({ farm, close, toast }: { farm: Farm; close: () => void; 
           </div>
         </div>
       ) : (
-        <Shop farm={farm} toast={toast} offline={offline} />
+        <Shop farm={farm} toast={toast} offline={offline} first={buy} />
       )}
 
       <nav className="mk-tabs" aria-label="Market">
@@ -208,8 +211,8 @@ export const Market = ({ farm, close, toast }: { farm: Farm; close: () => void; 
  * The buying board: a row of candy to pick from across the top, and under it everyone selling that
  * candy, cheapest first, with the Candy Co-op (always in stock, a little dearer) at the end.
  */
-const Shop = ({ farm, toast, offline }: { farm: Farm; toast: Toast; offline: boolean }) => {
-  const [c, setC] = useState<CandyId>(() => CANDIES.find((k) => vansNeed(farm, k.id) > 0)?.id ?? farm.unlocked[0] ?? 'lollipop');
+const Shop = ({ farm, toast, offline, first = null }: { farm: Farm; toast: Toast; offline: boolean; first?: CandyId | null }) => {
+  const [c, setC] = useState<CandyId>(() => first ?? CANDIES.find((k) => vansNeed(farm, k.id) > 0)?.id ?? farm.unlocked[0] ?? 'lollipop');
   // What is on sale, kept with the candy it was fetched for: while another candy loads, nothing stale shows.
   const [got, setGot] = useState<{ c: CandyId; rows: Listing[] } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -280,7 +283,7 @@ const Shop = ({ farm, toast, offline }: { farm: Farm; toast: Toast; offline: boo
                   <span className="mk-item-who">
                     <b>{l.house ? HOUSE_NAME : `u/${l.seller}`}</b>
                     <small>
-                      <Coin size={14} /> {l.price} each{l.house ? ' · always in stock' : ''}
+                      <Coin size={14} /> {l.price} each{l.house ? <i> · always in stock</i> : null}
                     </small>
                   </span>
                   <button type="button" className={`cf-buy ${farm.coins < cost ? 'short' : ''}`} disabled={locked || busy !== null || farm.coins < cost} onClick={() => void buy(l, q)}>
@@ -381,7 +384,7 @@ const Fill = ({ farm, busy, put }: { farm: Farm; busy: boolean; put: (c: CandyId
         </div>
       )}
       <button type="button" className="cf-wide cf-primary" disabled={!c || busy || q < 1 || q > max} onClick={() => c && put(c, q, price)}>
-        Put out · <Coin size={16} /> {q * price}
+        Sell for <Coin size={16} /> {q * price}
       </button>
     </>
   );
