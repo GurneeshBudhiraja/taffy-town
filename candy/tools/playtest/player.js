@@ -218,7 +218,7 @@
           continue;
         }
         // 3. a new candy, when the level allows one and the coins are there (looks every so often, or when Granny says)
-        if (T() - lastSeedsLook > 45 && levelNow() >= 2) {
+        if ((T() - lastSeedsLook > 45 && levelNow() >= 2 && !$('.cf-menu .cf-badge')) || ($('.cf-menu .cf-badge.new') && T() - lastSeedsLook > 8)) {
           lastSeedsLook = T();
           if (await openMenu('Seeds')) {
             const un = $$('.cf-sheet .cf-tile-buy').find((b) => /Unlock/.test(txt(b)) && !b.disabled);
@@ -348,6 +348,9 @@
           }
           continue;
         }
+        // the green "!" on Seeds (a candy can be unlocked): a ten-year-old goes straight for it
+        const seedsBadge = $('.cf-menu .cf-badge.new');
+        if (seedsBadge && seen(seedsBadge) && T() - (window.__lastBadge || 0) > 8) { window.__lastBadge = T(); bump('followedSeedsBadge'); await openMenu('Seeds'); continue; }
         if (rushAsked && !window.__rushDone) { rushAsked = false; say('opens the Daily Rush (Granny pointed at it)'); await press($('.cf-menu-rush'), [1200, 1600]); continue; }
 
         // On the farm: whatever catches the eye, bright things first.

@@ -222,3 +222,36 @@
   .mk-title span { font-size: 18px; padding: 5px 20px 7px; max-width: 38vw; }
   .mk-item-who small i { display: none; }
 }
+
+/* ---- Going to the Market and back, the way the game itself opens: the scene fades in, the top bar
+   slides down, the stall rises, the tabs slide up; leaving plays it backwards. */
+.mk { animation: mk-fade-in 0.3s ease-out both; }
+.mk .mk-top { animation: enter-down 0.5s 0.06s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.mk .mk-body { animation: mk-rise 0.5s 0.1s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.mk .mk-tabs { animation: enter-up 0.55s 0.12s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.mk.leaving { animation: mk-fade-out 0.24s 0.02s ease-in both; pointer-events: none; }
+.mk.leaving .mk-top { animation: mk-leave-up 0.2s ease-in both; }
+.mk.leaving .mk-body { animation: mk-sink 0.2s ease-in both; }
+.mk.leaving .mk-tabs { animation: mk-leave-down 0.2s ease-in both; }
+@keyframes mk-fade-in { from { opacity: 0; } }
+@keyframes mk-fade-out { to { opacity: 0; } }
+@keyframes mk-rise { from { opacity: 0; translate: 0 26px; } }
+@keyframes mk-sink { to { opacity: 0; translate: 0 22px; } }
+@keyframes mk-leave-up { to { opacity: 0; translate: 0 -24px; } }
+@keyframes mk-leave-down { to { opacity: 0; translate: 0 40px; } }
+
+/* My stall and Buy candy share one space; the one in view fades and slides in over the other. Both
+   stay built, so a switch never re-plays the stall's entrance or waits for anything. */
+.mk-body { position: relative; flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.mk-pane { grid-area: 1 / 1; min-width: 0; min-height: 0; opacity: 0; visibility: hidden; pointer-events: none; translate: 0 12px; transition: opacity 0.2s ease, translate 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s 0.24s; }
+.mk-pane.on { opacity: 1; visibility: visible; pointer-events: auto; translate: 0 0; transition: opacity 0.24s 0.04s ease, translate 0.28s 0.04s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s; }
+.mk-pane-shop { display: flex; flex-direction: column; }
+.mk-pane-shop > .mk-shop { flex: 1 1 0; }
+/* Sellers for a candy fade in together; while the first answer is on its way two quiet rows hold the place. */
+.mk-list ul > .mk-item { animation: cf-in 0.22s ease-out both; }
+.mk-item.ghost { min-height: 58px; border-style: dashed; border-color: rgba(122, 86, 40, 0.3); background: rgba(122, 86, 40, 0.07); animation: mk-ghost 1.1s ease-in-out infinite alternate; }
+@keyframes mk-ghost { from { opacity: 0.45; } to { opacity: 0.9; } }
+@media (prefers-reduced-motion: reduce) {
+  .mk, .mk .mk-top, .mk .mk-body, .mk .mk-tabs, .mk-list ul > .mk-item, .mk-item.ghost { animation: none !important; }
+  .mk-pane, .mk-pane.on { transition: none; translate: 0 0; }
+}

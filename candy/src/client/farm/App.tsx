@@ -151,12 +151,20 @@ export const App = () => {
   }, [ready]);
   const guide = useGuide(farm);
   const tour = guide.on && farm ? guideStep(farm, now, sheet?.k === "truck") : null;
+  // Coming back from the Market or the Rush, the farm's controls slide in again, as they do when the game opens.
+  const [returning, setReturning] = useState(false);
+  const comeBack = () => {
+    setReturning(true);
+    window.setTimeout(() => setReturning(false), 700);
+  };
   // Granny's first tour (until the first van is loaded): the shops and the land for sale wait their turn.
   const touring = !!tour && !tour.done;
   const [levelUp, setLevelUp] = useState<number | null>(null);
   const [missedOne, setMissedOne] = useState(false);
   const tips = useTips(farm ? { farm, rushDone: !!today?.result, missedOne, levelUp } : null, guide.on, now);
   const step = tour ?? tips.step;
+  // No Granny on screen and nothing loaded yet: point at the next thing to tap.
+  const hint = !step && farm && introDone ? hintFor(farm, now) : null;
   const [awaySeen, setAwaySeen] = useState(false);
   // A neighbour watered one of your plots while you are playing: say who.
   const helpsSeen = useRef<number | null>(null);
@@ -249,7 +257,7 @@ export const App = () => {
 
   return (
     <>
-    <div className={`cf ${entering ? "entering" : ""} ${touring ? "touring" : ""} ${farm.basket.length ? "has-basket" : ""} ${step && introDone && !away && !sheet && !rush && !market ? "guide-on" : ""} ${step?.focus && "ui" in step.focus ? `guide-${step.focus.ui}` : ""}`}>
+    <div className={`cf ${entering ? "entering" : ""} ${returning ? "returning" : ""} ${touring ? "touring" : ""} ${farm.basket.length ? "has-basket" : ""} ${step && introDone && !away && !sheet && !rush && !market ? "guide-on" : ""} ${step?.focus && "ui" in step.focus ? `guide-${step.focus.ui}` : ""}`}>
       <header className="cf-hud">
         <div className="cf-hud-l">
           <Level farm={farm} say={toast} />
@@ -279,6 +287,12 @@ export const App = () => {
           <button type="button" onClick={() => setSheet({ k: "seeds" })}>
             <MenuIcon name="seeds" size={44} />
             <span>Seeds</span>
+            {/* A new candy can be unlocked right now (the level is reached and the coins are there). */}
+            {CANDIES.some((c) => !farm.unlocked.includes(c.id) && level(farm) >= c.level && farm.coins >= c.unlock) && (
+              <i className="cf-badge new" aria-label="A new candy can be unlocked">
+                !
+              </i>
+            )}
           </button>
           <button type="button" key={pantryIn.k} className={pantryIn.k ? "cf-bump" : ""} onClick={() => setSheet({ k: "pantry" })}>
             <MenuIcon name="pantry" size={44} />
@@ -301,16 +315,14 @@ export const App = () => {
         </nav>
 
       {/* The Daily Rush has its own field; while it is being played the farm's field is put away. */}
-      {!rushPlaying && <Field st={store} farm={farm} now={now} pops={pops} onSheet={setSheet} glide={entering} focus={step?.focus && "plot" in step.focus ? step.focus.plot : null} lane={step && introDone && !away ? 104 : 0} calm={touring} />}
+      {!rushPlaying && <Field st={store} farm={farm} now={now} pops={pops} onSheet={setSheet} glide={entering} focus={step?.focus && "plot" in step.focus ? step.focus.plot : hint && "plot" in hint ? hint.plot : null} lane={step && introDone && !away ? 104 : 0} calm={touring} />}
 
-      {step ? (
-        introDone && !away && !sheet && !rush && !market && <Guide step={step} finish={tour ? () => { guide.finish(); tips.rest(); } : tips.dismiss} ok={tour ? "Thanks, Granny!" : "Got it"} />
-      ) : (
-        <Hint farm={farm} now={now} />
+      {step && introDone && !away && !sheet && !rush && !market && (
+        <Guide step={step} finish={tour ? () => { guide.finish(); tips.rest(); } : tips.dismiss} ok={tour ? "Thanks, Granny!" : "Got it"} />
       )}
 
       <div className="cf-bottom">
-        <Bay farm={farm} now={now} onOpen={(id) => setSheet({ k: "truck", id })} guide={!!step && introDone && !away && !sheet && !rush} />
+        <Bay farm={farm} now={now} onOpen={(id) => setSheet({ k: "truck", id })} guide={!!step && introDone && !away && !sheet && !rush} nudge={!!hint && "ui" in hint} />
       </div>
 
       <div className="cf-toasts" aria-live="polite">
@@ -329,7 +341,17 @@ export const App = () => {
       </div>
       {banner && <div className="cf-banner">{banner}</div>}
       {introDone && away && <AwayCard s={away} close={() => setAwaySeen(true)} />}
-      {market && <Market farm={farm} toast={toast} close={() => setMarket(false)} buy={market === true ? null : market.buy} />}
+      {market && (
+        <Market
+          farm={farm}
+          toast={toast}
+          close={() => {
+            setMarket(false);
+            comeBack();
+          }}
+          buy={market === true ? null : market.buy}
+        />
+      )}
       {rush && (
         <Rush
           today={today}
@@ -339,6 +361,7 @@ export const App = () => {
             setRush(false);
             setRushPlaying(false);
             void reloadToday();
+            comeBack();
           }}
         />
       )}
@@ -520,19 +543,17 @@ export const Basket = ({
 
 /* ---------------------------------------------------------------- first-time hints */
 
-const Hint = ({ farm, now }: { farm: Farm; now: number }) => {
-  let text: string | null = null;
-  if (farm.stats.delivered === 0 && farm.trucks.some((t) => canFill(farm, t)))
-    text = "The van is ready: tap it to load";
-  else if (farm.stats.harvested === 0) {
-    const p = farm.plots[0]!;
-    if (p.stage === "empty") text = "Tap a plot to plant";
-    else if (p.stage === "dry") text = "Tap it again to water it";
-    else if (!isRipe(p, now)) text = "Growing… plant the others too";
-    else text = "Ripe! Tap to pick, or drag the basket";
-  }
-  if (!text) return null;
-  return <div className="cf-hint">{text}</div>;
+/**
+ * With Granny's tour skipped, a first-time player still gets shown the next step, on the thing itself:
+ * a ring on the plot to tap, or a hand on the van that is ready. No line of text over the road.
+ */
+const hintFor = (farm: Farm, now: number): { plot: number } | { ui: "van" } | null => {
+  if (farm.stats.delivered > 0) return null;
+  if (farm.trucks.some((t) => canFill(farm, t))) return { ui: "van" };
+  const want = farm.trucks[0]?.items[0]?.c;
+  const mine = farm.plots.map((p, i) => ({ p, i })).filter((x) => !want || x.p.candy === want);
+  const next = mine.find((x) => isRipe(x.p, now)) ?? mine.find((x) => x.p.stage === "dry") ?? mine.find((x) => x.p.stage === "empty" && (farm.seeds[x.p.candy] ?? 0) > 0);
+  return next ? { plot: next.i } : null;
 };
 
 /* ---------------------------------------------------------------- sheets */
@@ -802,10 +823,15 @@ const BuySheet = ({
     farm.unlocked[farm.unlocked.length - 1] ?? "lollipop",
   );
   const short = farm.coins < price;
+  // The candy picked to begin with (the newest) may be below the fold on a phone: bring it into view.
+  const tiles = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    tiles.current?.querySelector('.cf-tile.pick.on')?.scrollIntoView({ block: 'center' });
+  }, []);
   return (
     <>
       <p className="cf-sub">Pick the candy this plot will grow. It keeps it for good, and 2 seeds come with it.</p>
-      <div className="cf-tiles small picks">
+      <div className="cf-tiles small picks" ref={tiles}>
         {CANDIES.map(({ id, level: lv }) => {
           // Every candy is on show; the ones not unlocked yet say which level opens them.
           const open = farm.unlocked.includes(id);

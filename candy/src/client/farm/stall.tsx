@@ -87,6 +87,13 @@ export const Market = ({ farm, close, toast, buy = null }: { farm: Farm; close: 
   const [busy, setBusy] = useState(false);
   const [cheer, setCheer] = useState(false);
   const offline = store.offline && !store.demo;
+  // Leaving plays the entrance backwards (the bar slides away, the stall sinks), then the farm is shown.
+  const [leaving, setLeaving] = useState(false);
+  const leave = () => {
+    if (leaving) return;
+    setLeaving(true);
+    window.setTimeout(close, 240);
+  };
 
   const loadMine = useCallback(
     () =>
@@ -128,7 +135,7 @@ export const Market = ({ farm, close, toast, buy = null }: { farm: Farm; close: 
   const wanted = CANDIES.filter((c) => vansNeed(farm, c.id) > 0).length;
 
   return (
-    <div className={`mk tab-${tab}`} role="dialog" aria-label="Market">
+    <div className={`mk tab-${tab} ${leaving ? 'leaving' : ''}`} role="dialog" aria-label="Market">
       <img className="mk-bg" src={bgUrl} alt="" draggable={false} />
       <div className="mk-sky" aria-hidden="true">
         <i />
@@ -137,7 +144,7 @@ export const Market = ({ farm, close, toast, buy = null }: { farm: Farm; close: 
       </div>
 
       <header className="mk-top">
-        <button type="button" className="mk-back" onClick={close} aria-label="Back to my farm">
+        <button type="button" className="mk-back" onClick={leave} aria-label="Back to my farm">
           <i aria-hidden="true">‹</i> My farm
         </button>
         <h2 className="mk-title">
@@ -149,8 +156,9 @@ export const Market = ({ farm, close, toast, buy = null }: { farm: Farm; close: 
         </div>
       </header>
 
-      {tab === 'stall' ? (
-        <div className="mk-stage">
+      {/* Both sides stay on the page (nothing is fetched or built again on a switch); the one in view fades in. */}
+      <div className="mk-body">
+        <div className={`mk-stage mk-pane ${tab === 'stall' ? 'on' : ''}`} aria-hidden={tab !== 'stall'}>
           <div className="mk-tent">
             <img className="mk-layer" src={backUrl} alt="" draggable={false} />
             <img className={`mk-keeper ${cheer ? 'cheer' : ''}`} src={cheer ? grannyCheer : granny} alt="Granny Taffy minds your stall" draggable={false} />
@@ -176,9 +184,10 @@ export const Market = ({ farm, close, toast, buy = null }: { farm: Farm; close: 
             <Board farm={farm} empty={listings.every((l) => l.q < 1)} />
           </div>
         </div>
-      ) : (
-        <Shop farm={farm} toast={toast} offline={offline} first={buy} />
-      )}
+        <div className={`mk-pane mk-pane-shop ${tab === 'buy' ? 'on' : ''}`} aria-hidden={tab !== 'buy'}>
+          <Shop farm={farm} toast={toast} offline={offline} first={buy} />
+        </div>
+      </div>
 
       <nav className="mk-tabs" aria-label="Market">
         <button type="button" className={`mk-tab ${tab === 'stall' ? 'on' : ''}`} aria-pressed={tab === 'stall'} onClick={() => setTab('stall')}>
@@ -214,18 +223,18 @@ export const Market = ({ farm, close, toast, buy = null }: { farm: Farm; close: 
 const Shop = ({ farm, toast, offline, first = null }: { farm: Farm; toast: Toast; offline: boolean; first?: CandyId | null }) => {
   const [c, setC] = useState<CandyId>(() => first ?? CANDIES.find((k) => vansNeed(farm, k.id) > 0)?.id ?? farm.unlocked[0] ?? 'lollipop');
   // What is on sale, kept with the candy it was fetched for: while another candy loads, nothing stale shows.
-  const [got, setGot] = useState<{ c: CandyId; rows: Listing[] } | null>(null);
+  const [got, setGot] = useState<Partial<Record<CandyId, Listing[]>>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const load = useCallback((candy: CandyId) => {
     fetch(`/api/market/list?c=${candy}`)
       .then((res) => (res.ok ? (res.json() as Promise<MarketList>) : { listings: [] as Listing[] }))
-      .then((d) => setGot({ c: candy, rows: [...d.listings].sort((a, b) => Number(!!a.house) - Number(!!b.house) || a.price - b.price) }))
-      .catch(() => setGot({ c: candy, rows: [] }));
+      .then((d) => setGot((g) => ({ ...g, [candy]: [...d.listings].sort((a, b) => Number(!!a.house) - Number(!!b.house) || a.price - b.price) })))
+      .catch(() => setGot((g) => ({ ...g, [candy]: g[candy] ?? [] })));
   }, []);
   useEffect(() => {
     if (!offline) load(c);
   }, [c, offline, load]);
-  const rows = offline ? [] : got?.c === c ? got.rows : null;
+  const rows = offline ? [] : (got[c] ?? null);
 
   const need = vansNeed(farm, c);
   const locked = !farm.unlocked.includes(c);
@@ -266,9 +275,10 @@ const Shop = ({ farm, toast, offline, first = null }: { farm: Farm; toast: Toast
           )}
         </div>
         {locked && <p className="mk-list-note">Unlock {CANDY[c].name.toLowerCase()} in Seeds before you buy it.</p>}
-        {rows === null && <p className="mk-list-note">Opening the market…</p>}
         {rows !== null && !locked && others.length === 0 && <p className="mk-list-note">No farmer is selling {CANDY[c].name.toLowerCase()} right now. The Co-op always has some.</p>}
-        <ul>
+        <ul key={c} className={rows === null ? 'loading' : ''}>
+          {/* While the first answer for a candy is on its way, two quiet rows hold the place (no flash of text). */}
+          {rows === null && [0, 1].map((k) => <li key={k} className="mk-item ghost" aria-hidden="true" />)}
           {(rows ?? [])
             .filter((l) => l.seller !== farm.seed)
             .map((l) => {

@@ -135,6 +135,7 @@ export const Bay = ({
   onOpen,
   listen = listenMain,
   guide = false,
+  nudge = false,
 }: {
   farm: Farm;
   now: number;
@@ -142,6 +143,8 @@ export const Bay = ({
   listen?: Listen;
   /** Granny is out in the corner: fewer vans fit. */
   guide?: boolean;
+  /** A first-time player has a van ready: a hand taps on it. */
+  nudge?: boolean;
 }) => {
   const leaving = useLeaving(farm.trucks, listen);
   const [width, setWidth] = useState(() => window.innerWidth);
@@ -160,6 +163,7 @@ export const Bay = ({
   const hidden = farm.trucks.filter((t) => !shown.includes(t));
   const more = hidden.length;
   const moreReady = hidden.some((t) => canFill(farm, t));
+  const firstReady = shown.find((t) => canFill(farm, t))?.id ?? -1;
   const all = [...shown.map((t) => ({ t, off: null as Leaving | null })), ...leaving.map((x) => ({ t: x.t, off: x }))].sort((a, b) => a.t.id - b.t.id);
 
   return (
@@ -208,6 +212,13 @@ export const Bay = ({
                 </span>
               )}
               <Feels mood={mood} burst={off ? (off.loaded ? 'love' : t.wait <= 1.5 ? 'down' : null) : null} />
+              {nudge && ready && t.id === firstReady && (
+                <i className="cf-tap" aria-hidden="true">
+                  <svg viewBox="0 0 40 48" width="34" height="41">
+                    <path d="M16 4c2.600 0 4 1.900 4 4.400V20l9.800 2.200c3 .7 5.200 3.300 5.200 6.400v5.600c0 5.500-4.500 10-10 10h-5.800c-3.500 0-6.700-1.800-8.500-4.800L5.200 31.200c-1.200-2-.5-4.600 1.500-5.700 1.800-1 4-.5 5.100 1.200l.2.400V8.400C12 5.900 13.400 4 16 4z" fill="#fff" stroke="#2e1c10" strokeWidth="3" strokeLinejoin="round" />
+                  </svg>
+                </i>
+              )}
               <span className="cf-van">
                 <img src={paint(t.id).url} alt="" draggable={false} />
                 {off?.loaded && (

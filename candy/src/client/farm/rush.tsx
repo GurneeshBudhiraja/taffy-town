@@ -150,6 +150,13 @@ export const Rush = ({
     }
   };
 
+  // Leaving fades the card out before the farm comes back.
+  const [leaving, setLeaving] = useState(false);
+  const leave = () => {
+    if (leaving) return;
+    setLeaving(true);
+    window.setTimeout(close, 220);
+  };
   const playing = phase.k === 'play';
   useEffect(() => {
     onPlaying?.(playing);
@@ -157,7 +164,7 @@ export const Rush = ({
   if (phase.k === 'play') return <RushPlay rs={phase.rs} onEnd={() => void finish(phase.rs)} />;
 
   return (
-    <div className="rs-wrap">
+    <div className={`rs-wrap ${leaving ? 'leaving' : ''}`}>
       <div className="rs-card">
         {phase.k === 'intro' && (
           <>
@@ -191,14 +198,14 @@ export const Rush = ({
             <button type="button" className="rs-go" onClick={() => setPhase({ k: 'count', n: 3 })}>
               Let's roll!
             </button>
-            <button type="button" className="rs-link" onClick={close}>
+            <button type="button" className="rs-link" onClick={leave}>
               Maybe later
             </button>
           </>
         )}
         {phase.k === 'count' && <div className="rs-count">{phase.n}</div>}
         {phase.k === 'sending' && <div className="rs-count small">Counting your vans…</div>}
-        {phase.k === 'done' && <RushResultCard today={today} local={phase.local} day={day} close={close} practice={() => setPhase({ k: 'count', n: 3 })} />}
+        {phase.k === 'done' && <RushResultCard today={today} local={phase.local} day={day} close={leave} practice={() => setPhase({ k: 'count', n: 3 })} />}
       </div>
     </div>
   );
