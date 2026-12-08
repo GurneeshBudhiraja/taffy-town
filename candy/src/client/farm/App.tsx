@@ -318,7 +318,8 @@ export const App = () => {
             <button type="button" className="cf-menu-lab" onClick={() => setLab(true)}>
               <MenuIcon name="lab" size={44} />
               <span>Lab</span>
-              {labState?.canPlay && !labState.mine && (
+              {/* The nudge waits until level 3: at level 2 the Rush badge has just appeared and the farm is still new. */}
+              {labState?.canPlay && !labState.mine && level(farm) >= 3 && (
                 <i className="cf-badge" aria-label="Make today's candy">
                   !
                 </i>
