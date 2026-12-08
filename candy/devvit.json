@@ -19,7 +19,9 @@
   },
   "permissions": {
     "reddit": {
-      "asUser": ["SUBMIT_COMMENT"]
+      "asUser": [
+        "SUBMIT_COMMENT"
+      ]
     }
   },
   "menu": {
@@ -30,13 +32,6 @@
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/new-post"
-      },
-      {
-        "label": "Taffy Town: load test data",
-        "description": "Test subreddit only: test players' candies, stalls and scores",
-        "location": "subreddit",
-        "forUserType": "moderator",
-        "endpoint": "/internal/menu/test-data"
       }
     ]
   },
