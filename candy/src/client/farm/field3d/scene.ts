@@ -304,14 +304,10 @@ export class FarmScene {
     this.scene.add(this.trees);
 
     // When the window changes size the farm is framed again, so it never ends up cut off.
+    // While a window is being resized this fires many times a frame: the new size is taken once, in the
+    // next frame, together with the drawing (so the canvas is never cleared without being drawn again).
     this.ro = new ResizeObserver(() => {
-      const w = this.w;
-      const h = this.h;
-      this.resize();
-      if (this.farm && (Math.abs(this.w - w) > 1 || Math.abs(this.h - h) > 1)) this.fit(this.built);
-      // A new size clears the canvas; draw straight away, before the page is painted, so the window
-      // never shows an empty (sky-blue) frame while it is being resized.
-      this.renderer.render(this.scene, this.camera);
+      this.sizeDirty = true;
     });
     this.ro.observe(box);
     this.resize();
@@ -842,9 +838,37 @@ export class FarmScene {
     this.anims.push({ t0: performance.now(), dur, step, done });
   }
 
+  /** Set while the farm is hidden behind a full-screen panel (the Market, the Lab): nothing is drawn. */
+  private paused = false;
+  setPaused(on: boolean): void {
+    this.paused = on;
+    if (!on) this.poke(800);
+  }
+  private sizeDirty = false;
+  private lastDraw = 0;
+  private activeUntil = 0;
+  /** Something is being touched or has just changed: draw at full speed for a moment. */
+  poke(ms = 1500): void {
+    this.activeUntil = Math.max(this.activeUntil, performance.now() + ms);
+  }
+
   private loop = (): void => {
     this.raf = requestAnimationFrame(this.loop);
     const pnow = performance.now();
+    if (this.paused) return;
+    if (this.sizeDirty) {
+      this.sizeDirty = false;
+      const w = this.w;
+      const h = this.h;
+      this.resize();
+      if (this.farm && (Math.abs(this.w - w) > 1 || Math.abs(this.h - h) > 1)) this.fit(this.built);
+      this.poke(400);
+    }
+    // At rest (nothing touched, no camera move or pop) the farm only sways and grows: 30 frames a
+    // second is plenty and halves the work. While it is being played it runs at full speed.
+    const busy = this.anims.length > 0 || pnow < this.activeUntil;
+    if (!busy && pnow - this.lastDraw < 31) return;
+    this.lastDraw = pnow;
     if (this.homeAt && pnow >= this.homeAt && this.built) this.glideToFit(800);
     else if (this.homeAt && pnow >= this.homeAt) this.homeAt = 0;
     const now = this.now();
@@ -884,7 +908,9 @@ export class FarmScene {
     this.stats.draws = this.renderer.info.render.calls;
     this.stats.tris = this.renderer.info.render.triangles;
     this.placeLabels();
-    this.watchSpeed(pnow);
+    // Speed is only judged while running at full speed (at rest, frames are skipped on purpose).
+    if (busy) this.watchSpeed(pnow);
+    else this.lastFrame = pnow;
   };
 
   /** Moves each label (an overlay child with data-a="x,y") to sit over its plot. */

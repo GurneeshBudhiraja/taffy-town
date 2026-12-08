@@ -338,7 +338,7 @@ export const App = () => {
         </nav>
 
       {/* The Daily Rush has its own field; while it is being played the farm's field is put away. */}
-      {!rushPlaying && <Field st={store} farm={farm} now={now} pops={pops} onSheet={setSheet} glide={entering} focus={step?.focus && "plot" in step.focus ? step.focus.plot : hint && "plot" in hint ? hint.plot : null} lane={step && introDone && !away ? 104 : 0} calm={touring} />}
+      {!rushPlaying && <Field st={store} farm={farm} now={now} pops={pops} onSheet={setSheet} glide={entering} focus={step?.focus && "plot" in step.focus ? step.focus.plot : hint && "plot" in hint ? hint.plot : null} lane={step && introDone && !away ? 104 : 0} calm={touring} asleep={!!market || lab} />}
 
       {step && introDone && !away && !sheet && !rush && !market && !lab && (
         <Guide step={step} finish={tour ? () => { guide.finish(); tips.rest(); } : tips.dismiss} ok={tour ? "Thanks, Granny!" : "Got it"} />

@@ -33,6 +33,7 @@ export const Field = ({
   onPlotTap,
   lane = 0,
   calm = false,
+  asleep = false,
 }: {
   st: FarmLike;
   farm: Farm;
@@ -51,6 +52,8 @@ export const Field = ({
   lane?: number;
   /** Granny's first tour: nothing to buy or boost is shown yet, so the screen has one thing to do. */
   calm?: boolean;
+  /** Hidden behind a full-screen panel (the Market, the Lab): the farm stops drawing until it shows again. */
+  asleep?: boolean;
 }) => {
   const box = useRef<HTMLDivElement>(null);
   const trailCv = useRef<HTMLCanvasElement>(null);
@@ -92,7 +95,12 @@ export const Field = ({
 
   useEffect(() => {
     scene?.setFarm(farm, build, !readOnly && !calm);
+    scene?.poke(600);
   }, [scene, farm, build, readOnly, calm]);
+
+  useEffect(() => {
+    scene?.setPaused(asleep);
+  }, [scene, asleep]);
 
   useEffect(() => {
     scene?.setLane(lane);
@@ -483,7 +491,24 @@ export const Field = ({
     });
   }
   return (
-    <div ref={box} className="cf-field cf-field3d" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onWheel={wheel}>
+    <div
+      ref={box}
+      className="cf-field cf-field3d"
+      onPointerDown={(e) => {
+        scene?.poke();
+        down(e);
+      }}
+      onPointerMove={(e) => {
+        if (e.buttons) scene?.poke();
+        move(e);
+      }}
+      onPointerUp={up}
+      onPointerCancel={up}
+      onWheel={(e) => {
+        scene?.poke();
+        wheel(e);
+      }}
+    >
       <canvas ref={trailCv} className="cf-trail" aria-hidden="true" />
       <div ref={overlay} className="cf-labels" aria-hidden="true">
         {labels.map((l) => (
