@@ -974,7 +974,7 @@ button:disabled:active { translate: none !important; }
 .vn-top { display: flex; align-items: center; justify-content: center; gap: 14px; margin: -4px 0 0; }
 .vn-top.cf-pager button { flex: none; width: 40px; height: 44px; border-radius: 11px; font-size: 28px; }
 .vn-van { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; }
-.vn-van > img { display: block; width: 172px; max-width: 100%; height: auto; margin: -10px 0 -12px; filter: drop-shadow(0 7px 5px rgba(43, 33, 24, 0.3)); pointer-events: none; }
+.vn-van > img { display: block; width: 172px; max-width: 100%; height: auto; margin: 4px 0 -12px; filter: drop-shadow(0 7px 5px rgba(43, 33, 24, 0.3)); pointer-events: none; }
 .vn-time { position: relative; display: grid; place-items: center; width: 150px; }
 .vn-time i { grid-area: 1 / 1; display: block; width: 100%; height: 20px; padding: 2px; border-radius: 10px; background: #3b1d0c; border: 2.5px solid #2a1206; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.22); overflow: hidden; }
 .vn-time u { display: block; height: 100%; border-radius: 6px; background: linear-gradient(#c9fb9c, #6ad84c 50%, #45b52e); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55); transition: width 1s linear; }
@@ -1020,7 +1020,7 @@ button:disabled:active { translate: none !important; }
 
 /* The van panel fits the phone-width window without scrolling. */
 @media (max-width: 559px) {
-  .vn-van > img { width: 150px; margin: -10px 0 -12px; }
+  .vn-van > img { width: 150px; margin: 4px 0 -12px; }
   .vn-trade { margin: 10px 0 11px; padding: 14px 8px 9px; }
   .vn-load { min-height: 50px; }
   .cf-win-b > .cf-textbtn { margin-top: 9px; }
@@ -1388,3 +1388,12 @@ button:disabled:active { translate: none !important; }
 .cf-tile-day { grid-column: 1 / -1; background: linear-gradient(#fffbe8, #fff1c2); border-color: #c98a12; }
 .cf-tile-by { font: 600 11px/1.2 var(--ui); color: #8a5a08; }
 .vn-slot .vn-grow { margin-top: 6px; min-height: 28px; display: grid; place-items: center; padding: 0 9px; border-radius: 9px; background: #f3e3c9; font: 600 13px/1 var(--ui); color: var(--ink-2); }
+
+/* ==== The road (8 Dec, evening): it runs to the right edge (the countdown no longer needs a corner of its
+   own), a van cut off at either end brings up that end's arrow and fade, and the next van's countdown waits
+   in the next parking spot on the road. */
+.cf-lot { right: 12px; }
+.cf-next-spot { flex: none; display: flex; align-items: flex-end; justify-content: center; min-width: 120px; padding: 0 6px 34px; pointer-events: none; }
+.cf-next-spot .cf-next-truck { position: static; inset: auto; white-space: nowrap; }
+@media (max-width: 559px) { .cf-next-spot { min-width: 100px; padding-bottom: 26px; } }
+@media (max-height: 480px) and (min-width: 520px) { .cf-next-spot { min-width: 96px; padding-bottom: 20px; } }

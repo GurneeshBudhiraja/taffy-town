@@ -309,6 +309,9 @@ export class FarmScene {
       const h = this.h;
       this.resize();
       if (this.farm && (Math.abs(this.w - w) > 1 || Math.abs(this.h - h) > 1)) this.fit(this.built);
+      // A new size clears the canvas; draw straight away, before the page is painted, so the window
+      // never shows an empty (sky-blue) frame while it is being resized.
+      this.renderer.render(this.scene, this.camera);
     });
     this.ro.observe(box);
     this.resize();

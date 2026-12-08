@@ -140,7 +140,8 @@ export const Field = ({
     const p = f.plots[i];
     if (!p || toolFor(f, p, fs.now()) !== tool) return false;
     fs.act({ t: tool, i });
-    sfx(tool);
+    // One sound for the whole gesture: a swipe across ten plots sounds once, not ten times.
+    if (g.current.done.size === 0) sfx(tool);
     return true;
   };
   // The mouse pointer says what a press will do here: a sprout, a drop or a basket over a plot that is

@@ -133,11 +133,10 @@ const useRoad = (key: string) => {
     const hi = lo + lot.clientWidth;
     const left: number[] = [];
     const right: number[] = [];
-    // A van counts as out of view when less than half of it shows.
+    // A van counts as out of view as soon as a part of it is cut off by the end of the road.
     for (const el of lot.querySelectorAll<HTMLElement>('[data-van]')) {
-      const mid = el.offsetLeft + el.offsetWidth / 2;
-      if (mid < lo) left.push(Number(el.dataset.van));
-      else if (mid > hi) right.push(Number(el.dataset.van));
+      if (el.offsetLeft < lo - 2) left.push(Number(el.dataset.van));
+      else if (el.offsetLeft + el.offsetWidth > hi + 2) right.push(Number(el.dataset.van));
     }
     setOut((o) => (o.left.join() === left.join() && o.right.join() === right.join() ? o : { left, right }));
   }, []);
@@ -328,11 +327,15 @@ export const Bay = ({
             </button>
           );
         })}
+        {/* The next van's countdown waits in the next parking spot on the road, so it never sits under a van's tag. */}
+        {next !== null && next >= 1000 && (
+          <span className="cf-next-spot" aria-label={`Next van in ${span(next)}`}>
+            <span className="cf-next-truck">Next van {span(next)}</span>
+          </span>
+        )}
       </div>
       {outLeft.length > 0 && <RoadArrow side="left" vans={outLeft} farm={farm} go={show} />}
       {outRight.length > 0 && <RoadArrow side="right" vans={outRight} farm={farm} go={show} />}
-      {/* With vans out of view to the right, the countdown to the next one is left out: it would sit on the chip. */}
-      {next !== null && next >= 1000 && outRight.length === 0 && <span className="cf-next-truck">Next van {span(next)}</span>}
     </div>
   );
 };

@@ -54,7 +54,8 @@ const buzz = (ms: number) => {
   }
 };
 
-let last = 0;
+/** When each sound last played: the same sound twice within a moment plays once. */
+const lastBy: Partial<Record<Sfx, number>> = {};
 export const sfx = (name: Sfx): void => {
   if (name === 'harvest') buzz(8);
   if (name === 'coins') buzz(18);
@@ -62,14 +63,17 @@ export const sfx = (name: Sfx): void => {
   if (!c) return;
   const t = c.currentTime;
   // A swipe across many plots should not turn into a wall of sound.
-  if (t - last < 0.045 && name !== 'coins' && name !== 'horn' && name !== 'ching') return;
-  last = t;
+  if (t - (lastBy[name] ?? -1) < 0.06) return;
+  lastBy[name] = t;
   switch (name) {
     case 'plant':
-      note(c, t, 420, 260, 0.09, 'triangle', 0.7);
+      // A seed popped into soil: a soft pop over a low thump.
+      note(c, t, 560, 300, 0.08, 'triangle', 0.9);
+      note(c, t, 190, 110, 0.12, 'sine', 0.6);
       break;
     case 'water':
-      note(c, t, 300, 720, 0.12, 'sine', 0.6);
+      // A splash: three quick bubbles going up.
+      [0, 0.06, 0.12].forEach((d, i) => note(c, t + d, 380 + i * 140, 760 + i * 160, 0.09, 'sine', 0.55));
       break;
     case 'harvest':
       note(c, t, 880, 1320, 0.09, 'triangle', 0.6);
@@ -110,6 +114,27 @@ export const sfx = (name: Sfx): void => {
       break;
   }
 };
+
+/**
+ * Browsers only let a page start sound after a real tap or key press (a finger landing is not enough on
+ * phones; lifting it is). The sound engine is woken on the first one, so the first plant already sounds.
+ */
+const wake = () => {
+  const c = audio();
+  if (c && c.state === 'running') ['pointerup', 'touchend', 'keydown'].forEach((ev) => window.removeEventListener(ev, wake, true));
+};
+if (typeof window !== 'undefined') ['pointerup', 'touchend', 'keydown'].forEach((ev) => window.addEventListener(ev, wake, true));
+
+/** Every button in the game clicks softly when pressed (the sounds of bigger moments play on top). */
+if (typeof document !== 'undefined')
+  document.addEventListener(
+    'click',
+    (e) => {
+      const b = e.target instanceof Element ? e.target.closest('button') : null;
+      if (b && !b.disabled) sfx('tap');
+    },
+    true,
+  );
 
 export const soundOn = (): boolean => on;
 export const setSound = (v: boolean): void => {
