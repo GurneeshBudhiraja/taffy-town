@@ -123,6 +123,8 @@ const useLeaving = (trucks: Truck[], listen: Listen): Leaving[] => {
 // How many vans fit side by side (on narrow screens the next-truck note moves above the road).
 const fits = (guide: boolean) => {
   const w = window.innerWidth;
+  // A short window has smaller vans (see the short-window layout in farm.css).
+  if (window.innerHeight < 480 && w >= 520) return Math.max(1, Math.floor((w - (guide ? 230 : 130)) / 108));
   // Granny takes the left corner while she is talking (see .cf.guide-on .cf-lot).
   return w < 560 ? Math.max(1, Math.floor((w - (guide ? 148 : 24)) / 124)) : Math.max(1, Math.floor((w - (guide ? 328 : 140)) / 158));
 };
@@ -147,13 +149,14 @@ export const Bay = ({
   nudge?: boolean;
 }) => {
   const leaving = useLeaving(farm.trucks, listen);
-  const [width, setWidth] = useState(() => window.innerWidth);
+  // The window's size (a short window has smaller vans, so its height matters too).
+  const [size, setSize] = useState(() => `${window.innerWidth}x${window.innerHeight}`);
   useEffect(() => {
-    const on = () => setWidth(window.innerWidth);
+    const on = () => setSize(`${window.innerWidth}x${window.innerHeight}`);
     window.addEventListener('resize', on);
     return () => window.removeEventListener('resize', on);
   }, []);
-  const room = width > 0 ? fits(guide) : 1;
+  const room = size ? fits(guide) : 1;
   const gate = truckRules(level(farm)).gate;
   const next = farm.trucks.length < gate && !farm.rush ? farm.nextTruckAt - now : null;
   // When more vans wait than fit on screen, the ones on show are the ones that matter now: any that
