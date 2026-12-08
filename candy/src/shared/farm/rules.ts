@@ -3,7 +3,7 @@
 import { makeRng } from '../core';
 import { nextLot } from './land';
 import { STALL_MAX, STALL_START, coopPrice, slotPrice, todayPrice, type Sale } from './market';
-import { RUSH_GATE, rushPlan } from './rush';
+import { RUSH_GATE, rushPlanFor, type RushPlot } from './rush';
 import { DAY_SEEDS, type Recipe } from './lab';
 import {
   BASKET_FADE,
@@ -73,7 +73,7 @@ export type Farm = {
   /** Neighbours who watered a plot here (newest last, the last 20). */
   helps?: { by: string; at: number }[];
   /** Set only on a Daily Rush farm: trucks come from the day's fixed plan instead of the clock. */
-  rush?: { day: string; start: number; end: number; next: number };
+  rush?: { day: string; start: number; end: number; next: number; /** The player's own plots it is played on. */ own?: RushPlot[] };
   /** Today's Candy of the Day (the Lab's winner), set by the server; how 'special' looks and what it is called. */
   cotd?: { day: string; name: string; by: string; house?: boolean; recipe: Recipe };
 };
@@ -301,7 +301,7 @@ const makeTruck = (f: Farm, fixed?: { c: CandyId; q: number }[], patient = false
 const arrive = (f: Farm, now: number, ev: FarmEvent[]): void => {
   if (f.rush) {
     // Daily Rush: the day's trucks arrive at fixed seconds after the start, the same for everyone.
-    const plan = rushPlan(f.rush.day);
+    const plan = rushPlanFor(f.rush.day, f.rush.own);
     const t = (Math.min(now, f.rush.end) - f.rush.start) / 1000;
     while (f.rush.next < plan.trucks.length && plan.trucks[f.rush.next]!.at <= t) {
       if (f.trucks.length < RUSH_GATE) {
@@ -634,19 +634,20 @@ export const normalize = (f: Farm): Farm => {
 
 export { CANDY_IDS };
 
-/** A fresh Daily Rush farm for a day, starting at `start`. Seeds are free; only trucks matter. */
-export const newRushFarm = (day: string, start: number): Farm => {
-  const plan = rushPlan(day);
+/** A fresh Daily Rush farm for a day, on the player's own plots (or the day's own six for a farm with none). */
+export const newRushFarm = (day: string, start: number, own?: RushPlot[] | null): Farm => {
+  const mine = own?.length ? own.map((p) => ({ x: p.x, y: p.y, candy: p.candy })) : null;
+  const plan = rushPlanFor(day, mine);
   const f = newFarm(`rush:${day}`, start);
   f.coins = 0;
   f.fert = 0;
   f.trucks = [];
   f.truckSeq = 0;
   f.stats.trucks = 0;
-  f.unlocked = [...plan.candies];
-  f.seeds = Object.fromEntries(plan.candies.map((c) => [c, 999]));
+  f.unlocked = [...new Set(plan.plots.map((p) => p.candy))];
+  f.seeds = Object.fromEntries(f.unlocked.map((c) => [c, 999]));
   f.plots = plan.plots.map((p) => ({ ...p, stage: 'empty' as const }));
-  f.rush = { day, start, end: start + plan.length * 1000, next: 0 };
+  f.rush = { day, start, end: start + plan.length * 1000, next: 0, ...(mine ? { own: mine } : {}) };
   arrive(f, start, []);
   return f;
 };

@@ -3,7 +3,7 @@
 import { Hono } from 'hono';
 import { GAME_TITLE, addDays, dayNumber, todayUTC } from '../shared/core';
 import { applyAll, newRushFarm, type Stamped } from '../shared/farm/rules';
-import { rushPlan, rushReward, starsFor, type RushResult, type RushToday } from '../shared/farm/rush';
+import { rushPlanFor, rushReward, starsFor, type RushResult, type RushToday } from '../shared/farm/rush';
 import { prepareFarm, saveFarm } from './farm';
 import type { Services } from './services';
 
@@ -48,7 +48,9 @@ export const rushRoutes = (svc: Services) => {
     const day = todayUTC(svc.now());
     if (await svc.kv.get(resultKey(day, name))) return c.json(await today(svc, name, day));
     const body = (await c.req.json().catch(() => ({}))) as { start?: number; actions?: Stamped[] };
-    const plan = rushPlan(day);
+    // The Rush is played on the player's own land: built here from their saved farm, as the client built it.
+    const own = (await prepareFarm(svc, name, now)).plots.map((p) => ({ x: p.x, y: p.y, candy: p.candy }));
+    const plan = rushPlanFor(day, own);
     const start = Number(body.start);
     const end = start + plan.length * 1000;
     // The rush must have really run its three minutes, and recently.
@@ -57,7 +59,7 @@ export const rushRoutes = (svc: Services) => {
       .filter((a) => a && typeof a.t === 'string')
       .map((a) => ({ ...a, at: Math.min(end, Math.max(start, Number(a.at) || start)) }))
       .sort((a, b) => a.at - b.at);
-    const { farm } = applyAll(newRushFarm(day, start), acts);
+    const { farm } = applyAll(newRushFarm(day, start, own), acts);
     const stars = starsFor(plan, farm.stats.delivered);
     const result: RushResult = { day, trucks: farm.stats.delivered, total: plan.trucks.length, coins: farm.coins, stars, reward: rushReward(farm.coins, stars), at: now };
     await svc.kv.set(resultKey(day, name), JSON.stringify(result));

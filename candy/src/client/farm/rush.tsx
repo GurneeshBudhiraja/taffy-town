@@ -4,7 +4,10 @@ import { dayNumber } from '../../shared/core';
 import { CANDY, TRUCK_MARKUP } from '../../shared/farm/candies';
 import { todayPrice } from '../../shared/farm/market';
 import { canFill, have, newRushFarm, step, type Action, type Farm, type FarmEvent, type Stamped } from '../../shared/farm/rules';
-import { rushPlan, rushReward, type RushToday } from '../../shared/farm/rush';
+import { rushPlanFor, rushReward, type RushPlot, type RushToday } from '../../shared/farm/rush';
+
+/** Your own plots, as the Rush lays them out (the Rush is played on your own land). */
+const ownPlots = (): RushPlot[] => store.farm.plots.map((p) => ({ x: p.x, y: p.y, candy: p.candy }));
 import { CandyArt, Clock, Coin } from './art';
 import { Basket, type Pop } from './App';
 import { Field } from './field3d/Field3D';
@@ -35,7 +38,7 @@ class RushStore implements FarmLike {
     readonly day: string,
     readonly start: number,
   ) {
-    this.farm = newRushFarm(day, start);
+    this.farm = newRushFarm(day, start, ownPlots());
     this.timer = window.setInterval(() => {
       const t = Date.now();
       const dt = Math.min(5, (t - this.last) / 1000);
@@ -108,7 +111,7 @@ export const useRushToday = () => {
 type Phase = { k: 'intro' } | { k: 'count'; n: number } | { k: 'play'; rs: RushStore } | { k: 'sending' } | { k: 'done'; local?: { trucks: number; coins: number } };
 
 /** What filling every van of a day's Rush pays into your farm (three stars, every van fresh). */
-const prize = (plan: ReturnType<typeof rushPlan>): number => {
+const prize = (plan: ReturnType<typeof rushPlanFor>): number => {
   const coins = plan.trucks.reduce((sum, t) => sum + t.items.reduce((s2, it) => s2 + it.q * todayPrice({}, it.c) * TRUCK_MARKUP, 0), 0);
   return rushReward(Math.round(coins), 3);
 };
@@ -126,7 +129,7 @@ export const Rush = ({
   onPlaying?: (playing: boolean) => void;
 }) => {
   const day = today?.day ?? new Date(store.now()).toISOString().slice(0, 10);
-  const plan = rushPlan(day);
+  const plan = rushPlanFor(day, ownPlots());
   const [phase, setPhase] = useState<Phase>(today?.result ? { k: 'done' } : { k: 'intro' });
 
   useEffect(() => {
@@ -309,7 +312,7 @@ const RushPlay = ({ rs, onEnd }: { rs: RushStore; onEnd: () => void }) => {
 };
 
 const RushResultCard = ({ today, local, day, close, practice }: { today: RushToday | null; local?: { trucks: number; coins: number }; day: string; close: () => void; practice: () => void }) => {
-  const plan = rushPlan(day);
+  const plan = rushPlanFor(day, ownPlots());
   const [shared, setShared] = useState<'no' | 'busy' | 'yes'>('no');
   const res = today?.result;
   const trucks = local?.trucks ?? res?.trucks ?? 0;

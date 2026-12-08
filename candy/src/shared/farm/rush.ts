@@ -52,6 +52,29 @@ export const rushPlan = (day: string): RushPlan => {
   return { day, length, candies, plots, trucks, heat, stars: [Math.round(n * 0.35), Math.round(n * 0.6), Math.round(n * 0.85)] };
 };
 
+/** A plot of the player's own farm, as the Rush lays it out: where it is and what it grows. */
+export type RushPlot = { x: number; y: number; candy: CandyId };
+
+/**
+ * The day's Rush on the player's own land: the same moments and order sizes for everyone that day, on
+ * your own plots, and the vans ask for the candies your plots grow (the day's three candies are swapped
+ * for yours, most-planted first), so every order can be grown.
+ */
+export const rushPlanFor = (day: string, own?: RushPlot[] | null): RushPlan => {
+  const plan = rushPlan(day);
+  if (!own?.length) return plan;
+  const count = new Map<CandyId, number>();
+  for (const p of own) count.set(p.candy, (count.get(p.candy) ?? 0) + 1);
+  const mine = [...count].sort((a, b) => b[1] - a[1]).map(([c]) => c);
+  const swap = (c: CandyId): CandyId => mine[Math.max(0, plan.candies.indexOf(c)) % mine.length]!;
+  const trucks = plan.trucks.map((t) => {
+    const q = new Map<CandyId, number>();
+    for (const it of t.items) q.set(swap(it.c), (q.get(swap(it.c)) ?? 0) + it.q);
+    return { at: t.at, items: [...q].map(([c, n]) => ({ c, q: n })) };
+  });
+  return { ...plan, candies: mine.slice(0, 3), plots: own.map((p) => ({ x: p.x, y: p.y, candy: p.candy })), trucks };
+};
+
 export const starsFor = (plan: RushPlan, filled: number): number => plan.stars.filter((s) => filled >= s).length;
 
 export type RushResult = { day: string; trucks: number; total: number; coins: number; stars: number; reward: number; at: number };

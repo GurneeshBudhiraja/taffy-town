@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { nextLot } from './land';
-import { applyAll, newDay, newFarm, vanUnit, type Farm, type Stamped } from './rules';
+import { applyAll, newDay, newFarm, newRushFarm, vanUnit, type Farm, type Stamped } from './rules';
+import { rushPlan, rushPlanFor } from './rush';
 import { TRUCK_MARKUP } from './candies';
 import { todayPrice } from './market';
 
@@ -300,4 +301,21 @@ test('the Candy of the Day: free seeds on a new day, vans pay double, royalties 
   newDay(g, true, null, at(3));
   assert.ok(!g.unlocked.includes('special'));
   assert.equal(g.cotd, undefined);
+});
+
+test('the Daily Rush on your own land: your plots, and vans that only ask for what they grow, at the day\'s moments', () => {
+  const own = [
+    { x: 0, y: 0, candy: 'lollipop' as const },
+    { x: 1, y: 0, candy: 'lollipop' as const },
+    { x: 0, y: 1, candy: 'cotton' as const },
+  ];
+  const f = newRushFarm('2026-12-08', T0, own);
+  assert.deepEqual(f.plots.map((p) => [p.x, p.y, p.candy, p.stage]), [[0, 0, 'lollipop', 'empty'], [1, 0, 'lollipop', 'empty'], [0, 1, 'cotton', 'empty']]);
+  const plan = rushPlanFor('2026-12-08', own);
+  for (const t of plan.trucks) for (const it of t.items) assert.ok(['lollipop', 'cotton'].includes(it.c));
+  // The same number of vans at the same seconds as everyone's.
+  assert.deepEqual(plan.trucks.map((t) => t.at), rushPlan('2026-12-08').trucks.map((t) => t.at));
+  // Replaying the same actions gives the same farm (what the server checks).
+  const acts: Stamped[] = [{ t: 'plant', i: 0, at: at(1) }, { t: 'water', i: 0, at: at(2) }];
+  assert.deepEqual(applyAll(newRushFarm('2026-12-08', T0, own), acts).farm.plots, applyAll(newRushFarm('2026-12-08', T0, own), acts).farm.plots);
 });
