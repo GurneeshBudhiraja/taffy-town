@@ -65,9 +65,12 @@ export const jarSize = (level: number): number => (level <= 3 ? 6 : level <= 7 ?
 
 /** Seconds a ripe crop waits (only while playing) before it melts into the soil. */
 export const meltAfter = (level: number, grow: number): number => {
+  // Long enough that a player who looks away for a moment does not lose candy again and again (in the
+  // playtest a ten-year-old lost more than one a minute at level 8 with 1.5x); a focused player never
+  // gets near it, so the pressure comes from the vans, not from melting.
   if (level <= 3) return Math.max(45, grow * 3);
-  if (level <= 7) return Math.max(30, grow * 2);
-  return Math.max(20, grow * 1.5);
+  if (level <= 7) return Math.max(35, grow * 2.5);
+  return Math.max(30, grow * 2);
 };
 
 /** Price of the n-th plot (n counts all plots you will own after buying). */
