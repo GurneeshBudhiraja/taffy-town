@@ -1,7 +1,6 @@
 // Shared by client and server. Pure functions only (no platform imports).
 
 export type GameId = 'candy';
-export const GAME_IDS: GameId[] = ['candy'];
 
 export type PostData = { game: GameId; day: string };
 
@@ -17,12 +16,6 @@ export const dayNumber = (day: string): number => {
 
 export const addDays = (day: string, n: number): string =>
   new Date(Date.parse(day + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
-
-/** Milliseconds until the next UTC midnight (when the next daily appears). */
-export const msToNextDay = (now: Date = new Date()): number => {
-  const next = Date.parse(todayUTC(now) + 'T00:00:00Z') + 86400000;
-  return next - now.getTime();
-};
 
 /** Deterministic 32-bit hash of a string (xmur3). */
 export const hashString = (s: string): number => {

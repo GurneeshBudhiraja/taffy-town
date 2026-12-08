@@ -44,11 +44,6 @@ export const toast = (text: string): void => {
   console.log('[toast]', text);
 };
 
-export const goTo = (url: string): void => {
-  if (onReddit) navigateTo(url);
-  else window.open(url, '_blank');
-};
-
 /** JSON fetch against this app's server. Throws on a non-2xx response. */
 export const api = async <T>(path: string, body?: unknown): Promise<T> => {
   const res = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });

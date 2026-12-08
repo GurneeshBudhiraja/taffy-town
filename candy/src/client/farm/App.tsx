@@ -597,32 +597,6 @@ const hintFor = (farm: Farm, now: number): { plot: number } | { ui: "van" } | nu
 
 /* ---------------------------------------------------------------- sheets */
 
-/** A buy button: what it does and its price; when you cannot afford it, how much is missing. */
-export const BuyButton = ({
-  cost,
-  coins,
-  onClick,
-  children,
-}: {
-  cost: number;
-  coins: number;
-  onClick: () => void;
-  children: ReactNode;
-}) =>
-  coins >= cost ? (
-    <button type="button" className="cf-buy" onClick={onClick}>
-      <span>{children}</span>
-      <span className="cf-cost">
-        <Coin size={14} /> {cost}
-      </span>
-    </button>
-  ) : (
-    <button type="button" className="cf-buy short" disabled>
-      <span>{children}</span>
-      <span className="cf-cost">Need {cost - coins} more</span>
-    </button>
-  );
-
 /** One candy as a tile: the picture first, then a couple of facts as icons. */
 const Facts = ({ c, words }: { c: CandyId; words?: boolean }) => (
   <span className={`cf-facts ${words ? "words" : ""}`}>

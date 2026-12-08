@@ -10,14 +10,13 @@ delivery vans before the drivers give up and drive off.
   in the day's taste test. Everyone gets three votes. At 7 pm Eastern the winner becomes tomorrow's
   **Candy of the Day**: it grows on every farm, the vans pay double for it, and its inventor earns a
   royalty on every crate anyone delivers. The day's post is named after it.
-- **The Daily Rush.** Three minutes, the same farm and the same vans for everyone. Stars, your rank,
-  a streak, and the town's total.
+- **The Daily Rush.** Three minutes on your own farm, with the same vans arriving at the same moments
+  for everyone. Stars, your rank, a streak, and the town's total.
 - **Prices move** with what the whole town delivered yesterday.
 
 ## With other Redditors
 
 - List spare candy in your stall; other players buy it while you are away.
-- Share your Rush result as a comment, only when you press the button.
 - The town works towards a weekly goal of vans filled together.
 
 ## For moderators

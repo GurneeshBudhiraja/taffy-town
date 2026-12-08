@@ -140,8 +140,6 @@ export const townWeek = async (svc: Services, now: number): Promise<{ vans: numb
 const HELPS_A_DAY = 5;
 const HELP_COINS = 2;
 /** Who you can visit: Granny Taffy's farm first, then the most recently active players. */
-export type Neighbour = { name: string; level: number; plots: number; delivered: number; thirsty: number; house?: boolean };
-
 export const farmRoutes = (svc: Services) => {
   const r = new Hono();
 
