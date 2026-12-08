@@ -4,7 +4,8 @@
 import { addDays, todayUTC } from '../../src/shared/core';
 import { CANDY, CANDIES, CANDY_IDS, LEVEL_XP, plotPrice, truckRules, type CandyId } from '../../src/shared/farm/candies';
 import { dailyMult } from '../../src/shared/farm/market';
-import { applyAll, canFill, have, isRipe, level, newFarm, newRushFarm, step, type Action, type Farm, type FarmEvent, type Stamped, type Truck } from '../../src/shared/farm/rules';
+import { applyAll, canFill, have, isRipe, level, newDay, newFarm, newRushFarm, step, type Action, type Farm, type FarmEvent, type Stamped, type Truck } from '../../src/shared/farm/rules';
+import { nameOf, randomRecipe } from '../../src/shared/farm/lab';
 import { rushPlan, rushReward, starsFor } from '../../src/shared/farm/rush';
 
 type Policy = 'simple' | 'smart';
@@ -34,10 +35,14 @@ class Bot {
   newDay() {
     this.day = blankDay();
     const d = todayUTC(new Date(this.now));
-    if (this.f.priceDay !== d) {
+    const fresh = this.f.priceDay !== d;
+    if (fresh) {
       this.f.mult = dailyMult(d, {});
       this.f.priceDay = d;
     }
+    // What the server does: every day has a Candy of the Day from the Lab (here a random recipe by a neighbour).
+    const r = randomRecipe(`sim-cotd:${d}`);
+    newDay(this.f, fresh, { day: d, name: nameOf(r), by: 'neighbour', recipe: r }, this.now);
   }
 
   act(a: Action): FarmEvent[] {
@@ -271,6 +276,7 @@ const report = (b: Bot) => {
   console.log(`  level-ups: ${b.levelUps.map((l) => `L${l.level}@${Math.round(l.playS / 60)}m play`).join(', ') || 'none'}`);
   if (b.missedWhy.size) console.log(`  trucks missed by reason: ${[...b.missedWhy].map(([k, v]) => `${v}× ${k}`).join('; ')}`);
   console.log(`  unlocked: ${b.f.unlocked.join(', ')}`);
+  console.log(`  Candy of the Day: ${b.f.stats.special ?? 0} crates delivered (double pay); plots growing it now: ${b.f.plots.filter((p) => p.candy === 'special').length}`);
   const st = b.f.stats;
   console.log(`  lifetime: trucks ${st.trucks}, delivered ${st.delivered}, missed ${st.missed}, harvested ${st.harvested}, melted ${st.melted}; pantry ${JSON.stringify(b.f.pantry)}`);
   if (b.softlockAt) console.log(`  SOFT-LOCK at ${b.softlockAt}`);

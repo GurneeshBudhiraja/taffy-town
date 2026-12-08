@@ -339,6 +339,16 @@ const Make = ({ lab, left, toast, entered }: { lab: LabState; left: number | nul
 
       {step !== 'style' && (
         <div className="lb-panel">
+          {/* Already entered today: say so up front; the flask still works for fun. */}
+          {mine && step === 'mix' && (
+            <div className="lb-mine">
+              <RecipeArt recipe={mine.recipe} size={40} />
+              <span>
+                <b>{nameOf(mine.recipe)} is in today's taste test</b>
+                <small>One candy a day. Tomorrow's opens in {left === null ? 'a while' : span(left)}.</small>
+              </span>
+            </div>
+          )}
           <div className="lb-slots">
             {[0, 1, 2].map((k) => {
               const c = slots[k];
@@ -570,6 +580,13 @@ const Taste = ({ lab, left, toast, update }: { lab: LabState; left: number | nul
   );
 };
 
+/** "10 Dec" for a day like 2026-12-10. */
+const niceDay = (day?: string): string => {
+  if (!day) return '';
+  const d = new Date(`${day}T12:00:00Z`);
+  return `${d.getUTCDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()]}`;
+};
+
 const Hall = ({ lab }: { lab: LabState }) => (
   <div className="lb-hall">
     <h3 className="lb-h">
@@ -584,7 +601,7 @@ const Hall = ({ lab }: { lab: LabState }) => (
             <b>{nameOf(e.recipe)}</b>
             <By e={e} />
           </span>
-          <small>{e.won === lab.day ? 'Today' : e.won}</small>
+          <small>{e.won === lab.day ? 'Today' : niceDay(e.won)}</small>
         </li>
       ))}
     </ol>

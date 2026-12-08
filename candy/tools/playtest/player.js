@@ -54,7 +54,37 @@
   const reachable = (el) => { if (!seen(el)) return false; const [x, y] = centre(el); const top = document.elementFromPoint(x, y); return !!top && (el.contains(top) || top.closest('.cf-labels, .cf-field, canvas') !== null); };
 
   const sheetOpen = () => !!$('.cf-sheet');
-  const marketOpen = () => !!$('.mk');
+  const marketOpen = () => !!$('.mk') && !$('.lb');
+  const labOpen = () => !!$('.lb');
+  /** The Candy Lab, the grown-up way: three candies in, Mix, a pattern, Enter; then a couple of votes. */
+  const lab = async (careful) => {
+    if (!(await openMenu('Lab'))) return false;
+    await sleep(rnd(1500, 2500));
+    if (!labOpen()) return false;
+    bump('labVisits');
+    say('lab: opens the Candy Lab');
+    const jars = $$('.lb-jar:not(:disabled)');
+    const n = careful ? pick([2, 3, 3]) : pick([1, 2, 3]);
+    for (let k = 0; k < n && jars.length; k++) await press(pick(jars), [500, 900]);
+    const mix = $('.lb-mix');
+    if (mix && !mix.disabled) { await press(mix, [3200, 3800]); bump('brewed'); }
+    if (careful) {
+      const tabs = $$('.lb-parts button');
+      if (tabs[1]) { await press(tabs[1], [500, 800]); const pats = $$('.lb-pat'); if (pats.length) await press(pick(pats), [500, 800]); }
+      if (tabs[0] && Math.random() < 0.6) { await press(tabs[0], [400, 700]); const sw = $$('.lb-sw:not(.lb-sw-any)'); if (sw.length) await press(pick(sw), [400, 700]); }
+    }
+    const recipe = txt($('.lb-recipe'));
+    const enter = $('.lb-enter');
+    if (enter && !enter.disabled) { say(`lab: enters "${txt($('.lb-name'))}" (${recipe})`); await press(enter, [1500, 2200]); bump('entered'); }
+    // the taste test: a vote or two for whatever looks good
+    const tab = $$('.lb-tabs .mk-tab')[1];
+    if (tab) await press(tab, [900, 1300]);
+    for (const v of $$('.lb-vote:not(:disabled)').slice(0, careful ? 2 : 1)) { await press(v, [700, 1100]); bump('voted'); }
+    say(`lab: votes left ${txt($('.lb-pill'))}`);
+    const back = $('.mk-back');
+    if (back) await press(back, [500, 800]);
+    return true;
+  };
   const rushCard = () => $('.rs-card');
   const rushPlaying = () => !!$('.rs-play');
   const closeSheet = async () => { const x = $('.cf-sheet .cf-close'); if (x) await press(x, [300, 450]); };
@@ -186,7 +216,7 @@
         if (Math.random() < 0.012) { idleUntil = Date.now() + rnd(4000, 15000); bump('lookedAway'); continue; }
         if (rushPlaying()) { await playRush([260, 520]); continue; }
         if (rushCard()) { await rushCardStep(true); continue; }
-        if (marketOpen()) { await press($('.mk-back'), [500, 700]); continue; }
+        if (marketOpen() || labOpen()) { await press($('.mk-back'), [500, 700]); continue; }
         const sayGo = $('.cf-say-go');
         if (sayGo && seen(sayGo)) {
           const line = $('.cf-say p')?.innerText ?? '';
@@ -264,6 +294,8 @@
         if (!window.__rushDone && !window.__rushTried && T() > 600) { window.__rushTried = true; say('opens the Daily Rush (saw the badge)'); await press($('.cf-menu-rush'), [1200, 1600]); continue; }
         // 9. the market every few minutes
         if (T() - lastMarketLook > 240 && T() > 300) { lastMarketLook = T(); await market(true); continue; }
+        // 10. the Candy Lab once it has appeared (after the first van), a few minutes in
+        if (!window.__labDone && $$('.cf-menu button').some((b) => /Lab/.test(txt(b))) && T() > 420) { window.__labDone = true; if (await lab(true)) continue; }
         // 10. plots out of reach: drag the land
         if (hiddenPlots() > 0 && T() - lastPan > 14) { lastPan = T(); bump('hadHiddenPlots'); await dragLand(); continue; }
         bump('idleBeats');
@@ -307,6 +339,7 @@
         if (Math.random() < 0.03) { idleUntil = Date.now() + rnd(5000, 20000); bump('lookedAway'); continue; }
         if (rushPlaying()) { await playRush([350, 800]); continue; }
         if (rushCard()) { await rushCardStep(false); continue; }
+        if (labOpen()) { const b = $('.mk-back'); if (b) await press(b, [500, 700]); continue; }
         if (marketOpen()) {
           // pokes about: a basket, a tab, a candy, a buy button, and then finds the way out
           const c = [...$$('.mk-pop button').filter(seen), ...($('.mk-pop') ? [] : [...$$('.mk-basket'), ...$$('.mk-tab'), ...$$('.mk-cat:not(.locked)'), ...$$('.mk-item .cf-buy:not(:disabled)')].filter(seen))];
@@ -370,7 +403,8 @@
           // nothing to do: wanders into a menu
           if (T() - lastWander > 12) {
             lastWander = T();
-            const where = T() - lastSeeds > 50 ? 'Seeds' : T() - lastMarket > 150 ? 'Market' : pick(['Pantry', 'Seeds', 'Rush', 'Market']);
+            const where = !window.__labDone && $$('.cf-menu button').some((b) => /Lab/.test(txt(b))) ? 'Lab' : T() - lastSeeds > 50 ? 'Seeds' : T() - lastMarket > 150 ? 'Market' : pick(['Pantry', 'Seeds', 'Rush', 'Market']);
+            if (where === 'Lab') { window.__labDone = true; say('grade5 wanders into the Lab'); await lab(false); continue; }
             if (where === 'Seeds') lastSeeds = T();
             if (where === 'Market') lastMarket = T();
             if (where === 'Rush' && window.__rushDone) continue;

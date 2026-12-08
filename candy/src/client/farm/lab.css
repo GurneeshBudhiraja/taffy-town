@@ -65,6 +65,12 @@
 .step-brew .lb-brew-bar > i > i { animation-duration: 2.4s; }
 @keyframes lb-fill { from { width: 0; } to { width: 100%; } }
 
+/* already entered today */
+.lb-mine { display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 6px; border-radius: 14px; background: linear-gradient(#fffbe8, #fff1c2); border: 2px solid #c98a12; }
+.lb-mine span { display: flex; flex-direction: column; min-width: 0; }
+.lb-mine b { font: 700 14px/1.15 var(--display); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-mine small { font: 500 11.5px/1.2 var(--ui); color: var(--ink-2); }
+
 /* the slots, shelf */
 .lb-slots { display: flex; justify-content: center; gap: 12px; }
 .lb-slot { position: relative; width: 62px; height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0; border-radius: 16px; border: 2.5px dashed var(--rim); background: rgba(255, 253, 246, 0.8); color: var(--rim-d); cursor: pointer; }

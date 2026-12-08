@@ -65,6 +65,19 @@ root.get('/local/give', async (c) => {
   }
   return c.text('ok');
 });
+// Local-only test data: two crates of the Candy of the Day in ?u='s jar and a van that wants them (royalties test).
+root.get('/local/give-special', async (c) => {
+  if (!/^(localhost|127\.0\.0\.1)(:|$)/.test(c.req.header('host') ?? '')) return c.text('local only', 403);
+  const u = c.req.query('u') ?? 'alice';
+  const raw = await kv.get(`farm:${u}`);
+  if (!raw) return c.text('open the game as that user first', 404);
+  const f = JSON.parse(raw) as { pantry: Record<string, number>; trucks: unknown[]; unlocked: string[] };
+  if (!f.unlocked.includes('special')) return c.text('no Candy of the Day today', 409);
+  f.pantry.special = (f.pantry.special ?? 0) + 2;
+  f.trucks.push({ id: 9900, items: [{ c: 'special', q: 2 }], pay: 35, wait: 600, waitMax: 600 });
+  await kv.set(`farm:${u}`, JSON.stringify(f));
+  return c.text('ok');
+});
 root.get('/', (c) => c.redirect('/phone.html'));
 // Local-only page: the game inside a phone-sized frame, as it opens in the Reddit app.
 root.get('/phone.html', async (c) => {
