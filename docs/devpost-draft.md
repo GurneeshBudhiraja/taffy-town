@@ -36,9 +36,8 @@ with your candy and your coins.
 - **Stalls between Redditors.** List your spare candy in your stall; other players buy it from the
   market while you are offline, and you see who bought what. A player who is short of gumdrops for a van
   can buy them from you.
-- **A town you can walk around.** Visit other Redditors' farms, and water their thirsty plots for them
-  (five a day). They see who helped. Granny Taffy's own farm is always there to visit.
-- **One town, one counter.** The Daily Rush result shows how many trucks the whole subreddit filled today.
+- **One town, one counter.** The Daily Rush result shows how many vans the whole subreddit filled today,
+  and the feed card shows the town's weekly goal (vans filled together, Monday to Sunday).
 - **Share your result** as a comment with one button (posted as you, only when you press it), so the
   thread under each day's post becomes the scoreboard and the place to swap tips.
 - A new post every day, created by the app.
@@ -72,7 +71,8 @@ that each wait for you to do the thing. Everything on screen was modelled for th
 - **The Lab, further:** typed names with moderation, new shapes and toppings to unlock, seasonal
   contests (a Halloween week, a winter week) with their own palettes, and the inventor's name on the
   van tag when their candy is ordered. Votes could also count upvotes on the post's contest thread.
-- A weekly town goal (vans filled together by the whole subreddit).
+- Visiting other Redditors' farms and watering their thirsty plots (built once, taken out to keep the
+  menu small; farms are private and trade happens in the market).
 - Seasonal candies and weekly events on the daily post.
 
 ## Video (under one minute): shot list
@@ -84,7 +84,7 @@ that each wait for you to do the thing. Everything on screen was modelled for th
    in the taste test; the next day it is growing on the farm, with "by u/…" on its seed packet.
 4. (30–45 s) The Daily Rush: a few seconds of play, then the result card with stars, rank, streak and the
    town counter; press Share.
-5. (45–55 s) Town: visit Granny's farm and water a thirsty plot; then a stall sale between two accounts.
+5. (45–55 s) The market: list candy in your stall; a stall sale between two accounts.
 6. (55–60 s) Back on the farm, zoom out over the land you have bought. Title.
 
 ## Still to do before submitting (the owner's part)
