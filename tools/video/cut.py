@@ -7,6 +7,7 @@ crossfade, sections crossfade, the phone slides up into place and back down, and
 to the middle when the phone is gone. The music stops as the end card arrives.
 
     python3 tools/video/cut.py            writes ~/Movies/TaffyTown/hl/draft.mp4
+    python3 tools/video/cut.py short      the cut under a minute, draft-short.mp4
 Needs the PNGs from tools/video/cards.mjs.
 """
 import glob
@@ -53,6 +54,22 @@ SECTIONS = [
     ("game", "land", [(LAND, 0.5, 8.0, 1.7)], None),
     ("game", "rush", [(LAB, 117.0, 7.0, 1.4), (LAB, 128.0, 15.0, 2.5)], (178.0, 22.0)),
     ("card", "close", 4.5),
+]
+
+
+# Under a minute, for the Devpost entry (the rules ask for less than one minute): the same story, tighter.
+SHORT = [
+    ("card", "open", 2.4),
+    ("game", "play", [(WIN, 6.0, 8.0, 1.6)], (17.0, 8.0)),
+    ("game", "grow", [(FULL, 25.0, 6.0, 1.6), (FULL, 36.0, 6.5, 1.6)], (36.0, 12.5)),
+    ("game", "vans", [(FULL, 43.5, 8.5, 1.5), (WIN, 127.5, 2.5, 1.0)], (119.0, 13.0)),
+    ("card", "twist", 1.5),
+    ("game", "lab", [(LAB, 9.0, 6.0, 1.9), (LAB, 19.0, 5.0, 1.6), (LAB, 24.0, 5.0, 2.0), (LAB, 56.0, 6.0, 2.0)], (132.0, 23.0)),
+    ("game", "vote", [(LAB, 63.0, 11.0, 1.8)], (157.0, 11.0)),
+    ("still", "name", "name-card", 3.6),
+    ("game", "market", [(LAB, 86.0, 7.0, 1.8), (LAB, 101.0, 4.5, 1.6)], None),
+    ("game", "rush", [(LAB, 118.0, 6.0, 1.6), (LAB, 128.0, 14.0, 3.0)], (178.0, 22.0)),
+    ("card", "close", 3.5),
 ]
 
 
@@ -157,6 +174,10 @@ def render(i, s, prev_phone, next_phone):
 
 
 def main():
+    global SECTIONS
+    short = len(os.sys.argv) > 1 and os.sys.argv[1] == "short"
+    if short:
+        SECTIONS = SHORT
     # the post's title, cut from the first recording, for the "your name on it" part
     run(["ffmpeg", "-y", "-loglevel", "error", "-ss", "1.0", "-i", WIN, "-frames:v", "1", "-vf", "crop=1280:160:600:642", png("title-crop")])
     parts, lens = [], []
@@ -180,7 +201,7 @@ def main():
     total, close_at = acc, starts[-1]
     # music: from the start, and gone as the end card arrives
     f.append(f"[{len(parts)}:a]atrim=0:{total:.2f},afade=t=out:st={close_at - 0.6:.2f}:d=0.9,volume=0.9[a]")
-    out = os.path.join(HL, "draft.mp4")
+    out = os.path.join(HL, "draft-short.mp4" if short else "draft.mp4")
     run(args + ["-i", MUSIC, "-filter_complex", ";".join(f), "-map", f"[{cur}]", "-map", "[a]", *ENC, "-c:a", "aac", "-b:a", "192k", "-t", f"{total:.2f}", out])
     print(f"draft: {out} ({total:.1f} s, end card at {close_at:.1f} s)")
 
