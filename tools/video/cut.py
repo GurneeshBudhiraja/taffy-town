@@ -199,11 +199,20 @@ def main():
         f.append(f"[{cur}][{k}:v]xfade=transition=fade:duration={XF}:offset={off:.3f}[j{k}]")
         cur, acc = f"j{k}", off + lens[k]
     total, close_at = acc, starts[-1]
-    # music: from the start, and gone as the end card arrives
-    f.append(f"[{len(parts)}:a]atrim=0:{total:.2f},afade=t=out:st={close_at - 0.6:.2f}:d=0.9,volume=0.9[a]")
+    # music: the track from its start, crossfading into its own ending so that its last chord (84.0 s
+    # into the track) lands as the end card arrives and rings out over it
+    hit, lead, xm = 84.0, 6.0, 1.0
+    head = close_at + 0.3 - lead + xm
+    f.append(f"[{len(parts)}:a]asplit[m1][m2]")
+    f.append(f"[m1]atrim=0:{head:.3f},asetpts=PTS-STARTPTS[a1]")
+    f.append(f"[m2]atrim=start={hit - lead:.3f},asetpts=PTS-STARTPTS[a2]")
+    f.append(f"[a1][a2]acrossfade=d={xm}:c1=tri:c2=tri,atrim=0:{total:.2f},volume=0.9[a]")
     out = os.path.join(HL, "draft-short.mp4" if short else "draft.mp4")
     run(args + ["-i", MUSIC, "-filter_complex", ";".join(f), "-map", f"[{cur}]", "-map", "[a]", *ENC, "-c:a", "aac", "-b:a", "192k", "-t", f"{total:.2f}", out])
-    print(f"draft: {out} ({total:.1f} s, end card at {close_at:.1f} s)")
+    # a comfortable level for music with no voice over it (YouTube plays music-only videos loud)
+    mixed = out.replace(".mp4", "-mix.mp4")
+    run(["ffmpeg", "-y", "-loglevel", "error", "-i", out, "-c:v", "copy", "-af", "loudnorm=I=-19:TP=-2:LRA=9", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", mixed])
+    print(f"draft: {mixed} ({total:.1f} s, end card at {close_at:.1f} s)")
 
 
 if __name__ == "__main__":
