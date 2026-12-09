@@ -128,22 +128,6 @@ In 3 days, I built a working prototype with every asset made by me: the farm, th
 | `tools` | Local server with in-memory Redis, Playwright playtests, the economy simulation, Blender scripts for the models, the release script, the subreddit art and the video tools. |
 | `docs` | Design notes, the handover, the Devpost text and the gallery pictures. |
 
-## Development
-
-Node 24 or newer.
-
-```bash
-npm install
-npm run local          # the game at http://localhost:5210/game.html, Redis in memory, no Reddit needed
-npm run test:unit      # rules, Lab and economy tests
-npm run lint && npm run typecheck
-npm run release:test   # upload and install on the test subreddit
-npm run release:main   # upload and install on r/TaffyTown
-```
-
-Add `?u=name` to the URL to play as another user, `&skew=3600` to jump an hour ahead, and `?demo=full`
-for a grown farm.
-
 Music in the video: "Big Day Out" by Geoff Harvey – Pixabay.
 
 ## License
