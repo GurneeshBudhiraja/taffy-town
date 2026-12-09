@@ -163,12 +163,6 @@ export const App = () => {
   }, [ready]);
   const guide = useGuide(farm);
   const tour = guide.on && farm ? guideStep(farm, now, sheet?.k === "truck") : null;
-  // Coming back from the Market or the Rush, the farm's controls slide in again, as they do when the game opens.
-  const [returning, setReturning] = useState(false);
-  const comeBack = () => {
-    setReturning(true);
-    window.setTimeout(() => setReturning(false), 700);
-  };
   // Granny's first tour (until the first van is loaded): the shops and the land for sale wait their turn.
   const touring = !!tour && !tour.done;
   const [levelUp, setLevelUp] = useState<number | null>(null);
@@ -277,7 +271,7 @@ export const App = () => {
 
   return (
     <>
-    <div className={`cf ${entering ? "entering" : ""} ${returning ? "returning" : ""} ${touring ? "touring" : ""} ${farm.basket.length ? "has-basket" : ""} ${step && introDone && !away && !sheet && !rush && !market && !lab ? "guide-on" : ""} ${step?.focus && "ui" in step.focus ? `guide-${step.focus.ui}` : ""}`}>
+    <div className={`cf ${entering ? "entering" : ""} ${touring ? "touring" : ""} ${farm.basket.length ? "has-basket" : ""} ${step && introDone && !away && !sheet && !rush && !market && !lab ? "guide-on" : ""} ${step?.focus && "ui" in step.focus ? `guide-${step.focus.ui}` : ""}`}>
       <header className="cf-hud">
         <div className="cf-hud-l">
           <Level farm={farm} say={toast} />
@@ -380,7 +374,6 @@ export const App = () => {
           toast={toast}
           close={() => {
             setMarket(false);
-            comeBack();
           }}
           buy={market === true ? null : market.buy}
         />
@@ -392,7 +385,6 @@ export const App = () => {
           onState={setLabState}
           close={() => {
             setLab(false);
-            comeBack();
           }}
         />
       )}
@@ -405,7 +397,6 @@ export const App = () => {
             setRush(false);
             setRushPlaying(false);
             void reloadToday();
-            comeBack();
           }}
         />
       )}

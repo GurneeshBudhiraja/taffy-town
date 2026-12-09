@@ -11,7 +11,7 @@ To see it locally with the same window sizes: `npm --prefix candy run phone`, th
 
 1. **Feed card** (`shots/1-feed-card.png`), in Lunch Bunch's "Reward" look: warm light rays, the chunky
    outlined "Candy Farm" logo, the farm as a floating island rendered in Blender from the game's own
-   models (`candy/tools/models/diorama.py`), a red ribbon with today's Daily Rush line-up (or a candy on
+   models (`tools/models/diorama.py`), a red ribbon with today's Daily Rush line-up (or a candy on
    special), one line about your own farm ("2 vans are waiting at your farm"), the town's weekly goal and
    a big green button. New players see Granny Taffy waving.
 2. **Intro**: the same rays, logo and island while the game loads (it is the loading screen), then the
@@ -69,7 +69,7 @@ To see it locally with the same window sizes: `npm --prefix candy run phone`, th
 - The intro never told the game it had finished, so later cards (like "while you were away") never
   showed. Fixed.
 - The game sent the clock to the server every second; now every 5 s (real actions still go at once).
-- From the stress test (bot plays the real rules for simulated weeks, `candy/tools/sim/economy.ts`,
+- From the stress test (bot plays the real rules for simulated weeks, `tools/sim/economy.ts`,
   27 tests): up to 28% of trucks at level 8+ could not be grown in time (now 0%); a broke farm could get
   stuck (Granny now leaves seeds); malformed actions could corrupt a farm (now refused); levels ran out in
   about 2 hours (later levels now take longer).

@@ -38,18 +38,18 @@ entry. With no player entries, Granny's candy wins, so there is always a Candy o
 
 ## Where it lives
 
-- Rules: `candy/src/shared/farm/lab.ts` (recipes, names, Granny's entries, the winner, the clock),
+- Rules: `src/shared/farm/lab.ts` (recipes, names, Granny's entries, the winner, the clock),
   `candies.ts` (the `special` candy: grow 40 s, price 14, seed 2; `GROWN_IDS` are the ten real ones),
   `rules.ts` (`vanUnit` double pay, `newDay`, `stats.special` for royalties, `Farm.cotd`).
-- Server: `candy/src/server/lab.ts` (`/api/lab`, `/enter`, `/vote`, `candyOfTheDay`, `payRoyalty`,
+- Server: `src/server/lab.ts` (`/api/lab`, `/enter`, `/vote`, `candyOfTheDay`, `payRoyalty`,
   `dailyPostText`), `farm.ts` (`prepareFarm` calls `newDay`; `/act` pays royalties; `/card` carries
   `cotd`), `posts.ts` (the post title and pinned comment).
-- Client: `candy/src/client/farm/lab.tsx` + `lab.css` (the screen), `recipeart.tsx` (a candy's picture
+- Client: `src/client/farm/lab.tsx` + `lab.css` (the screen), `recipeart.tsx` (a candy's picture
   from its recipe), `field3d/batch.ts` (`LookBatch`: instanced parts with two colours and a pattern,
   the shader that paints them), `field3d/plants.ts` (`inventionBody`, `makeInventionPlant`),
   `field3d/labstage.ts` (the turning preview and the icon painter), `art.tsx` (`CandyArt` for
   `special`), `util.ts` (`candyName`, `buyerName`).
-- Art: `candy/tools/models/lab.py` renders `img/lab/flask.webp` and `img/lab/bg.webp` (prints the
+- Art: `tools/models/lab.py` renders `img/lab/flask.webp` and `img/lab/bg.webp` (prints the
   flask's inside outline and the bench line, pasted into `lab.tsx` as `FLASK_INSIDE`, `FLASK_BASE`,
   `BENCH_TOP`, `SHELF_BOTTOM`); `icons.py` renders the `lab`, `vote` and `hall` menu icons.
 

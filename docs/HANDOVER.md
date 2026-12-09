@@ -234,12 +234,12 @@ agent settled on while building.
 
 ## 11. Where things are
 
-- Game: `candy/` (Devvit Web project). Rules `candy/src/shared/farm/`, server `candy/src/server/`,
-  client `candy/src/client/farm/`, Blender scripts `candy/tools/models/`, tests and bots
-  `candy/tools/playtest/`, `candy/tools/sim/`.
+- Game: the repo root (a Devvit Web project). Rules `src/shared/farm/`, server `src/server/`,
+  client `src/client/farm/`, Blender scripts `tools/models/`, tests and bots
+  `tools/playtest/`, `tools/sim/`.
 - Docs: `docs/devpost-draft.md` (the copy), `docs/lab.md` (the Lab's rules and tests),
   `docs/candy-farm.md` (the concept), `docs/BRIEF.md` (the judging rubric and platform rules).
-- Releasing (from `candy/`): `npm run release:test` uploads to the test app and installs it on
+- Releasing (from the repo root): `npm run release:test` uploads to the test app and installs it on
   r/test_hack_26_dev2; `npm run release:main` does the same for `taffy-town` on the public subreddit
   (r/TaffyTown, or set `MAIN_SUBREDDIT`). Both check types, lint and tests first. Try on test, then main.
 - Local run: `cd candy && npm run build && npx tsx tools/local/server.ts 5211`, then

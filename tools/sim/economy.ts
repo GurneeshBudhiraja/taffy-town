@@ -1,5 +1,5 @@
 // Economy stress test: bots play the real shared rules (step/applyAll) and report per-day numbers
-// and anything that looks wrong. Run from candy/:  npx tsx tools/sim/economy.ts
+// and anything that looks wrong. Run from the repo root:  npx tsx tools/sim/economy.ts
 // Nothing here changes the game; it only imports the pure rules.
 import { addDays, todayUTC } from '../../src/shared/core';
 import { CANDY, CANDIES, CANDY_IDS, LEVEL_XP, plotPrice, truckRules, type CandyId } from '../../src/shared/farm/candies';

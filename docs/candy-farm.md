@@ -51,7 +51,7 @@ The research behind this is in `docs/farm-research/`.
   4. The look: research, three directions, then apply the chosen one.
   5. The daily post, feed card, tour and "while you were away".
   6. A judge playthrough.
-- **Code:** in `candy/` on branch `candy`. The local server is `npm --prefix candy run local -- 5210`, then `/game.html?u=name`. Add `&skew=3600` to pretend an hour has passed.
+- **Code:** at the repo root. The local server is `npm run local -- 5210`, then `/game.html?u=name`. Add `&skew=3600` to pretend an hour has passed.
 
 **Decisions so far (6 Dec):**
 - **Theme:** candy. The sea farm was rejected. Candy is easy to read, fun to harvest by touch, and no Reddit farm entry uses it.
