@@ -22,6 +22,8 @@ export const AwayCard = ({ s, close }: { s: AwaySummary; close: () => void }) =>
   }
   if (s.ripe) rows.push({ icon: <CandyArt c="lollipop" size={30} />, text: `${s.ripe === 1 ? 'A plot is' : `${s.ripe} plots are`} ripe and waiting` });
   if (s.sold) rows.push({ icon: <MenuIcon name="stall" size={30} />, text: `Your stall sold ${s.sold} candy for ${s.earned} coins` });
+  if (s.royalty) rows.push({ icon: <CandyArt c="special" size={30} />, text: `Your invention earned ${s.royalty} coins in royalties` });
+  if (s.coop) rows.push({ icon: <MenuIcon name="pantry" size={30} />, text: `The Co-op bought yesterday's leftover Candy of the Day for ${s.coop} coins` });
   if (s.stored) rows.push({ icon: <MenuIcon name="pantry" size={30} />, text: 'Your basket went into the pantry, still fresh' });
   if (!rows.length) return null;
   return (

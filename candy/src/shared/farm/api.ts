@@ -31,8 +31,12 @@ export type AwaySummary = {
   trucksLeft: number;
   /** Plots ripe and waiting now. */
   ripe: number;
+  /** Candy other players bought from your stall, and the coins it made. */
   sold: number;
   earned: number;
+  /** Coins from the Co-op buying yesterday's leftover Candy of the Day, and from royalties. */
+  coop?: number;
+  royalty?: number;
   stored: boolean;
   /** Neighbours who watered plots here while you were away. */
   helpers?: string[];

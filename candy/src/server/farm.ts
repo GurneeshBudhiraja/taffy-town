@@ -155,7 +155,9 @@ export const farmRoutes = (svc: Services) => {
     await saveFarm(svc, name, farm);
     const out: FarmResponse = { user: name, now, farm, away };
     if (now - since > BACK_MS && farm.stats.harvested + farm.stats.delivered > 0) {
-      const sales = farm.sales.filter((x) => x.at > since);
+      const recent = farm.sales.filter((x) => x.at > since);
+      const sales = recent.filter((x) => !x.buyer.startsWith('#'));
+      const from = (b: string) => recent.filter((x) => x.buyer === b).reduce((n, x) => n + x.coins, 0);
       out.back = {
         mins: Math.round((now - since) / 60_000),
         trucksIn: caught.events.filter((e) => e.e === 'truckIn').length,
@@ -165,6 +167,8 @@ export const farmRoutes = (svc: Services) => {
         helped: (farm.helps ?? []).filter((h) => h.at > since).length,
         sold: sales.reduce((n, x) => n + x.q, 0),
         earned: sales.reduce((n, x) => n + x.coins, 0),
+        coop: from('#coop'),
+        royalty: from('#royalty'),
         stored: away,
       };
     }

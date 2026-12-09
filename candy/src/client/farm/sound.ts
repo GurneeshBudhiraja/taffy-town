@@ -51,26 +51,26 @@ const ambience = (c: AudioContext, out: GainNode): void => {
   src.loop = true;
   const band = c.createBiquadFilter();
   band.type = 'lowpass';
-  band.frequency.value = 900;
+  band.frequency.value = 500;
   const wind = c.createGain();
-  wind.gain.value = 0.05;
+  wind.gain.value = 0.014;
   // The breeze rises and falls over about twelve seconds.
   const lfo = c.createOscillator();
   lfo.frequency.value = 0.08;
   const depth = c.createGain();
-  depth.gain.value = 0.035;
+  depth.gain.value = 0.01;
   lfo.connect(depth).connect(wind.gain);
   src.connect(band).connect(wind).connect(out);
   src.start();
   lfo.start();
-  // A bird: two or three quick high chirps, every five to twelve seconds.
+  // A bird: two or three quick, quiet chirps, every ten to twenty seconds.
   const bird = () => {
-    window.setTimeout(bird, 5000 + Math.random() * 7000);
+    window.setTimeout(bird, 10000 + Math.random() * 10000);
     if (c.state !== 'running') return;
     const t = c.currentTime;
     const base = 2300 + Math.random() * 900;
     const n = 2 + Math.floor(Math.random() * 2);
-    for (let k = 0; k < n; k++) note(c, t + k * 0.13, base, base * 1.35, 0.08, 'sine', 0.07);
+    for (let k = 0; k < n; k++) note(c, t + k * 0.13, base, base * 1.35, 0.08, 'sine', 0.025);
   };
   window.setTimeout(bird, 3000);
 };

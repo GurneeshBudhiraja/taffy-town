@@ -187,18 +187,24 @@ export const App = () => {
       toast(`u/${lastHelp.by} watered your plot`, "good", { icon: <Drop size={24} /> });
     if (ready) helpsSeen.current = at;
   }, [lastHelp, ready]);
+  // Set before the sales effect below runs, so a sale that arrives with the welcome-back card stays quiet.
+  const away: AwaySummary | null = ready && !awaySeen ? store.back : null;
+  const awayUp = useRef(false);
+  useEffect(() => {
+    awayUp.current = !!away;
+  }, [away]);
   // Someone bought from your stall while you are playing: say so at once (the bell keeps the list).
   const salesSeen = useRef<number | null>(null);
   const lastSale = farm?.sales.reduce<Farm["sales"][number] | null>((a, x) => (!a || x.at > a.at ? x : a), null) ?? null;
   useEffect(() => {
     const at = lastSale?.at ?? 0;
-    if (salesSeen.current !== null && at > salesSeen.current && lastSale) {
-      toast(lastSale.buyer === "#royalty" ? `Royalties: ${count(lastSale.q, "crate")} of your candy delivered` : lastSale.buyer === "#coop" ? `The Co-op bought your leftover ${candyName(store.farm, lastSale.c).toLowerCase()}` : `u/${lastSale.buyer} bought ${count(lastSale.q, candyName(store.farm, lastSale.c), true)}`, "good", { icon: <CandyArt c={lastSale.c} size={28} />, coins: lastSale.coins });
+    // The welcome-back card already lists what sold, so no note slides in over it.
+    if (salesSeen.current !== null && at > salesSeen.current && lastSale && !awayUp.current) {
+      toast(lastSale.buyer === "#royalty" ? `Royalties: ${count(lastSale.q, "crate")} of your candy delivered` : lastSale.buyer === "#coop" ? `The Co-op bought your leftover ${count(lastSale.q, candyName(store.farm, lastSale.c), lastSale.c !== "special")}` : `u/${lastSale.buyer} bought ${count(lastSale.q, candyName(store.farm, lastSale.c), true)}`, "good", { icon: <CandyArt c={lastSale.c} size={28} />, coins: lastSale.coins });
       sfx("coins");
     }
     if (ready) salesSeen.current = at;
   }, [lastSale, ready]);
-  const away: AwaySummary | null = ready && !awaySeen ? store.back : null;
 
   useEffect(() => {
     // After the intro, so the toast is not hidden under it.
