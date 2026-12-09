@@ -44,7 +44,7 @@ import { onSound, setSound, sfx, soundOn } from "./sound";
 import { Intro } from "./intro";
 import type { AwaySummary } from "../../shared/farm/api";
 import { Bay, TruckSheet, VanIcon, truckName } from "./trucks";
-import { count, featuredLand, secs, span, candyName } from "./util";
+import { count, featuredLand, secs, span, candyCount, candyName } from "./util";
 
 const params = new URLSearchParams(location.search);
 // Alternative looks for comparison (?skin=dark or ?skin=shop); the cream look is the default.
@@ -194,7 +194,7 @@ export const App = () => {
     const at = lastSale?.at ?? 0;
     // The welcome-back card already lists what sold, so no note slides in over it.
     if (salesSeen.current !== null && at > salesSeen.current && lastSale && !awayUp.current) {
-      toast(lastSale.buyer === "#royalty" ? `Royalties: ${count(lastSale.q, "crate")} of your candy delivered` : lastSale.buyer === "#coop" ? `The Co-op bought your leftover ${count(lastSale.q, candyName(store.farm, lastSale.c), lastSale.c !== "special")}` : `u/${lastSale.buyer} bought ${count(lastSale.q, candyName(store.farm, lastSale.c), true)}`, "good", { icon: <CandyArt c={lastSale.c} size={28} />, coins: lastSale.coins });
+      toast(lastSale.buyer === "#royalty" ? `Royalties: ${count(lastSale.q, "crate")} of your candy delivered` : lastSale.buyer === "#coop" ? `The Co-op bought your leftover ${candyCount(store.farm, lastSale.c, lastSale.q)}` : `u/${lastSale.buyer} bought ${candyCount(store.farm, lastSale.c, lastSale.q)}`, "good", { icon: <CandyArt c={lastSale.c} size={28} />, coins: lastSale.coins });
       sfx("coins");
     }
     if (ready) salesSeen.current = at;

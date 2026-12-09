@@ -3,7 +3,7 @@ import { useEffect, type ReactNode } from 'react';
 import type { Farm } from '../../shared/farm/rules';
 import { CandyArt, Coin, Drop, MenuIcon } from './art';
 import { store } from './store';
-import { buyerName, candyName, count } from './util';
+import { buyerName, candyCount } from './util';
 
 const ago = (ms: number): string => {
   const m = Math.round(ms / 60000);
@@ -20,7 +20,7 @@ export const NewsSheet = ({ farm }: { farm: Farm }) => {
     if (store.farm.unread) store.act({ t: 'seen' });
   }, []);
   const items: Item[] = [
-    ...farm.sales.map((s, k) => ({ at: s.at, key: `s${s.at}${k}`, icon: <CandyArt c={s.c} size={34} />, who: buyerName(s.buyer), what: s.buyer === '#royalty' ? `${s.q} crates of your candy delivered` : s.buyer === '#coop' ? `bought your leftover ${count(s.q, candyName(farm, s.c), s.c !== 'special')}` : `bought ${count(s.q, candyName(farm, s.c), s.c !== 'special')}`, coins: s.coins })),
+    ...farm.sales.map((s, k) => ({ at: s.at, key: `s${s.at}${k}`, icon: <CandyArt c={s.c} size={34} />, who: buyerName(s.buyer), what: s.buyer === '#royalty' ? `${s.q} crates of your candy delivered` : s.buyer === '#coop' ? `bought your leftover ${candyCount(farm, s.c, s.q)}` : `bought ${candyCount(farm, s.c, s.q)}`, coins: s.coins })),
     ...(farm.helps ?? []).map((h, k) => ({ at: h.at, key: `h${h.at}${k}`, icon: <Drop size={30} />, who: `u/${h.by}`, what: 'watered a plot' })),
   ]
     .sort((a, b) => b.at - a.at)

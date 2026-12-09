@@ -4,6 +4,8 @@ import { isRipe, type Farm, type Plot } from '../../shared/farm/rules';
 
 /** A candy's name on this farm: the Candy of the Day is called by the name its inventor gave it. */
 export const candyName = (f: Farm, c: CandyId): string => (c === 'special' && f.cotd ? f.cotd.name : CANDY[c].name);
+/** "3 lollipops", or for an invented candy its own name as given (it may already be plural). */
+export const candyCount = (f: Farm, c: CandyId, n: number): string => (c === 'special' ? `${n} ${candyName(f, c)}` : count(n, CANDY[c].name, true));
 /** Who a sale came from, for the news. */
 export const buyerName = (b: string): string => (b === '#coop' ? 'The Candy Co-op' : b === '#royalty' ? 'Royalties' : `u/${b}`);
 
