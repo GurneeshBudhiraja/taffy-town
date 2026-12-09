@@ -13,7 +13,7 @@ const KEY = `cf-guide-done:${username ?? "guest"}`;
 const POSES = { talk: talkUrl, point: pointUrl, cheer: cheerUrl } as const;
 
 /** What she is pointing at: a plot (by index) or a part of the screen. */
-export type Focus = { plot: number } | { ui: "van" | "load" | "rush" | "pantry" | "seeds" } | null;
+export type Focus = { plot: number } | { ui: "van" | "load" | "rush" | "pantry" | "seeds" | "lab" } | null;
 
 type Step = {
   id: string;
@@ -202,6 +202,22 @@ const TIPS: { id: string; when: (s: TipState) => boolean; say: (s: TipState) => 
     id: "land",
     when: (s) => s.farm.stats.delivered > 0 && s.farm.plots.length === 4 && s.farm.coins >= plotPrice(5),
     say: () => `You can afford more land, dear. Tap the green plus beside your plots (${plotPrice(5)} coins).`,
+    pose: "point",
+  },
+  {
+    // The Lab button appears with the first van loaded: say what it is for.
+    id: "lab",
+    when: (s) => s.farm.stats.delivered > 0,
+    say: () => "My Candy Lab is open to you now, dear! Mix up to three candies into a brand-new one and enter it in today's taste test. Reddit votes, and the winner grows on every farm tomorrow, with your name on it.",
+    focus: { ui: "lab" },
+    pose: "cheer",
+  },
+  {
+    // A day with a Candy of the Day: where its free seeds are, and why it is worth growing.
+    id: "cotd",
+    when: (s) => !!s.farm.cotd && s.farm.stats.delivered > 0 && (s.farm.seeds.special ?? 0) > 0,
+    say: (s) => `Today's Candy of the Day is ${s.farm.cotd!.name}, invented by ${s.farm.cotd!.house ? "yours truly" : `u/${s.farm.cotd!.by}`}! Your free seeds are in Seeds, and the vans pay double for it.`,
+    focus: { ui: "seeds" },
     pose: "point",
   },
   {
