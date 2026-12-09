@@ -13,6 +13,9 @@ const FLUSH_MS = 700;
 /** Clock ticks alone are sent less often; any real action sends them along at once. */
 const TICK_FLUSH_MS = 5000;
 const TICK_MS = 1000;
+/** While the game is on screen, ask the server for news this often (anything waiting is sent first):
+ * sales from your stall and royalties arrive even if you are only watching. */
+const NEWS_MS = 60_000;
 
 /** What the farm screen needs from whatever runs the farm (your farm, or a Daily Rush). */
 export type FarmLike = {
@@ -84,6 +87,9 @@ export class FarmStore implements FarmLike {
     this.ready = true;
     this.lastTick = Date.now();
     window.setInterval(() => this.tick(), TICK_MS);
+    window.setInterval(() => {
+      if (document.visibilityState === 'visible' && !this.busy && !this.inflight.length) void this.reload(); // sends what is waiting first
+    }, NEWS_MS);
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') {
         this.act({ t: 'away' });
