@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
-"""Cuts the highlight video from the screen recordings: each section is one or more pieces of a
-recording, sped up a little, shown in the rounded frame on the warm background with its caption,
-then the sections are joined and laid over the music.
+"""Cuts the highlight video from the screen recordings.
+
+Granny stands bottom-left and her speech bubble says what is happening; the desktop recording plays
+on the right and the phone recording overlaps its right edge. Nothing jumps: pieces of a recording
+crossfade, sections crossfade, the phone slides up into place and back down, and the desktop glides
+to the middle when the phone is gone. The music stops as the end card arrives.
 
     python3 tools/video/cut.py            writes ~/Movies/TaffyTown/hl/draft.mp4
 Needs the PNGs from tools/video/cards.mjs.
@@ -13,119 +16,173 @@ import subprocess
 HL = os.path.expanduser("~/Movies/TaffyTown/hl")
 MUSIC = os.path.expanduser("~/Movies/TaffyTown/music-big-day-out.mp3")
 FPS = 30
-X, Y, W, H = 297, 196, 1326, 860  # the frame, as in cards.mjs
-LX = 70  # the frame's left edge when a phone stands beside it
-PX, PW = 1460, 398  # the phone, as in cards.mjs
+XF = 0.4  # crossfade between sections
+XP = 0.3  # crossfade between pieces of one section
+
+# Keep in step with cards.mjs.
+DXC, DXL, DY, DW, DH = 650, 590, 163, 1160, 753
+PX, PY, PW, PH = 1620, 375, 250, 541
 
 
 def rec(pattern):
-    """A recording on the Desktop (macOS puts a narrow space before PM in the name)."""
-    hits = sorted(glob.glob(os.path.expanduser(f"~/Desktop/{pattern}")))
+    """A recording (macOS puts a narrow space before PM in screen recording names)."""
+    hits = sorted(glob.glob(os.path.expanduser(pattern)))
     if not hits:
         raise SystemExit(f"recording not found: {pattern}")
     return hits[0]
 
 
-WIN = rec("Screen Recording 2026-12-08 at 7.46.11*.mov")  # windowed: the feed card and a van leaving
-FULL = rec("full screen d1*.mov")  # full screen: the farm (D2-D4)
-LAB = rec("full screen d8*.mov")  # full screen: Lab, taste test, Market, Rush (D5-D8)
-LAND = rec("full screen buy*.mov")  # full screen: buying a plot
-PHONE = sorted(glob.glob(os.path.expanduser("~/Downloads/ScreenRecording_12-08-2026 7-58-04*.MP4")))[0]  # the phone, in the Reddit app
+WIN = rec("~/Desktop/Screen Recording 2026-12-08 at 7.46.11*.mov")  # windowed: the feed card, a van leaving
+FULL = rec("~/Desktop/full screen d1*.mov")  # full screen: the farm
+LAB = rec("~/Desktop/full screen d8*.mov")  # full screen: Lab, taste test, Market, Rush
+LAND = rec("~/Desktop/full screen buy*.mov")  # full screen: buying a plot
+PHONE = rec("~/Downloads/ScreenRecording_12-08-2026 7-58-04*.MP4")  # the phone, in the Reddit app
 
-# (card, pieces[, phone]): pieces is a list of (recording, start s, length s, speed) shown in the frame
-# under the caption card, or a number of seconds to hold a full-screen card. phone is (start s, length s)
-# of the phone recording, played beside the desktop at whatever speed makes it end with it.
+# ("card", png, seconds) | ("still", line, png, seconds) | ("game", line, [(rec, start, length, speed)], phone (start, length) or None)
 SECTIONS = [
-    ("open", 3.0),
-    ("c-play", [(WIN, 5.0, 9.5, 1.5)], (16.0, 9.5)),
-    ("c-farm", [(FULL, 15.0, 6.0, 1.2)]),
-    ("c-grow", [(FULL, 25.0, 6.0, 1.3), (FULL, 36.0, 6.5, 1.3)], (36.0, 12.5)),
-    ("c-vans", [(FULL, 43.5, 8.5, 1.2), (WIN, 127.0, 3.2, 1.0)], (119.0, 13.0)),
-    ("twist", 1.6),
-    ("c-lab", [(LAB, 8.0, 8.0, 1.6), (LAB, 19.0, 5.0, 1.3), (LAB, 24.0, 5.0, 1.6), (LAB, 55.0, 7.0, 1.6)], (132.0, 23.0)),
-    ("c-vote", [(LAB, 62.0, 12.0, 1.5)], (156.0, 12.0)),
-    ("name", 3.2),
-    ("c-market", [(LAB, 86.0, 7.0, 1.6), (LAB, 101.0, 4.5, 1.5)]),
-    ("c-land", [(LAND, 0.5, 8.0, 1.8)]),
-    ("c-rush", [(LAB, 117.0, 7.0, 1.4), (LAB, 128.0, 15.0, 2.5)], (178.0, 22.0)),
-    ("close", 4.0),
+    ("card", "open", 3.0),
+    ("game", "play", [(WIN, 5.0, 9.5, 1.4)], (16.0, 9.5)),
+    ("game", "farm", [(FULL, 15.0, 6.0, 1.1)], None),
+    ("game", "grow", [(FULL, 25.0, 6.0, 1.3), (FULL, 36.0, 6.5, 1.3)], (36.0, 12.5)),
+    ("game", "vans", [(FULL, 43.5, 8.5, 1.2), (WIN, 127.0, 3.2, 1.0)], (119.0, 13.0)),
+    ("card", "twist", 1.8),
+    ("game", "lab", [(LAB, 8.0, 8.0, 1.6), (LAB, 19.0, 5.0, 1.3), (LAB, 24.0, 5.0, 1.6), (LAB, 55.0, 7.0, 1.6)], (132.0, 23.0)),
+    ("game", "vote", [(LAB, 62.0, 12.0, 1.5)], (156.0, 12.0)),
+    ("still", "name", "name-card", 4.2),
+    ("game", "market", [(LAB, 86.0, 7.0, 1.5), (LAB, 101.0, 4.5, 1.4)], None),
+    ("game", "land", [(LAND, 0.5, 8.0, 1.7)], None),
+    ("game", "rush", [(LAB, 117.0, 7.0, 1.4), (LAB, 128.0, 15.0, 2.5)], (178.0, 22.0)),
+    ("card", "close", 4.5),
 ]
 
 
 def run(cmd):
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode:
-        print(" ".join(cmd))
+        print(" ".join(cmd)[:3000])
         print(r.stderr[-3000:])
         raise SystemExit(1)
 
 
-def card(name):
+def png(name):
     return os.path.join(HL, f"{name}.png")
 
 
-def section(i, caption, pieces, phone=None):
+def ease(a, b):
+    """0 before a, 1 after b, smooth in between (an ffmpeg expression in t)."""
+    e = f"clip((t-{a:.3f})/{b - a:.3f},0,1)"
+    return f"({e}*{e}*(3-2*{e}))"
+
+
+def has_phone(s):
+    return s[0] == "game" and s[3] is not None
+
+
+def length(s):
+    if s[0] == "card":
+        return s[2]
+    if s[0] == "still":
+        return s[3]
+    pieces = s[2]
+    return sum(l / sp for _, _, l, sp in pieces) - XP * (len(pieces) - 1)
+
+
+ENC = ["-c:v", "libx264", "-crf", "16", "-preset", "medium", "-pix_fmt", "yuv420p", "-r", str(FPS)]
+
+
+def render(i, s, prev_phone, next_phone):
     out = os.path.join(HL, f"s{i:02d}.mp4")
-    if not isinstance(pieces, list):  # a full-screen card, popping in from white
-        layers = [card("bg"), card(caption)]
-        run(["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-t", str(pieces), "-i", layers[0], "-loop", "1", "-t", str(pieces), "-i", layers[1],
-             "-filter_complex", f"[0][1]overlay,fps={FPS},scale=1920:1080,fade=in:st=0:d=0.3:color=white,format=yuv420p",
-             "-c:v", "libx264", "-crf", "17", "-preset", "medium", out])
-        return out
+    T = length(s)
     args = ["ffmpeg", "-y", "-loglevel", "error"]
-    for src, start, length, _ in pieces:
-        args += ["-ss", str(start), "-t", str(length), "-i", src]
+    if s[0] == "card":
+        run(args + ["-loop", "1", "-t", f"{T}", "-i", png(s[1]), "-vf", f"fps={FPS},format=yuv420p", *ENC, out])
+        return out
+    if s[0] == "still":
+        for name in ["bg", s[2], "granny", f"say-{s[1]}"]:
+            args += ["-loop", "1", "-t", f"{T}", "-i", png(name)]
+        f = ["[0:v][1:v]overlay=0:0[a]", "[a][2:v]overlay=0:0[b]",
+             f"[3:v]format=rgba,fade=in:st={XF + 0.05}:d=0.35:alpha=1[say]", f"[b][say]overlay=0:0,fps={FPS}[v]"]
+        run(args + ["-filter_complex", ";".join(f), "-map", "[v]", "-t", f"{T:.3f}", *ENC, out])
+        return out
+
+    _, line, pieces, phone = s
     n = len(pieces)
-    total = sum(length / speed for _, _, length, speed in pieces)
+    for src, start, l, _ in pieces:
+        args += ["-ss", f"{start}", "-t", f"{l}", "-i", src]
+    idx = n
+    ip = None
     if phone:
-        args += ["-ss", str(phone[0]), "-t", str(phone[1]), "-i", PHONE]
-    args += ["-loop", "1", "-i", card("bg"), "-loop", "1", "-i", card("mask2" if phone else "mask"),
-             "-loop", "1", "-i", card("ring2" if phone else "ring"), "-loop", "1", "-i", card(caption)]
-    ph = n if phone else None
-    base = n + (1 if phone else 0)
-    bg, mask, ring, cap = base, base + 1, base + 2, base + 3
+        args += ["-ss", f"{phone[0]}", "-t", f"{phone[1]}", "-i", PHONE]
+        ip, idx = idx, idx + 1
+    still = {}
+    for name in ["bg", "mask-d", "rim-d", "granny", f"say-{line}"] + (["mask-p", "rim-p"] if phone else []):
+        args += ["-loop", "1", "-t", f"{T + 1}", "-i", png(name)]
+        still[name] = idx
+        idx += 1
     f = []
-    for k, (_, _, _, speed) in enumerate(pieces):
-        f.append(f"[{k}:v]setpts=(PTS-STARTPTS)/{speed},fps={FPS},scale={W}:{H}:flags=lanczos,setsar=1[p{k}]")
-    f.append("".join(f"[p{k}]" for k in range(n)) + f"concat=n={n}:v=1:a=0[game]")
-    # Everything that moves goes on one black canvas, which the mask cuts into rounded windows.
-    f.append(f"color=c=black:s=1920x1080:r={FPS}[canvas]")
-    f.append(f"[canvas][game]overlay={LX if phone else X}:{Y}:shortest=1[g1]")
+    # the desktop recording: each piece sped up and sized, crossfading into the next
+    for k, (_, _, _, sp) in enumerate(pieces):
+        f.append(f"[{k}:v]setpts=(PTS-STARTPTS)/{sp},fps={FPS},scale={DW}:{DH}:flags=lanczos,setsar=1,format=yuv420p[p{k}]")
+    cur, acc = "p0", pieces[0][2] / pieces[0][3]
+    for k in range(1, n):
+        f.append(f"[{cur}][p{k}]xfade=transition=fade:duration={XP}:offset={acc - XP:.3f}[x{k}]")
+        cur, acc = f"x{k}", acc + pieces[k][2] / pieces[k][3] - XP
+    f.append(f"[{still['mask-d']}:v]format=gray[md];[{cur}]format=yuva420p[dv];[dv][md]alphamerge[desk]")
+    # where the desktop stands: left of the phone while it is there, in the middle otherwise;
+    # the phone rises into place after the crossfade in, and sinks away before the crossfade out
+    dx, py = f"{DXC}", None
     if phone:
-        f.append(f"[{ph}:v]setpts=(PTS-STARTPTS)/{phone[1] / total:.4f},fps={FPS},scale={PW}:{H}:flags=lanczos,setsar=1[ph]")
-        f.append(f"[g1][ph]overlay={PX}:{Y}:eof_action=repeat[g2]")
-    else:
-        f.append("[g1]null[g2]")
-    f.append(f"[{mask}:v]format=gray[m]")
-    f.append("[g2]format=yuva420p[ga];[ga][m]alphamerge[gm]")
-    f.append(f"[{bg}:v]fps={FPS},format=yuv420p[b]")
-    f.append(f"[b][gm]overlay=0:0:shortest=1[v1]")
-    f.append(f"[v1][{ring}:v]overlay=0:0:shortest=1[v2]")
-    f.append(f"[{cap}:v]format=rgba,fade=in:st=0.15:d=0.35:alpha=1[c]")
-    f.append(f"[v2][c]overlay=0:0:shortest=1,format=yuv420p[v]")
-    args += ["-filter_complex", ";".join(f), "-map", "[v]", "-t", f"{total:.3f}",
-             "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-r", str(FPS), out]
-    run(args)
+        dx, py = f"{DXL}", f"{PY}"
+        if not prev_phone:
+            dx = f"({DXC}-{DXC - DXL}*{ease(XF, XF + 0.6)})"
+            py = f"({PY}+{1100 - PY}*(1-{ease(XF, XF + 0.6)}))"
+        if not next_phone:
+            dx = f"({dx}+{DXC - DXL}*{ease(T - XF - 0.6, T - XF)})"
+            py = f"({py}+{1100 - PY}*{ease(T - XF - 0.6, T - XF)})"
+    f.append(f"[{still['bg']}:v]fps={FPS},format=yuva420p[bg]")
+    f.append(f"[bg][desk]overlay=x='{dx}':y={DY}:eval=frame:shortest=1[l1]")
+    f.append(f"[l1][{still['rim-d']}:v]overlay=x='{dx}-{DXL}':y=0:eval=frame[l2]")
+    top = "l2"
+    if phone:
+        f.append(f"[{ip}:v]setpts=(PTS-STARTPTS)/{phone[1] / T:.4f},fps={FPS},scale={PW}:{PH}:flags=lanczos,setsar=1,format=yuva420p[pv]")
+        f.append(f"[{still['mask-p']}:v]format=gray[mp];[pv][mp]alphamerge[ph]")
+        f.append(f"[l2][ph]overlay=x={PX}:y='{py}':eval=frame:eof_action=repeat[l3]")
+        f.append(f"[l3][{still['rim-p']}:v]overlay=x=0:y='{py}-{PY}':eval=frame[l4]")
+        top = "l4"
+    f.append(f"[{top}][{still['granny']}:v]overlay=0:0[l5]")
+    f.append(f"[{still[f'say-{line}']}:v]format=rgba,fade=in:st={XF + 0.05}:d=0.35:alpha=1[say]")
+    f.append("[l5][say]overlay=0:0[v]")
+    run(args + ["-filter_complex", ";".join(f), "-map", "[v]", "-t", f"{T:.3f}", *ENC, out])
     return out
 
 
 def main():
-    parts = []
-    for i, (caption, pieces, *phone) in enumerate(SECTIONS):
-        parts.append(section(i, caption, pieces, phone[0] if phone else None))
-        print("section", i, caption)
-    lst = os.path.join(HL, "list.txt")
-    with open(lst, "w") as fh:
-        fh.writelines(f"file '{p}'\n" for p in parts)
-    silent = os.path.join(HL, "silent.mp4")
-    run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", silent])
-    dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", silent],
-                               capture_output=True, text=True).stdout)
+    # the post's title, cut from the first recording, for the "your name on it" part
+    run(["ffmpeg", "-y", "-loglevel", "error", "-ss", "1.0", "-i", WIN, "-frames:v", "1", "-vf", "crop=1280:160:600:642", png("title-crop")])
+    parts, lens = [], []
+    for i, s in enumerate(SECTIONS):
+        prev_phone = i > 0 and has_phone(SECTIONS[i - 1])
+        next_phone = i + 1 < len(SECTIONS) and has_phone(SECTIONS[i + 1])
+        parts.append(render(i, s, prev_phone, next_phone))
+        lens.append(length(s))
+        print("section", i, s[1], f"{lens[-1]:.1f} s", flush=True)
+    # join everything with crossfades
+    args = ["ffmpeg", "-y", "-loglevel", "error"]
+    for p in parts:
+        args += ["-i", p]
+    f, cur, acc = [], "0:v", lens[0]
+    starts = [0.0]
+    for k in range(1, len(parts)):
+        off = acc - XF
+        starts.append(off)
+        f.append(f"[{cur}][{k}:v]xfade=transition=fade:duration={XF}:offset={off:.3f}[j{k}]")
+        cur, acc = f"j{k}", off + lens[k]
+    total, close_at = acc, starts[-1]
+    # music: from the start, and gone as the end card arrives
+    f.append(f"[{len(parts)}:a]atrim=0:{total:.2f},afade=t=out:st={close_at - 0.6:.2f}:d=0.9,volume=0.9[a]")
     out = os.path.join(HL, "draft.mp4")
-    run(["ffmpeg", "-y", "-loglevel", "error", "-i", silent, "-stream_loop", "1", "-i", MUSIC,
-         "-filter_complex", f"[1:a]atrim=0:{dur:.2f},afade=t=in:st=0:d=0.3,afade=t=out:st={dur - 1.5:.2f}:d=1.5,volume=0.9[a]",
-         "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", out])
-    print(f"draft: {out} ({dur:.1f} s)")
+    run(args + ["-i", MUSIC, "-filter_complex", ";".join(f), "-map", f"[{cur}]", "-map", "[a]", *ENC, "-c:a", "aac", "-b:a", "192k", "-t", f"{total:.2f}", out])
+    print(f"draft: {out} ({total:.1f} s, end card at {close_at:.1f} s)")
 
 
 if __name__ == "__main__":
